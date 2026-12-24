@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using System.Collections;
 using System.Reflection;
 using Avalonia.Controls;
@@ -25,7 +25,7 @@ public sealed class DebtsWhatsAppButtonUiTests
         new[] { UiTheme.Light, UiTheme.Dark }.SelectMany(t => new[] { AppLanguage.Russian, AppLanguage.Kyrgyz }.Select(l => new object[] { t, l }));
 
     private static object Sale(Type saleType, string id, string number, int daysAgo, double total) =>
-        Activator.CreateInstance(saleType, id, number, DateTime.Now.AddDays(-daysAgo), "Товар", total, 0d, total, "Кассир", "Касса", false, false)!;
+        Activator.CreateInstance(saleType, id, number, DateTime.Now.AddDays(-daysAgo), "Товар", (decimal)total, 0m, (decimal)total, "Кассир", "Касса", false, false)!; // 2026-12-24 (аудит владельца №10, п. 7): остаток Left — decimal; (№12, п. 9): Total и Paid — тоже decimal
 
     private static object Debtor(Type debtorType, Type saleType, string clientId, string name, string phone, params object[] sales)
     {

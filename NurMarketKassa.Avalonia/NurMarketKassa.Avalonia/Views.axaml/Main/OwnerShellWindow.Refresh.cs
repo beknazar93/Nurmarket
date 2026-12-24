@@ -121,12 +121,20 @@ public partial class OwnerShellWindow
     /// <summary>Сервер недоступен: последние полученные данные (плюс продажи касс по локальной
     /// сети) с пометкой, на какое время они. 2026-09-29: вынесено из RefreshAsync; в аварии
     /// сервера (ServerOutageMonitor) — «Сервер не отвечает · данные на HH:mm» вместо «Нет связи».</summary>
-    private void ShowOverviewStale()
+    private async Task ShowOverviewStaleAsync()
+    {
+        // 2026-12-24 (аудит владельца №9, п. 8): и без связи журнал касс по сети читается в фоне — диск и SQLite в это время может держать касса
+        var sales = await ReadLanSalesAsync().ConfigureAwait(true);
+        if (!_loggingOut)
+            ShowOverviewStale(sales);
+    }
+
+    private void ShowOverviewStale(List<LanPeerSale> preRead)
     {
         RemoveSkeletons(); // 2026-11-06 (В11, шаг 10): данных не будет — серые заглушки строк не оставляем
         UseBrush(LiveDot, Shape.FillProperty, "BrushWarning");
         _offline = true;
-        if (!ApplyLanSales(online: false))
+        if (!ApplyLanSales(online: false, preRead))
         {
             ShowOverviewNoData(); // 2026-11-13 (Н-4)
             UpdatedText.Text = NurMarketKassa.Services.ServerOutageMonitor.IsOutage
@@ -139,8 +147,9 @@ public partial class OwnerShellWindow
         // 2026-11-06 (Б-8): сервер отвечает 401 — это не «недоступен»: честная подпись «Войдите снова».
         if (SessionExpiryMonitor.IsExpired)
             UpdatedText.Text = ExpiredHeaderText();
+        SetOverviewNote(null); // 2026-12-23 (аудит владельца №7, п. 9): прежняя строка «не загрузилось…» к данным без связи не относится
         // 2026-10-18, ревью О1: каталог локальный — товары на исходе видны и без связи (иначе «Требует внимания» пустой).
-        ApplyLowStock();
+        ApplyLowStockBySize(); // 2026-12-23 (аудит владельца №8, быстродействие): большой каталог без связи — в фоне, не в потоке интерфейса
     }
 
     /// <summary>2026-11-13 (Н-4): сервер недоступен и за выбранный период показать нечего. Раньше карточки «Выручка за N дней»,
@@ -157,6 +166,20 @@ public partial class OwnerShellWindow
         _overviewOfflineBlock = null;
     }
 
+    /// <summary>2026-12-22 (повторный аудит 22.12, п. 8): сменили период — плитки «…» до ответа сервера (пришёл — ApplyCards; не пришёл — ShowOverviewNoData).</summary>
+    private void BlankOverviewTiles()
+    {
+        foreach (var value in new[] { RevenueValue, ChecksValue, AvgValue, ProfitValue })
+        {
+            value.Inlines = null;
+            value.Text = "…";
+        }
+        RevenueDelta.IsVisible = ChecksDelta.IsVisible = AvgDelta.IsVisible = ProfitDelta.IsVisible = false;
+        KpiCompareNote.IsVisible = false;
+        ProfitMargin.IsVisible = false;
+        ToolTip.SetTip(ProfitValue, null);
+    }
+
     private void ShowOverviewNoData()
     {
         foreach (var value in new[] { RevenueValue, ChecksValue, AvgValue, ProfitValue })
@@ -166,6 +189,10 @@ public partial class OwnerShellWindow
         }
         RevenueDelta.IsVisible = ChecksDelta.IsVisible = AvgDelta.IsVisible = ProfitDelta.IsVisible = false;
         KpiCompareNote.IsVisible = false;
+        _lastMargin = 0;
+        _profitHidden = false;
+        _profitApprox = false;
+        ProfitMargin.IsVisible = false; // 2026-12-20: данных нет — и маржи нет
         ApplyRevenueCaption(0m); // 2026-12-05: цифры нет — и приписки о долге нет
 
         // Строки и колонки сетки графика не трогаем (замена определений между замером и раскладкой роняла Grid) — блок стоит
@@ -215,8 +242,12 @@ public partial class OwnerShellWindow
             return Task.CompletedTask;
         // 2026-11-02 (живая проверка круга 3): в простое программа владельца делала ~19 запросов в минуту (касса — ~5,6). «Сводка» (несколько
         // запросов за раз) обновлялась каждые 30 с даже при простое, а видимая-но-неактивная — тоже каждые 30 с. Теперь тихо: см. OverviewIntervalNow.
+        // 2026-12-22 (аудит программы владельца 22.12, «Быстродействие»): за неделю и больше полный отчёт периода тяжёлый — сами (таймер, сигнал продаж, возврат в окно)
+        // обновляем не чаще раза в 2 минуты; «Обновить» по-прежнему сразу. Время данных видно в «Обновлено HH:mm».
+        var (rangeFrom, rangeTo) = CurrentRange();
+        var floor = LongPeriodRefreshFloor(rangeFrom, rangeTo);
         if (IsOverviewShown)
-            return DateTime.UtcNow - _lastRefreshStartedUtc >= OverviewIntervalNow(inactive: false, byTimer) - TimeSpan.FromSeconds(5) ? RefreshAsync() : Task.CompletedTask;
+            return DateTime.UtcNow - _lastRefreshStartedUtc >= Max(OverviewIntervalNow(inactive: false, byTimer), floor) - TimeSpan.FromSeconds(5) ? RefreshAsync() : Task.CompletedTask;
         // 2026-10-22 (аудит 1.17.59, П-З): окно владельца видно, но не активно (владелец работает в кассе рядом) — сводка
         // раньше стояла («Обновлено в 07:10» в 07:45, «Чеки 0» при прошедших возвратах). Теперь обновляется и так, но реже —
         // раз в 5 минут, одним запросом сводки, без пересборки окна; не во время ввода текста.
@@ -224,12 +255,85 @@ public partial class OwnerShellWindow
         // обновление пропускалось бы до следующего тика), а «не во время ввода» — только если печатали менее 15 с назад
         // (раньше любое поле с фокусом, даже пустое «Найти раздел», останавливало обновление насовсем).
         var visibleInactive = IsVisible && WindowState != WindowState.Minimized && OverviewScroll.IsVisible && !IsActive;
-        if (visibleInactive && DateTime.UtcNow - _lastRefreshStartedUtc >= OverviewIntervalNow(inactive: true, byTimer) - TimeSpan.FromSeconds(5)
+        if (visibleInactive && DateTime.UtcNow - _lastRefreshStartedUtc >= Max(OverviewIntervalNow(inactive: true, byTimer), floor) - TimeSpan.FromSeconds(5)
             && !(TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox
                  && DateTime.UtcNow - _lastKeyInputUtc < TypingQuietPeriod))
             return RefreshAsync();
         return Task.CompletedTask;
     }
+
+    private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
+
+    /// <summary>2026-12-22 (повторный аудит 22.12, п. 8): пауза «Сводки» для сигнала продажи — та же, что в <see cref="RefreshWhenShownAsync"/> (без таймера);
+    /// null — «Сводку» сейчас не обновляют вовсе (спрятана, свёрнута или идёт ввод).</summary>
+    private TimeSpan? SignalGateNow()
+    {
+        var (rangeFrom, rangeTo) = CurrentRange();
+        var floor = LongPeriodRefreshFloor(rangeFrom, rangeTo);
+        if (IsOverviewShown)
+            return Max(OverviewIntervalNow(inactive: false), floor) - TimeSpan.FromSeconds(5);
+        var visibleInactive = IsVisible && WindowState != WindowState.Minimized && OverviewScroll.IsVisible && !IsActive;
+        return visibleInactive ? Max(OverviewIntervalNow(inactive: true), floor) - TimeSpan.FromSeconds(5) : null;
+    }
+
+    private DispatcherTimer? _signalDefer;
+
+    /// <summary>2026-12-22 (повторный аудит 22.12, п. 8): сигнал продажи пришёл раньше конца паузы — не отбрасываем, а обновляем «Сводку» сразу по её окончании
+    /// (раньше новый чек ждал таймера — до 2 минут при живом пульсе). Один отложенный запуск на все сигналы паузы.</summary>
+    private void DeferSignalRefresh()
+    {
+        if (SignalGateNow() is not { } gate)
+            return; // «Сводку» не видно — обновится при возврате в окно
+        var delay = NurMarketKassa.Services.OwnerReportRules.SignalRefreshDelay(_lastRefreshStartedUtc, DateTime.UtcNow, gate);
+        if (delay <= TimeSpan.Zero || _signalDefer is { IsEnabled: true })
+            return;
+        _signalDefer ??= new DispatcherTimer();
+        _signalDefer.Stop();
+        _signalDefer.Interval = delay + TimeSpan.FromMilliseconds(300);
+        _signalDefer.Tick -= SignalDefer_Tick;
+        _signalDefer.Tick += SignalDefer_Tick;
+        _signalDefer.Start();
+    }
+
+    private void SignalDefer_Tick(object? sender, EventArgs e)
+    {
+        _signalDefer?.Stop();
+        if (_loggingOut || _cts.IsCancellationRequested)
+            return;
+        RefreshWhenShownAsync().FireAndForget("OWNER_REFRESH_SHOWN"); // 2026-12-23: сбой — в журнал
+    }
+
+    private DispatcherTimer? _lanRecheck;
+    private DateTime _lanRecheckAtUtc = DateTime.MinValue;
+
+    /// <summary>2026-12-23 (аудит владельца №8, деньги п. 2): перечитать отчёт сервера через ~1,5 с (после текущей загрузки), не чаще раза в 15 с, в обход паузы длинного периода.</summary>
+    private void ScheduleLanRecheck()
+    {
+        if (_loggingOut || _cts.IsCancellationRequested || DateTime.UtcNow - _lanRecheckAtUtc < TimeSpan.FromSeconds(15) || _lanRecheck is { IsEnabled: true })
+            return;
+        _lanRecheckAtUtc = DateTime.UtcNow;
+        _lanRecheck ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+        _lanRecheck.Tick -= LanRecheck_Tick;
+        _lanRecheck.Tick += LanRecheck_Tick;
+        _lanRecheck.Start();
+    }
+
+    private void LanRecheck_Tick(object? sender, EventArgs e)
+    {
+        _lanRecheck?.Stop();
+        if (_loggingOut || _cts.IsCancellationRequested)
+            return;
+        if (_refreshing)
+        {
+            _lanRecheckAtUtc = DateTime.MinValue; // идёт загрузка — она сама применит чеки по новому началу; проверим ещё раз после неё
+            return;
+        }
+        PosLogger.Log("Owner app: чек кассы по сети выгружен во время загрузки отчёта — «Сводка» перечитывает отчёт сервера (без двойного счёта).", "LAN");
+        RefreshAsync().FireAndForget("OWNER_LAN_RECHECK");
+    }
+
+    /// <summary>2026-12-22: нижняя граница автообновления «Сводки» для длинного периода: от 7 дней — 2 минуты (полный отчёт месяца не качаем каждые 30 с); короче — без границы.</summary>
+    public static TimeSpan LongPeriodRefreshFloor(DateTime from, DateTime to) => (to.Date - from.Date).TotalDays >= 6 ? TimeSpan.FromMinutes(2) : TimeSpan.Zero;
 
     /// <summary>2026-11-02: как часто обновлять «Сводку» по таймеру. Работаю в окне — <see cref="RefreshInterval"/> (30 с); окно не в фокусе или нет ввода
     /// дольше <see cref="SyncCenter.IdleAfter"/> — 60 с; нет ввода дольше <see cref="SyncCenter.DeepIdleAfter"/> — 5 минут. Возврат в окно (Activated) и сигнал
@@ -259,13 +363,21 @@ public partial class OwnerShellWindow
             return _refreshWait;
         _refreshWaitCancel = new Button
         {
-            Content = ServerWaitIndicator.CancelText, FontSize = 12, Padding = new Thickness(8, 2), MinHeight = 0, IsVisible = false, VerticalAlignment = VerticalAlignment.Center,
+            Content = ServerWaitIndicator.CancelText, Padding = new Thickness(8, 2), MinHeight = 0, IsVisible = false, VerticalAlignment = VerticalAlignment.Center,
         };
+        NurMarketKassa.AvaloniaHost.Controls.ThemedText.Font(_refreshWaitCancel, "NurFontMicro"); // 2026-12-24 (аудит владельца №11, п. 6): кегль из шкалы (было 12 числом)
         _refreshWaitCancel.Click += (_, _) =>
         {
             try { _refreshCts?.Cancel(); } catch (ObjectDisposedException) { }
         };
-        if (UpdatedText.Parent is Panel panel)
+        // 2026-12-23 (аудит владельца №7, п. 9): подпись теперь в DockPanel и заполняет остаток — «Отмена» прижимаем справа перед ней
+        if (UpdatedText.Parent is DockPanel dock)
+        {
+            DockPanel.SetDock(_refreshWaitCancel, Dock.Right);
+            _refreshWaitCancel.Margin = new Thickness(6, 0, 0, 0);
+            dock.Children.Insert(dock.Children.IndexOf(UpdatedText), _refreshWaitCancel);
+        }
+        else if (UpdatedText.Parent is Panel panel)
             panel.Children.Add(_refreshWaitCancel);
         _refreshWait = new ServerWaitIndicator(
             text =>
@@ -309,7 +421,7 @@ public partial class OwnerShellWindow
         // Проверку связи ведёт ServerOutageMonitor; после восстановления таймер обновит сам.
         if (NurMarketKassa.Services.ServerOutageMonitor.IsOutage)
         {
-            ShowOverviewStale();
+            await ShowOverviewStaleAsync().ConfigureAwait(true);
             return;
         }
 
@@ -367,38 +479,88 @@ public partial class OwnerShellWindow
 
             var report = await reportTask.ConfigureAwait(true);
 
+            // 2026-12-22 (повторный аудит 22.12, п. 5): «всё или ничего» убрано — свежий отчёт периода показывается, даже если прошлый период, график,
+            // последние чеки или возвраты не пришли; не пришедшее отмечается в шапке («не загрузилось: …»). Раньше любой такой сбой выбрасывал отчёт
+            // и писал «Сервер недоступен».
+            bool compareFailed = false, chartFailed = false, rowsFailed = false, returnsFailed = false;
             if (previousTask != null)
             {
-                _compareCards = await previousTask.ConfigureAwait(true);
-                _compareKey = compareKey;
+                try
+                {
+                    _compareCards = await previousTask.ConfigureAwait(true);
+                    _compareKey = compareKey;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    PosLogger.Log($"Owner app: прошлый период не получен: {ex.Message}", "WARNING");
+                    compareFailed = true; // _compareKey не меняем — при следующем обновлении спросим снова
+                }
             }
 
-            var chartSource = chartTask != null
-                ? await chartTask.ConfigureAwait(true)
-                : !ChartIsPeriod && chartCached ? _chartCache!.Value : report;
-            if (chartTask != null)
+            JsonElement chartSource;
+            try
             {
-                _chartCache = chartSource.Clone();
-                _chartCacheKey = chartKey;
-                _chartCacheAtUtc = DateTime.UtcNow;
+                chartSource = chartTask != null
+                    ? await chartTask.ConfigureAwait(true)
+                    : !ChartIsPeriod && chartCached ? _chartCache!.Value : report;
+                if (chartTask != null)
+                {
+                    _chartCache = chartSource.Clone();
+                    _chartCacheKey = chartKey;
+                    _chartCacheAtUtc = DateTime.UtcNow;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PosLogger.Log($"Owner app: график не получен: {ex.Message}", "WARNING");
+                chartFailed = true;
+                // прежний график тех же дней, если он есть; иначе пустой (карточка графика — «нет данных»), но не отчёт периода за 7 дней
+                chartSource = _chartCache is { } old && _chartCacheKey == chartKey ? old : default;
             }
 
-            var rows = await rowsTask.ConfigureAwait(true);
+            List<JsonElement> rows;
+            try
+            {
+                rows = await rowsTask.ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PosLogger.Log($"Owner app: последние продажи не получены: {ex.Message}", "WARNING");
+                rowsFailed = true;
+                rows = _lastReportKey == RangeKey(from, to) && _lastRows != null ? _lastRows : new List<JsonElement>();
+            }
 
-            _lastReturns = await returnsTask.ConfigureAwait(true);
+            try
+            {
+                _lastReturns = await returnsTask.ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PosLogger.Log($"Owner app: возвраты периода не получены: {ex.Message}", "WARNING");
+                returnsFailed = true;
+                _lastReturns = null; // возвраты — из отчёта, как раньше без списка возвратов
+            }
             _lastReturnsKey = RangeKey(from, to);
-            await yesterdayTask.ConfigureAwait(true);
+            try
+            {
+                await yesterdayTask.ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PosLogger.Log($"Owner app: вчерашние продажи для сравнения не получены: {ex.Message}", "WARNING");
+            }
+            _overviewMissing = NurMarketKassa.Services.OwnerReportRules.OverviewMissingText(compareFailed, chartFailed, rowsFailed, returnsFailed);
 
             // Отчёт сервера запоминается как есть: к нему добавляются чеки касс, которые сервер
             // ещё не видит (касса без интернета), — и сейчас, и когда связь пропадёт.
             _lastReport = report.Clone();
-            _lastChart = chartSource.Clone();
+            _lastChart = chartSource.ValueKind == JsonValueKind.Undefined ? null : chartSource.Clone(); // 2026-12-22: график не пришёл и прежнего нет
             _lastRows = rows.Select(r => r.Clone()).ToList();
             _lastReportKey = RangeKey(from, to);
             _lastFetchStartedUtc = fetchStartedUtc;
             _lastSuccess = DateTime.Now;
             _offline = false;
-            ApplyLanSales(online: true);
+            ApplyLanSales(online: true, await ReadLanSalesAsync().ConfigureAwait(true)); // 2026-12-23 (аудит №4): журнал касс читается в фоне
             // 2026-10-05, ТЗ часть 7, п. 2.5: карточка «План продаж на месяц» (обновляется не чаще раза в 5 минут).
             _ = RefreshSalesPlanAsync();
             // 2026-10-05, владелец: «где в сводке долги??» — карточка «Долги клиентов» (не чаще раза в 2 минуты).
@@ -408,10 +570,14 @@ public partial class OwnerShellWindow
             if (DateTime.UtcNow - _abcRefreshedUtc > TimeSpan.FromMinutes(1))
                 RefreshAbcWhenVisible();
 
-            UseBrush(LiveDot, Shape.FillProperty, "BrushSuccess");
-            ToolTip.SetTip(UpdatedText, Tr.T($"Обновляется само каждые {RefreshInterval.TotalSeconds:0} с",
-                $"Ар {RefreshInterval.TotalSeconds:0} с сайын өзү жаңырат", $"Auto-refreshes every {RefreshInterval.TotalSeconds:0} s",
-                $"Her {RefreshInterval.TotalSeconds:0} saniyede bir otomatik yenilenir", $"Har {RefreshInterval.TotalSeconds:0} soniyada avtomatik yangilanadi"));
+            UseBrush(LiveDot, Shape.FillProperty, _overviewMissing is null ? "BrushSuccess" : "BrushWarning");
+            // 2026-12-22 (повторный аудит 22.12, п. 8): подсказка — как на самом деле: после каждой продажи (не чаще раза в 30 с) и по таймеру, длинный период — раз в 2 минуты
+            var secs = MoneyText.Count((long)RefreshInterval.TotalSeconds); // 2026-12-24 (NumberFormatRatchet): число секунд — общим форматтером, не «{x:0}»
+            ToolTip.SetTip(UpdatedText, Tr.T($"Обновляется само после продаж (не чаще раза в {secs} с, за неделю и больше — раз в 2 мин) и по таймеру. F5 — обновить сейчас.",
+                $"Сатуулардан кийин өзү жаңырат ({secs} с бир жолудан көп эмес, жума жана андан көп — 2 мүнөттө бир) жана таймер боюнча. F5 — азыр жаңыртуу.",
+                $"Refreshes by itself after sales (at most every {secs} s, a week or longer — every 2 min) and on a timer. F5 refreshes now.",
+                $"Satışlardan sonra kendiliğinden yenilenir (en sık {secs} sn'de bir, bir hafta ve üzeri — 2 dakikada bir) ve zamanlayıcıyla. F5 — şimdi yenile.",
+                $"Sotuvlardan keyin o'zi yangilanadi ({secs} soniyada bir martadan ko'p emas, hafta va undan ko'p — 2 daqiqada bir) va taymer bo'yicha. F5 — hozir yangilash."));
         }
         catch (OperationCanceledException)
         {
@@ -419,7 +585,7 @@ public partial class OwnerShellWindow
         catch (Exception ex)
         {
             PosLogger.Log($"Owner app: overview refresh failed: {ex.Message}", "WARNING");
-            ShowOverviewStale();
+            await ShowOverviewStaleAsync().ConfigureAwait(true);
         }
         finally
         {
@@ -466,17 +632,45 @@ public partial class OwnerShellWindow
     private string? _lastReturnsKey;
     private DateTime _lastFetchStartedUtc;
     private bool _offline;
+    // 2026-12-22 (повторный аудит 22.12, п. 5): что из «Сводки» не загрузилось при последнем обновлении (подпись в шапке); всё пришло — null.
+    private string? _overviewMissing;
 
     private string RangeKey(DateTime from, DateTime to) => $"{_period}:{from:yyyyMMdd}:{to:yyyyMMdd}";
 
     private (DateTime From, DateTime To) ChartRange(DateTime from, DateTime to) =>
         !ChartIsPeriod ? (ServerClock.Today.AddDays(-6), ServerClock.Today) : (from, to);
 
-    private void OnLanPeerData() => Dispatcher.UIThread.Post(() =>
+    private void OnLanPeerData() => Dispatcher.UIThread.Post(async () =>
     {
+        if (_refreshing || _loggingOut)
+            return;
+        // 2026-12-23 (аудит №4): чтение журнала касс (SQLite/диск) — в фоне, на UI-потоке только пересчёт
+        var sales = await ReadLanSalesAsync().ConfigureAwait(true);
         if (!_refreshing && !_loggingOut)
-            ApplyLanSales(online: !_offline);
+            ApplyLanSales(online: !_offline, sales);
     });
+
+    /// <summary>2026-12-23 (аудит №4): продажи касс по сети за текущий период — чтение в фоновом потоке.</summary>
+    private Task<List<LanPeerSale>> ReadLanSalesAsync()
+    {
+        var (from, to) = CurrentRange();
+        var (chartFrom, _) = ChartRange(from, to);
+        var sinceUtc = chartFrom.AddDays(-1).ToUniversalTime();
+        return Task.Run(() => ReadLanSalesSafe(sinceUtc));
+    }
+
+    private static List<LanPeerSale> ReadLanSalesSafe(DateTime sinceUtc)
+    {
+        try
+        {
+            return LanJournal.ReadPeerSales(sinceUtc);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Owner app: продажи касс по локальной сети не прочитаны: {ex.Message}", "LAN");
+            return new List<LanPeerSale>();
+        }
+    }
 
     /// <summary>
     /// Отчёт сервера плюс продажи касс из локальной сети, которых в нём нет.
@@ -486,7 +680,7 @@ public partial class OwnerShellWindow
     /// грузить; если отчёта за этот период не было — только продажи касс (прибыль и возвраты
     /// тогда неизвестны). false — показать нечего.
     /// </summary>
-    private bool ApplyLanSales(bool online)
+    private bool ApplyLanSales(bool online, List<LanPeerSale> preRead)
     {
         var (from, to) = CurrentRange();
         var (chartFrom, chartTo) = ChartRange(from, to);
@@ -494,21 +688,21 @@ public partial class OwnerShellWindow
         if (online && !hasBase)
             return false;
 
-        List<LanPeerSale> peerSales;
-        try
-        {
-            peerSales = LanJournal.ReadPeerSales(chartFrom.AddDays(-1).ToUniversalTime());
-        }
-        catch (Exception ex)
-        {
-            PosLogger.Log($"Owner app: продажи касс по локальной сети не прочитаны: {ex.Message}", "LAN");
-            peerSales = new List<LanPeerSale>();
-        }
+        // 2026-12-23 (аудит №4): уже прочитано в фоне — не читаем журнал на UI-потоке; 2026-12-24 (аудит №9, п. 8): без связи — тоже из фона (ShowOverviewStaleAsync)
+        var peerSales = preRead;
 
-        var fetchStarted = _lastFetchStartedUtc;
-        var extra = online
-            ? peerSales.Where(s => !s.IsOnServer).ToList()
-            : peerSales.Where(s => !(hasBase && s.KnownOnServerSinceUtc is { } known && known <= fetchStarted)).ToList();
+        // 2026-12-23 (аудит владельца №7, п. 1): одно правило со связью и без — по моменту, когда стало известно, что чек на сервере, и по id чека в «Последних продажах»
+        // (было при связи !IsOnServer: чек, уже вошедший в отчёт, считался второй раз, пока сообщение «выгружено» шло по сети)
+        var reportIds = hasBase && _lastRows != null
+            ? _lastRows.Select(SaleIdOf).Where(id => id.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
+        var extra = NurMarketKassa.Services.OwnerReportRules.LanSalesToAdd(peerSales, hasBase, _lastFetchStartedUtc, reportIds);
+        // 2026-12-23 (аудит владельца №8, деньги п. 2): чек выгружен во время загрузки отчёта и его нет среди строк отчёта — отчёт мог его уже посчитать.
+        // Не ждём планового обновления (за неделю — до 2 минут двойного счёта): сразу перечитываем отчёт сервера; после этого чек отсекается («известно до начала загрузки»).
+        // 2026-12-24 (независимый аудит владельца №10, п. 4): пока перечитывание не прошло, выручка может быть посчитана дважды — на плитке «≈» и видимая строка
+        _lanRecheckPending = online && NurMarketKassa.Services.OwnerReportRules.LanNeedsServerRecheck(peerSales.Where(s => InDays(s, from, to) || InDays(s, chartFrom, chartTo)), hasBase, _lastFetchStartedUtc, reportIds);
+        if (_lanRecheckPending)
+            ScheduleLanRecheck();
         var inPeriod = extra.Where(s => InDays(s, from, to)).ToList();
         var inChart = extra.Where(s => InDays(s, chartFrom, chartTo)).ToList();
         if (!hasBase && inPeriod.Count == 0 && inChart.Count == 0)
@@ -535,8 +729,11 @@ public partial class OwnerShellWindow
             // 2026-10-18, ревью О1: и сравнение прибыли неизвестно (было «▼ 100 % …» под «—»).
             ProfitDelta.Inlines = null;
             ProfitDelta.Text = "—";
+            _lastMargin = 0;
+            _profitHidden = false;
+            ApplyProfitMargin(0); // 2026-12-20: и маржа неизвестна
         }
-        ApplyChart(chart, chartFrom, chartTo);
+        ApplyChart(chart, chartFrom, chartTo, OwnerJsonMoney.TodayRevenueFromCards(report, from, to, ServerClock.Today)); // 2026-12-20: итог «сегодня» из карточки — для столбца, которого нет в данных графика
         ApplyPayments(report);
         ApplyTopProducts(report);
         ApplyRecent(rows);
@@ -545,12 +742,19 @@ public partial class OwnerShellWindow
         if (online)
         {
             var now = _lastSuccess ?? DateTime.Now;
-            UpdatedText.Text = Tr.T($"Обновлено в {now:HH:mm}", $"{now:HH:mm} жаңыртылды", $"Updated at {now:HH:mm}",
-                $"Güncellendi: {now:HH:mm}", $"Yangilandi: {now:HH:mm}");
+            ShowUpdatedAt(now);
+            // 2026-12-23 (аудит владельца №7, п. 9): «ещё N чек. касс без интернета» и «не загрузилось: …» — отдельной строкой с переносом (OverviewNoteText),
+            // а не хвостом UpdatedText (там многоточие на 1024/1366 съедало именно эту часть)
+            var notes = new List<string>();
             if (count > 0)
-                UpdatedText.Text += Tr.T($" · ещё {count} чек. касс без интернета", $" · интернетсиз кассалардан дагы {count} чек",
-                    $" · plus {count} receipts from tills without internet", $" · internetsiz kasalardan {count} fiş daha",
-                    $" · internetsiz kassalardan yana {count} ta chek");
+                notes.Add(Tr.T($"ещё {count} чек. касс без интернета", $"интернетсиз кассалардан дагы {count} чек",
+                    $"plus {count} receipts from tills without internet", $"internetsiz kasalardan {count} fiş daha",
+                    $"internetsiz kassalardan yana {count} ta chek"));
+            if (_lanRecheckPending)
+                notes.Add(LanRecheckNote); // 2026-12-24 (аудит №10, п. 4)
+            if (_overviewMissing is { } missing)
+                notes.Add(missing); // 2026-12-22 (п. 5)
+            SetOverviewNote(notes.Count > 0 ? string.Join(" · ", notes) : null);
             return true;
         }
 
@@ -567,8 +771,68 @@ public partial class OwnerShellWindow
                 $"Server mavjud emas · mahalliy tarmoqdagi kassalar ma'lumotlari bo'yicha ({count} ta chek)");
         if (SessionExpiryMonitor.IsExpired)
             UpdatedText.Text = ExpiredHeaderText(); // 2026-11-06 (Б-8): сервер отвечает 401 — «Войдите снова», а не «Сервер недоступен»
+        SetOverviewNote(null);
+        ToolTip.SetTip(UpdatedText, UpdatedText.Text); // 2026-12-23 (аудит владельца №7, п. 9): длинная подпись без связи — целиком в подсказке
         return true;
     }
+
+    /// <summary>2026-12-23 (аудит владельца №7, п. 9): вторая строка под «Обновлено в …» (переносится, не обрезается); null — скрыта.</summary>
+    // 2026-12-23 (аудит владельца №7, п. 9): «Обновлено в 21:50» на 1024 шире колонки заголовка «Сводка» (шапка в одну строку
+    // выбирается по ширине заголовка) и уходило под «Обновить» — в зависимости от цифр времени. Теперь, если подпись с «00:00»
+    // не помещается в колонку, время переносится второй строкой; решение не зависит от текущих цифр (снимки стабильны).
+    private DateTime? _updatedAtShown;
+    private bool _updatedAtHooked;
+
+    private static string UpdatedAtText(DateTime at, bool twoLines)
+    {
+        var sep = twoLines ? "\n" : " ";
+        return Tr.T($"Обновлено в{sep}{at:HH:mm}", $"{at:HH:mm}{sep}жаңыртылды", $"Updated at{sep}{at:HH:mm}",
+            $"Güncellendi:{sep}{at:HH:mm}", $"Yangilandi:{sep}{at:HH:mm}");
+    }
+
+    private bool UpdatedAtNarrow()
+    {
+        var avail = TitlePanel.Bounds.Width;
+        if (avail <= 0)
+            return false;
+        var sample = new FormattedText(UpdatedAtText(new DateTime(2000, 1, 1, 0, 0, 0), false), UiCulture, FlowDirection.LeftToRight,
+            new Typeface(UpdatedText.FontFamily, UpdatedText.FontStyle, UpdatedText.FontWeight), UpdatedText.FontSize, null).Width;
+        return 8 + 6 + sample + 4 > avail; // точка 8 + отступ 6 + подпись + запас
+    }
+
+    private void ShowUpdatedAt(DateTime at)
+    {
+        _updatedAtShown = at;
+        UpdatedText.Text = UpdatedAtText(at, UpdatedAtNarrow());
+        if (_updatedAtHooked)
+            return;
+        _updatedAtHooked = true;
+        TitlePanel.SizeChanged += (_, _) =>
+        {
+            if (_updatedAtShown is not { } t)
+                return;
+            var cur = UpdatedText.Text;
+            if (cur != UpdatedAtText(t, false) && cur != UpdatedAtText(t, true))
+                return; // сейчас там другая подпись («Сервер недоступен…», ожидание) — не трогаем
+            var want = UpdatedAtText(t, UpdatedAtNarrow());
+            if (cur != want)
+                UpdatedText.Text = want;
+        };
+    }
+
+    private void SetOverviewNote(string? text)
+    {
+        if (OverviewNoteText is null)
+            return;
+        OverviewNoteText.Text = text ?? "";
+        OverviewNoteText.IsVisible = !string.IsNullOrEmpty(text);
+    }
+
+    /// <summary>2026-12-23 (аудит владельца №7, п. 1): id чека строки «Последних продаж» (строкой или числом).</summary>
+    private static string SaleIdOf(JsonElement r) =>
+        r.ValueKind == JsonValueKind.Object && r.TryGetProperty("id", out var v)
+            ? v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.ValueKind == JsonValueKind.Number ? v.GetRawText() : ""
+            : "";
 
     private static bool InDays(LanPeerSale s, DateTime from, DateTime to)
     {
@@ -603,16 +867,28 @@ public partial class OwnerShellWindow
     /// <summary>Карточки, способы оплаты и топ товаров отчёта + продажи касс.</summary>
     private static JsonElement MergeReport(JsonElement? baseReport, List<LanPeerSale> sales)
     {
+        // 2026-12-23 (аудит владельца №7, п. 4 и оптимизация): продаж касс по сети нет — отчёт сервера как есть: средний чек сервера не пересчитывается,
+        // и весь отчёт не разбирается в JsonNode заново при каждом обновлении
+        if (sales.Count == 0 && baseReport is { ValueKind: JsonValueKind.Object } same)
+            return same;
         var root = baseReport is { ValueKind: JsonValueKind.Object } b
             ? JsonNode.Parse(b.GetRawText())!.AsObject()
             : new JsonObject();
 
         var cards = Obj(root, "cards");
-        var revenue = NodeNum(cards["revenue"]) + sales.Sum(s => LanMoney(s.Sale.Total));
-        var checks = NodeNum(cards["transactions"]) + sales.Count;
+        // 2026-12-22 (повторный аудит 22.12, п. 6): чеки в долг — не в «Выручку (без долга)» и не в «Чеки» (они видны в способах оплаты строкой «Долг»);
+        // возврат (сумма меньше нуля) вычитается из выручки, а не считается чеком (OwnerReportRules.LanTotals)
+        var add = NurMarketKassa.Services.OwnerReportRules.LanTotals(sales.Select(s => (LanMoney(s.Sale.Total), (string?)s.Sale.PaymentMethod)));
+        var revenue = NodeNum(cards["revenue"]) + add.Revenue;
+        var checks = NodeNum(cards["transactions"]) + add.Checks;
         cards["revenue"] = revenue;
         cards["transactions"] = checks;
         cards["avg_check"] = checks > 0 ? revenue / checks : 0m;
+        // себестоимость кассы по сети не передают: прибыль и маржа сервера — без этих чеков, на экране «≈»
+        // 2026-12-24 (независимый аудит владельца №10, п. 6): чеки в долг выручку и чеки не меняют — в счёт «≈» не входят (было sales.Count — ложное «≈» у прибыли и среднего чека)
+        var lanCounted = NurMarketKassa.Services.OwnerReportRules.LanApproxCount(add, sales.Count);
+        if (lanCounted > 0)
+            cards["lan_sales"] = lanCounted;
 
         var methods = Arr(Obj(root, "charts"), "payment_methods");
         foreach (var group in sales.GroupBy(s => string.IsNullOrWhiteSpace(s.Sale.PaymentMethod) ? "cash" : s.Sale.PaymentMethod))
@@ -628,17 +904,26 @@ public partial class OwnerShellWindow
             row["total"] = NodeNum(row["total"]) + group.Sum(s => LanMoney(s.Sale.Total));
         }
 
+        // 2026-12-23 (аудит владельца №6, п. 4): без чеков в долг и возвратов (как плитка выручки и серверный tab=products), склейка по id товара, а не по названию
         var top = Arr(Obj(root, "tables"), "top_products");
-        foreach (var group in sales.SelectMany(s => s.Sale.Items).Where(i => !string.IsNullOrWhiteSpace(i.Name)).GroupBy(i => i.Name))
+        var lanTop = NurMarketKassa.Services.OwnerReportRules.LanTopProducts(sales.Select(s => (LanMoney(s.Sale.Total), (string?)s.Sale.PaymentMethod,
+            s.Sale.Items.Select(i => new NurMarketKassa.Services.OwnerReportRules.LanTopLine(i.ProductId, i.Name, LanMoney(i.Qty), LanMoney(i.LineTotal))))));
+        foreach (var group in lanTop)
         {
-            var row = top.OfType<JsonObject>().FirstOrDefault(p => string.Equals(p["name"]?.ToString(), group.Key, StringComparison.Ordinal));
+            static string? RowId(JsonObject p) => (p["product_id"] ?? p["product"] ?? p["id"])?.ToString();
+            var row = group.ProductId is { } pid
+                ? top.OfType<JsonObject>().FirstOrDefault(p => string.Equals(RowId(p), pid, StringComparison.OrdinalIgnoreCase))
+                    ?? top.OfType<JsonObject>().FirstOrDefault(p => RowId(p) is null && string.Equals(p["name"]?.ToString(), group.Name, StringComparison.Ordinal))
+                : top.OfType<JsonObject>().FirstOrDefault(p => string.Equals(p["name"]?.ToString(), group.Name, StringComparison.Ordinal));
             if (row == null)
             {
-                row = new JsonObject { ["name"] = group.Key, ["sold"] = 0m, ["revenue"] = 0m };
+                row = new JsonObject { ["name"] = group.Name, ["sold"] = 0m, ["revenue"] = 0m };
+                if (group.ProductId is { } id)
+                    row["product_id"] = id;
                 top.Add(row);
             }
-            row["sold"] = NodeNum(row["sold"]) + group.Sum(i => LanMoney(i.Qty));
-            row["revenue"] = NodeNum(row["revenue"]) + group.Sum(i => LanMoney(i.LineTotal));
+            row["sold"] = NodeNum(row["sold"]) + group.Sold;
+            row["revenue"] = NodeNum(row["revenue"]) + group.Revenue;
         }
 
         return JsonSerializer.SerializeToElement(root);
@@ -647,20 +932,25 @@ public partial class OwnerShellWindow
     /// <summary>Выручка по дням для графика + продажи касс.</summary>
     private static JsonElement MergeDynamics(JsonElement? baseReport, List<LanPeerSale> sales)
     {
+        if (sales.Count == 0 && baseReport is { ValueKind: JsonValueKind.Object } same)
+            return same; // 2026-12-23 (аудит владельца №7, оптимизация): добавлять нечего — без разбора JSON
         var root = baseReport is { ValueKind: JsonValueKind.Object } b
             ? JsonNode.Parse(b.GetRawText())!.AsObject()
             : new JsonObject();
         var points = Arr(Obj(root, "charts"), "sales_dynamics");
-        foreach (var group in sales.GroupBy(s => s.Sale.CreatedAtUtc.ToLocalTime().Date))
+        // 2026-12-23 (аудит владельца №5, п. 3): то же правило, что у плитки «Выручка (без долга)» — чеки в долг в график не входят (OwnerReportRules.LanDailyRevenue)
+        var daily = NurMarketKassa.Services.OwnerReportRules.LanDailyRevenue(
+            sales.Select(s => (s.Sale.CreatedAtUtc.ToLocalTime().Date, LanMoney(s.Sale.Total), (string?)s.Sale.PaymentMethod)));
+        foreach (var (day, sum) in daily)
         {
-            var date = group.Key.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var date = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             var point = points.OfType<JsonObject>().FirstOrDefault(p => p["date"]?.ToString() == date);
             if (point == null)
             {
                 point = new JsonObject { ["date"] = date, ["value"] = 0m };
                 points.Add(point);
             }
-            point["value"] = NodeNum(point["value"]) + group.Sum(s => LanMoney(s.Sale.Total));
+            point["value"] = NodeNum(point["value"]) + sum;
         }
 
         return JsonSerializer.SerializeToElement(root);
@@ -720,6 +1010,10 @@ public partial class OwnerShellWindow
         RevenueDelta.IsVisible = ChecksDelta.IsVisible = AvgDelta.IsVisible = ProfitDelta.IsVisible = sharedNote == null;
 
         SetMoney(RevenueValue, Num(cards, "revenue"));
+        // 2026-12-24 (независимый аудит владельца №10, п. 4): чек кассы выгружен во время загрузки отчёта — до перечитывания (≈1,5 с) выручка «≈», а не завышенная без пометки
+        if (_lanRecheckPending)
+            RevenueValue.Inlines?.Insert(0, new Run("≈ "));
+        ToolTip.SetTip(RevenueValue, _lanRecheckPending ? LanRecheckNote : null);
         ApplyRevenueCaption(NurMarketKassa.Services.PaymentMethodRows.RepaidDebtIncluded(report)); // 2026-12-05
         SetDelta(RevenueDelta, Num(cards, "revenue"), prevRevenue, hint, noneBefore);
 
@@ -727,23 +1021,116 @@ public partial class OwnerShellWindow
         ChecksValue.Text = Num(cards, "transactions").ToString("N0", UiCulture);
         SetDelta(ChecksDelta, Num(cards, "transactions"), prevChecks, hint, noneBefore);
 
-        SetMoney(AvgValue, Num(cards, "avg_check"));
-        SetDelta(AvgDelta, Num(cards, "avg_check"), prevAvg, hint, noneBefore);
+        // 2026-12-22 (повторный аудит 22.12, п. 6): к выручке добавлены чеки касс без интернета, а их себестоимость неизвестна — прибыль и маржа сервера «≈»
+        var lanSales = (int)Num(cards, "lan_sales");
+        // 2026-12-23 (аудит владельца №7, п. 4): средний чек — с сервера; пересчёт (выручка / чеки) только с чеками касс без интернета — тогда «≈» и подсказка
+        var (avg, avgApprox) = NurMarketKassa.Services.OwnerReportRules.SummaryAvgCheck(
+            NurMarketKassa.Services.OwnerJsonMoney.NumOrNull(cards, "avg_check"), Num(cards, "revenue"), Num(cards, "transactions"), lanSales);
+        SetMoney(AvgValue, avg);
+        if (avgApprox)
+            AvgValue.Inlines?.Insert(0, new Run("≈ "));
+        ToolTip.SetTip(AvgValue, avgApprox
+            ? Tr.T($"≈ Средний чек пересчитан вместе с {lanSales} чек. касс без интернета: сервер их ещё не видит.",
+                $"≈ Орточо чек интернетсиз кассалардын {lanSales} чеги менен кайра эсептелди: сервер аларды азырынча көрбөйт.",
+                $"≈ The average receipt is recalculated with {lanSales} receipts from tills without internet: the server does not see them yet.",
+                $"≈ Ortalama fiş, internetsiz kasaların {lanSales} fişiyle yeniden hesaplandı: sunucu bunları henüz görmüyor.",
+                $"≈ O'rtacha chek internetsiz kassalarning {lanSales} ta cheki bilan qayta hisoblandi: server ularni hali ko'rmaydi.")
+            : null);
+        SetDelta(AvgDelta, avg, prevAvg, hint, noneBefore);
 
-        SetMoney(ProfitValue, Num(cards, "gross_profit"));
-        var margin = (double)Num(cards, "margin_percent"); // 2026-12-19: процент — не деньги, double
+        // 2026-12-22 (аудит 22.12, п. 4 топа): прибыли нет в ответе (null — нет права видеть закупку или сервер не посчитал) — «—» и «скрыто/неизвестно»,
+        // как в Финансах и Продажах; раньше null читался как 0 и Сводка показывала «0 сом».
+        var grossProfit = NurMarketKassa.Services.OwnerJsonMoney.NumOrNull(cards, "gross_profit");
+        _profitApprox = lanSales > 0 && grossProfit is not null;
+        ToolTip.SetTip(ProfitValue, _profitApprox
+            ? Tr.T($"≈ Прибыль и маржа — по данным сервера, без {lanSales} чек. касс без интернета (их себестоимость станет известна после отправки на сервер).",
+                $"≈ Пайда жана маржа — сервердин маалыматы боюнча, интернетсиз кассалардын {lanSales} чегисиз (алардын өздүк наркы серверге жөнөтүлгөндөн кийин белгилүү болот).",
+                $"≈ Profit and margin are the server's, without {lanSales} receipts from tills without internet (their cost will be known once they reach the server).",
+                $"≈ Kâr ve marj sunucuya göre, internetsiz kasaların {lanSales} fişi hariç (maliyetleri sunucuya gönderilince belli olacak).",
+                $"≈ Foyda va marja — server ma'lumotlari bo'yicha, internetsiz kassalarning {lanSales} ta chekisiz (ularning tannarxi serverga yuborilgach ma'lum bo'ladi).")
+            : null);
+        if (grossProfit is { } gp)
+        {
+            SetMoney(ProfitValue, gp);
+            if (_profitApprox)
+                ProfitValue.Inlines?.Insert(0, new Run("≈ "));
+        }
+        else
+        {
+            ProfitValue.Inlines = null;
+            ProfitValue.Text = "—";
+        }
+        var margin = grossProfit is null ? 0d : (double)Num(cards, "margin_percent"); // 2026-12-19: процент — не деньги, double
         _lastMargin = margin;
         // 2026-10-18, этап О1: маржа — в названии («Валовая прибыль · 21,2 %», макет Owner), а строка под числом —
         // сравнение, как у остальных показателей (раньше при марже сравнения у прибыли не было).
-        ProfitLabel.Text = Tr.T("Валовая прибыль", "Дүң пайда", "Gross profit", "Brüt kâr", "Yalpi foyda")
-                           + (margin != 0 ? " · " + Percent(margin) : "");
-        SetDelta(ProfitDelta, Num(cards, "gross_profit"), prevProfit, hint, noneBefore);
+        // 2026-12-20: процент вынесен из подписи в отдельную строку под числом — на 1024 подпись с «· NN %» переносилась на 2 строки.
+        ToolTip.SetTip(ProfitLabel, SummaryProfitWhy); // 2026-12-23 (аудит владельца №8, п. 8)
+        ProfitLabel.Text = SummaryProfitLabel; // 2026-12-23 (аудит владельца №7, п. 2): «без долга», как «Выручка (без долга)» рядом — в «Финансах» валовая из pnl с долгом
+        _profitHidden = grossProfit is null;
+        ApplyProfitMargin(margin);
+        if (grossProfit is null)
+            ProfitDelta.IsVisible = false;
+        else
+            SetDelta(ProfitDelta, grossProfit.Value, prevProfit, hint, noneBefore, approx: sameTime); // 2026-12-23 (аудит владельца №5): прибыль вчера к этому часу — оценка долей выручки, отсюда «≈»
 
         // 2026-10-05: те же цифры — «ИИ-советнику» (OwnerOverviewSnapshot), точнее локальной истории продаж.
         OwnerOverviewSnapshot.Set("1-cards",
             $"Сводка сервера NurCRM за период «{PeriodNameForAi()}»: выручка {Num(cards, "revenue"):0.##} сом, чеков {Num(cards, "transactions"):0}, " +
-            $"средний чек {Num(cards, "avg_check"):0.##} сом, валовая прибыль {Num(cards, "gross_profit"):0.##} сом" +
+            $"средний чек {avg:0.##} сом, валовая прибыль " + (grossProfit is { } aiProfit ? MoneyText.Som(aiProfit) /* 2026-12-23: единый формат денег */ : "неизвестна (скрыта)") +
             (margin != 0 ? $" (маржа {margin:0.#}%)" : "") + ".");
+    }
+
+    /// <summary>2026-12-22: подпись под «—» в плитке прибыли, когда сервер прибыль не прислал (тот же смысл, что «неизвестно» в Финансах и Продажах).</summary>
+    private bool _profitHidden;
+
+    /// <summary>2026-12-22 (повторный аудит 22.12, п. 6): прибыль и маржа без чеков касс по сети — «≈».</summary>
+    private bool _profitApprox;
+
+    /// <summary>2026-12-24 (независимый аудит владельца №10, п. 4): есть чек кассы по сети, выгруженный во время загрузки отчёта, — отчёт перечитывается, выручка до этого «≈».</summary>
+    private bool _lanRecheckPending;
+
+    internal static string LanRecheckNote => Tr.T("≈ уточняется: чек кассы выгружен во время загрузки отчёта",
+        "≈ такталууда: кассанын чеги отчёт жүктөлүп жатканда жөнөтүлдү",
+        "≈ updating: a till receipt was uploaded while the report was loading",
+        "≈ güncelleniyor: rapor yüklenirken bir kasa fişi gönderildi",
+        "≈ aniqlanmoqda: hisobot yuklanayotganda kassa cheki yuborildi");
+
+    /// <summary>2026-12-23 (аудит владельца №7, п. 2): подпись плитки прибыли «Сводки» — валовая сводки «Продажи» (оплаченные чеки), как выручка рядом.</summary>
+    /// <summary>2026-12-23 (аудит владельца №8, п. 8): почему «Валовая» «Сводки» не равна валовой «Финансов» — подсказка на плитке (одна главная — «Финансы», с долгом).</summary>
+    internal static string SummaryProfitWhy => Tr.T(
+        "Валовая по оплаченным чекам — как «Выручка (без долга)» рядом. Главная валовая за период — в «Финансах»: она из отчёта прибылей и включает продажи в долг, поэтому больше на прибыль от них.",
+        "Төлөнгөн чектер боюнча дүң пайда — жанындагы «Түшүм (карызсыз)» сыяктуу. Мезгилдин негизги дүң пайдасы — «Финансыда»: ал пайда отчётунан жана карызга сатууларды камтыйт, ошондуктан алардын пайдасына чоңураак.",
+        "Gross profit on paid receipts — like “Revenue (excl. debt)” next to it. The main gross profit for the period is in “Finance”: it comes from the profit report and includes credit sales, so it is larger by their profit.",
+        "Ödenmiş fişlerin brüt kârı — yanındaki «Ciro (borç hariç)» gibi. Dönemin ana brüt kârı «Finans»tadır: kâr raporundan gelir ve veresiye satışları içerir, bu yüzden onların kârı kadar büyüktür.",
+        "To'langan cheklar bo'yicha yalpi foyda — yonidagi «Tushum (qarzsiz)» kabi. Davrning asosiy yalpi foydasi — «Moliya»da: u foyda hisobotidan va qarzga sotuvlarni o'z ichiga oladi, shuning uchun ularning foydasiga kattaroq.");
+
+    /// <summary>2026-12-24 (аудит владельца №11, п. 9): строка под валовой при марже 0 — вход к пояснению (касание/наведение).</summary>
+    internal static string ProfitDiffersNote => Tr.T("Почему не как в «Финансах»", "Эмне үчүн «Финансыдагыдай» эмес", "Why it differs from “Finance”", "Neden «Finans»tan farklı", "Nega «Moliya»dagidek emas");
+
+    internal static string SummaryProfitLabel => Tr.T("Валовая (без долга)", "Дүң пайда (карызсыз)", "Gross (excl. debt)", "Brüt kâr (borç hariç)", "Yalpi foyda (qarzsiz)"); // короче — в одну строку на 1024, как «Выручка (без долга)»
+
+    internal static string ProfitHiddenText => Tr.T("Скрыто или неизвестно: нет права видеть закупку", "Жашырылган же белгисиз: сатып алууну көрүү укугу жок",
+        "Hidden or unknown: no right to see purchases", "Gizli veya bilinmiyor: alışları görme yetkisi yok", "Yashirilgan yoki noma'lum: xaridlarni ko'rish huquqi yo'q");
+
+    /// <summary>2026-12-20: маржа валовой прибыли — «Маржа 21,2 %» отдельной строкой под числом (0 — строка скрыта).</summary>
+    private void ApplyProfitMargin(double margin)
+    {
+        if (_profitHidden)
+        {
+            // 2026-12-22: прибыль не пришла — вместо маржи «скрыто или неизвестно» (и при смене языка тоже)
+            ProfitMargin.Text = ProfitHiddenText;
+            ProfitMargin.IsVisible = true;
+            return;
+        }
+        // 2026-12-24 (независимый аудит владельца №10, п. 3): «ⓘ» в короткой строке маржи (в подписи плитки на 1024 ky переносился на 2-ю строку) — по касанию и наведению
+        // пояснение, почему эта валовая меньше главной валовой «Финансов» (HintButton.TapShowsTip, подключено в конструкторе окна)
+        // 2026-12-24 (аудит владельца №11, п. 9): при марже 0 строка больше не прячется — иначе пояснение «почему валовая не как в „Финансах“» пропадало совсем
+        ProfitMargin.Text = margin != 0
+            ? Tr.T("Маржа ", "Маржа ", "Margin ", "Marj ", "Marja ") + (_profitApprox ? "≈ " : "") + Percent(margin) + NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.InfoMark
+            : ProfitDiffersNote + NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.InfoMark;
+        ToolTip.SetTip(ProfitMargin, SummaryProfitWhy);
+        ProfitMargin.IsVisible = true;
     }
 
     private decimal _repaidDebtShown;
@@ -771,7 +1158,8 @@ public partial class OwnerShellWindow
     /// <summary>Сумма крупно, «сом» мелко и приглушённо. 2026-10-18, этап О1: без копеек (точная сумма — в «Продажах»).</summary>
     private void SetMoney(TextBlock target, decimal value)
     {
-        var currency = new Run(" " + Som()) { FontSize = 17, FontWeight = FontWeight.Medium };
+        // 2026-12-24 (аудит владельца №11, п. 6): кегль «сом» — из шкалы темы (NurFontSubtitle; было число 17)
+        var currency = new Run(" " + Som()) { FontSize = ScaleFont("NurFontSubtitle", 16), FontWeight = FontWeight.Medium };
         UseRunBrush(currency, "BrushTextSoft", target);
         target.Text = null;
         target.Inlines = new InlineCollection { new Run(Whole(value)), currency };
@@ -779,7 +1167,7 @@ public partial class OwnerShellWindow
 
     /// <summary>2026-10-18, этап О1: строка сравнения «▲ 10 % к вчера на это время (3 900)» — стрелка и процент красным/зелёным,
     /// остальное серым; прошлое значение — в скобках. Нет прошлого периода — «—»; в нём не было продаж — noneBefore.</summary>
-    private void SetDelta(TextBlock line, decimal current, decimal? previous, string hintText, string? noneBefore)
+    private void SetDelta(TextBlock line, decimal current, decimal? previous, string hintText, string? noneBefore, bool approx = false)
     {
         line.Inlines = null;
         if (_runBrushSubs.Remove(line, out var oldSub))
@@ -798,7 +1186,7 @@ public partial class OwnerShellWindow
         var head = new Run((flat ? "" : up ? "▲ " : "▼ ") + Percent(flat ? 0 : (double)abs, flat ? "0" : number)) { FontWeight = FontWeight.SemiBold };
         UseRunBrush(head, flat ? "BrushText" : up ? "BrushSuccess" : "BrushDanger", line);
         line.Text = null;
-        line.Inlines = new InlineCollection { head, new Run($" {hintText} ({Whole(prev)})") };
+        line.Inlines = new InlineCollection { head, new Run($" {hintText} ({(approx ? "≈ " : "")}{Whole(prev)})") };
     }
 
     /// <summary>«10 %» (в турецком «%10»), с неразрывным пробелом.</summary>
@@ -809,13 +1197,12 @@ public partial class OwnerShellWindow
     }
 
     /// <summary>Сумма без копеек: 4 300.</summary>
-    private static string Whole(decimal value)
-    {
-        var r = Math.Round(value);
-        if (r == 0)
-            r = 0; // без «-0»
-        return r.ToString("N0", CultureInfo.GetCultureInfo("ru-RU"));
-    }
+    /// <summary>2026-12-24 (аудит владельца №11, п. 6): размер шрифта из шкалы темы (App.axaml, NurFont*) — для Run, которому DynamicResource не привязать к окну.</summary>
+    private static double ScaleFont(string key, double fallback) =>
+        Avalonia.Application.Current is { } app && app.TryGetResource(key, null, out var v) && v is double d ? d : fallback;
+
+    // 2026-12-24 (аудит владельца №11, п. 2): общее правило MoneyText (от нуля) — было Math.Round к чётному, «Сводка» и «Итоги периода» расходились на 1 сом на «,50»
+    private static string Whole(decimal value) => MoneyText.Whole(value);
 
     /// <summary>Подпись, когда в прошлом периоде (вчера к этому часу) продаж не было.
     /// 2026-10-21 (пакет 2, п. 85): одна строка под всеми плитками — с объяснением, почему нет «▲ / ▼».</summary>

@@ -59,7 +59,6 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private int _summaryPeriod; // 0=день, 1=неделя, 2=месяц — см. UpdateSummaryPanel/RefreshSummaryPanelAsync
         private CancellationTokenSource? _summaryCts;
         private bool _shiftsShowOpen = true;
-        private ObservableCollection<CashSessionEntry> _cashSessions;
         private readonly CollectionViewSource _salesViewSource = new();
         private readonly CollectionViewSource _historyViewSource = new();
         private DateTime _historyFrom = ServerClock.Today;
@@ -71,15 +70,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private string _currentUserId;
         private bool _isHamburgerOpen;
 
-        private static readonly string CashHistoryFilePath = Path.Combine(
-            NurMarketKassa.Services.AppPaths.Roaming,
-            NurMarketKassa.Services.AppMode.DataFolderName,
-            "cash_history.json");
-
         // ── публичные свойства ──
         public ObservableCollection<TopItem> TopItems { get; } = new();
         public ObservableCollection<DayInsightItem> DayInsights { get; } = new();
-        public ObservableCollection<CashSessionEntry> CashSessions => _cashSessions;
         public ICollectionView SalesView => _salesViewSource.View;
         public ICollectionView RefundsView => CollectionViewSource.GetDefaultView(_refunds);
         public ICollectionView HistoryView => _historyViewSource.View;
@@ -110,6 +103,13 @@ namespace NurMarketKassa.AvaloniaHost.Views
         public FinanceWindow()
         {
             InitializeComponent();
+            if (NurMarketKassa.Services.AppMode.IsOwner && Content is Control financeRoot)
+                SectionMinHeight.Track(financeRoot, ContentGrid); // 2026-12-23 (аудит владельца №5, п. 1): в программе владельца раздел прокручивается по высоте, когда нижней таблице не хватает места (SectionMinHeight)
+            // 2026-12-24 (независимый аудит владельца №10, п. 3 и 10): пояснения валовой, маржи и чистой прибыли — и по касанию (сенсор), не только при наведении
+            // 2026-12-24 (аудит владельца №12, п. 6): и строки под плитками — «+ смешанная» и «ещё не на сервере»
+            foreach (var tip in new Control?[] { NetProfitLabel, MarginPercentText, NetProfitText, NonCashBreakdownText, FinLanNote })
+                if (tip != null)
+                    NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.TapShowsTip(tip);
             AddEmptyHints(); // 2026-10-18, доводка О4: пустые «Возвраты» и «История» — с подсказкой (FinanceWindow.Merged.cs)
             // 2026-11-21 (жалоба владельца): чек из списка открывается явно — двойной щелчок или кнопка «›»; одно нажатие только выделяет строку.
             SalesGrid.Columns.Add(ReceiptRowOpen.CreateColumn(OpenReceiptFromRow));
@@ -159,9 +159,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
             FullscreenHelper.Apply(this);
 
-            var cashHistory = LoadCashHistoryFromDisk();
-            _cashSessions = new ObservableCollection<CashSessionEntry>(cashHistory);
-            OnPropertyChanged(nameof(CashSessions));
+            // 2026-12-24 (независимый аудит владельца №10, п. 9): «История кассовых смен» (cash_history.json) здесь не показывалась и не писалась — мёртвое чтение
+            // с диска при каждом открытии убрано. Внесения/изъятия ведёт ShiftCashOperationsStore, история смен — окно смен кассы.
 
             _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             // 2026-10-22 (оптимизация): раздел спрятан (программа владельца прячет, а не закрывает) — часы не обновляем: секундный тик
@@ -189,7 +188,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
         {
             public string ProductName { get; set; }
             public decimal Revenue { get; set; }
-            public int Quantity { get; set; }
+            public decimal Quantity { get; set; } // 2026-12-21 (аудит): дробное количество (весовой товар 0,4 кг не превращается в 0)
+            public string QuantityText => NurMarketKassa.Services.MoneyText.Qty(Quantity); // 2026-12-21: подпись через общий форматтер (запятая, без «,000»)
         }
 
         public class ShiftCardVm
@@ -241,16 +241,56 @@ namespace NurMarketKassa.AvaloniaHost.Views
         {
             public string DayName { get; set; }
             public string ProductName { get; set; }
-            public int Quantity { get; set; }
+            public decimal Quantity { get; set; } // 2026-12-21: дробное количество
+            public string Unit { get; set; } = ""; // 2026-12-21 (проверка 2): единица товара — «кг» весовому, иначе «шт.» (на языке кассы)
             public decimal Revenue { get; set; }
-            public string SummaryText => Tr.T($"{DayName} — лучше всего продаётся «{ProductName}» ({Quantity} шт., {Revenue:N0} сом)",
-                $"{DayName} — эң көп сатылганы «{ProductName}» ({Quantity} даана, {Revenue:N0} сом)",
-                $"{DayName} — best seller: “{ProductName}” ({Quantity} pcs, {Revenue:N0} som)",
-                $"{DayName} — en çok satan: «{ProductName}» ({Quantity} adet, {Revenue:N0} som)",
-                $"{DayName} — eng ko'p sotiladigani: «{ProductName}» ({Quantity} dona, {Revenue:N0} so'm)");
+            private string QtyText => NurMarketKassa.Services.MoneyText.Qty(Quantity) + (Unit.Length > 0 ? " " + Unit : "");
+            public string SummaryText => Tr.T($"{DayName} — лучше всего продаётся «{ProductName}» ({QtyText}, {MoneyText.SomWhole(Revenue)})",
+                $"{DayName} — эң көп сатылганы «{ProductName}» ({QtyText}, {MoneyText.SomWhole(Revenue)})",
+                $"{DayName} — best seller: “{ProductName}” ({QtyText}, {MoneyText.SomWhole(Revenue)})",
+                $"{DayName} — en çok satan: «{ProductName}» ({QtyText}, {MoneyText.SomWhole(Revenue)})",
+                $"{DayName} — eng ko'p sotiladigani: «{ProductName}» ({QtyText}, {MoneyText.SomWhole(Revenue)})");
         }
 
-        private sealed record SaleLineFact(DateTime SaleDate, string ProductName, decimal Revenue, int Quantity, decimal Cost);
+        // 2026-12-20: CostApprox — себестоимость строки взята по текущей закупке каталога или не определена (в чеке нет партий и cost_price): прибыль и маржа подписываются «≈»
+        // 2026-12-22 (аудит 22.12): CostUnknown — себестоимость строки неизвестна совсем (нет cogs, партий, cost_price и закупки): в запасную прибыль строка не входит, а не идёт с себестоимостью 0
+        private sealed record SaleLineFact(DateTime SaleDate, string ProductName, decimal Revenue, decimal Quantity, decimal Cost, bool CostApprox = false, bool CostUnknown = false);
+
+        /// <summary>2026-12-22 (аудит 22.12): пояснение к запасной прибыли (без сводки сервера) — «Финансы» и «Продажи» говорят одно и то же.</summary>
+        internal static string FallbackProfitNote(decimal unknownRevenue, int failedReceipts, decimal missingRevenue = 0m, bool unknown = false)
+        {
+            // 2026-12-22 (повторный аудит 22.12, п. 2 и 4): прибыль неизвестна совсем — так и сказано, а не «≈ 0,00»
+            if (unknown)
+                return Tr.T("Прибыль неизвестна: себестоимость проданного не пришла (нет права видеть закупку, у товаров не указана закупка или строки чеков не загрузились).",
+                    "Пайда белгисиз: сатылгандын өздүк наркы келген жок (сатып алууну көрүү укугу жок, товарларда сатып алуу көрсөтүлгөн эмес же чектердин саптары жүктөлгөн жок).",
+                    "Profit is unknown: the cost of goods sold did not arrive (no right to see purchases, products have no purchase price, or receipt lines did not load).",
+                    "Kâr bilinmiyor: satılan malın maliyeti gelmedi (alışları görme yetkisi yok, ürünlerde alış fiyatı yok veya fiş satırları yüklenmedi).",
+                    "Foyda noma'lum: sotilgan tovar tannarxi kelmadi (xaridlarni ko'rish huquqi yo'q, tovarlarda xarid narxi yo'q yoki chek qatorlari yuklanmadi).");
+            var text = Tr.T("≈ Прибыль посчитана кассой по чекам, без сводки сервера.", "≈ Пайда касса тарабынан чектер боюнча эсептелди, сервердин жыйынтыгысыз.",
+                "≈ Profit was worked out by the till from receipts, without the server summary.", "≈ Kâr, sunucu özeti olmadan kasa tarafından fişlerden hesaplandı.",
+                "≈ Foyda server xulosasisiz, kassa tomonidan cheklar bo'yicha hisoblandi.");
+            if (unknownRevenue > 0m)
+            {
+                var sum = MoneyText.Som(unknownRevenue);
+                text += " " + Tr.T($"Товары без закупки (выручка {sum}) в прибыль не вошли — их себестоимость неизвестна.", $"Сатып алуусу жок товарлар (түшүмү {sum}) пайдага кирген жок — өздүк наркы белгисиз.",
+                    $"Products without a purchase price (revenue {sum}) are left out of the profit — their cost is unknown.", $"Alış fiyatı olmayan ürünler (ciro {sum}) kâra dahil değil — maliyetleri bilinmiyor.",
+                    $"Xarid narxi yo'q tovarlar (tushum {sum}) foydaga kirmadi — tannarxi noma'lum.");
+            }
+            if (missingRevenue > 0m)
+            {
+                var sum = MoneyText.Som(missingRevenue);
+                text += " " + Tr.T($"Чеки на {sum} без состава (не загрузились) — их прибыли здесь нет.", $"{sum} суммасындагы чектердин курамы жок (жүктөлгөн жок) — алардын пайдасы бул жерде жок.",
+                    $"Receipts worth {sum} have no lines (not loaded) — their profit is missing here.", $"{sum} tutarındaki fişlerin satırları yok (yüklenmedi) — kârları burada yok.",
+                    $"{sum} lik cheklarning tarkibi yo'q (yuklanmadi) — ularning foydasi bu yerda yo'q.");
+            }
+            if (failedReceipts > 0)
+            {
+                var n = MoneyText.Count(failedReceipts);
+                text += " " + Tr.T($"Не загружено чеков: {n} — их прибыли здесь нет.", $"Жүктөлбөгөн чектер: {n} — алардын пайдасы бул жерде жок.", $"Receipts not loaded: {n} — their profit is missing here.",
+                    $"Yüklenmeyen fiş: {n} — kârları burada yok.", $"Yuklanmagan cheklar: {n} — ularning foydasi bu yerda yo'q.");
+            }
+            return text;
+        }
 
         protected override void OnClosed(EventArgs e)
         {
@@ -461,6 +501,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private CancellationTokenSource _seasonalityCts;
         private Border _stockTabBody;
         private WarehouseStockAnalyticsView _stockAnalyticsView;
+        private TabItem _ownerStockValueTab; // 2026-12-21: «Стоимость остатков»
+        private StockValueCardView _stockValueView;
         // 2026-10-22 (аналитика по категориям): вкладка «По категориям» — выбор категории, маржа, прибыль, расходы, движение товара.
         private TabItem _ownerCategoriesTab;
         private CategoryAnalyticsView _categoryView;
@@ -513,6 +555,15 @@ namespace NurMarketKassa.AvaloniaHost.Views
             };
             FinanceTabs.Items.Add(_ownerSeasonalityTab);
 
+            // 2026-12-21 («в аналитике добавь себестоимость товара и стоимость с наценкой»): «Стоимость остатков» — перед «Складом»; не платная (в отличие от «Склада»), закупка — по праву.
+            _stockValueView = new StockValueCardView();
+            _ownerStockValueTab = new TabItem
+            {
+                Header = Tr.T("Стоимость остатков", "Калдыктардын наркы", "Stock value", "Stok değeri", "Qoldiq qiymati"),
+                Content = new Border { Padding = new Thickness(8), Child = _stockValueView },
+            };
+            FinanceTabs.Items.Add(_ownerStockValueTab);
+
             _stockTabBody = new Border { Padding = new Thickness(8) };
             _ownerStockTab = new TabItem
             {
@@ -533,6 +584,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
             {
                 if (ReferenceEquals(FinanceTabs.SelectedItem, _ownerStockTab))
                     RefreshStockTab();
+                else if (ReferenceEquals(FinanceTabs.SelectedItem, _ownerStockValueTab))
+                    _stockValueView?.Refresh(); // 2026-12-21: каталог мог обновиться, пока окно было в фоне
             };
         }
 
@@ -619,10 +672,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 VerticalAlignment = VerticalAlignment.Top,
             };
 
-            var title = new TextBlock
+            var title = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSubtitle")
             {
                 Text = "🔒 " + Tr.T("Аналитика склада — платная доп. функция", "Кампанын аналитикасы — акы төлөнүүчү кошумча функция", "Warehouse analytics is a paid add-on", "Depo analitiği ücretli bir ek özelliktir", "Ombor analitikasi — pullik qo'shimcha funksiya"),
-                FontSize = 16,
                 FontWeight = FontWeight.SemiBold,
                 TextWrapping = TextWrapping.Wrap,
                 TextAlignment = TextAlignment.Center,
@@ -630,7 +682,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
             panel.Children.Add(title);
 
-            var text = new TextBlock
+            var text = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall")
             {
                 Text = Tr.T(
                     "Показатели остатков, самые дорогие остатки и остатки по категориям. Подключить её можно в Маркетплейсе.",
@@ -638,7 +690,6 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     "Stock indicators, the most valuable stock and stock by category. You can enable it in the Marketplace.",
                     "Stok göstergeleri, en değerli stoklar ve kategorilere göre stok. Bu özelliği Pazaryerinden etkinleştirebilirsiniz.",
                     "Qoldiq ko'rsatkichlari, eng qimmat qoldiqlar va kategoriyalar bo'yicha qoldiqlar. Uni Marketpleysda ulash mumkin."),
-                FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,
                 TextAlignment = TextAlignment.Center,
             };
@@ -676,11 +727,11 @@ namespace NurMarketKassa.AvaloniaHost.Views
         }
 
         /// <summary>Разбор товара по нажатию на столбец или строку ABC — за период страницы.</summary>
-        private void ShowProductAnalytics(string productName)
+        private void ShowProductAnalytics(string productName, string? productId)
         {
             try
             {
-                new ProductAnalyticsWindow(productName, _historyFrom, _historyTo).Show(this);
+                new ProductAnalyticsWindow(productName, _historyFrom, _historyTo, productId: productId).Show(this); // 2026-12-23 (аудит владельца №3, п. 8): разбор по id товара из ABC
             }
             catch (Exception ex)
             {
@@ -726,6 +777,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 await LoadSeasonalityAsync().ConfigureAwait(true);
             else if (ReferenceEquals(selected, _ownerStockTab))
                 RefreshStockTab();
+            else if (ReferenceEquals(selected, _ownerStockValueTab))
+                _stockValueView?.Refresh();
         }
 
         /// <summary>Во вкладке «Товары» период можно сменить, не уходя с неё (в кассе подраздел
@@ -738,6 +791,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 RefreshProductsAnalyticsPanel();
             else if (ReferenceEquals(FinanceTabs.SelectedItem, _ownerStockTab))
                 RefreshStockTab();
+            else if (ReferenceEquals(FinanceTabs.SelectedItem, _ownerStockValueTab))
+                _stockValueView?.Refresh();
             else if (ReferenceEquals(FinanceTabs.SelectedItem, _ownerCategoriesTab))
                 _ = _categoryView.LoadAsync(_historyFrom, _historyTo);
             else if (ReferenceEquals(FinanceTabs.SelectedItem, _ownerSeasonalityTab))
@@ -977,7 +1032,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 OpenedDisplay = openedAt == DateTime.MinValue
                     ? "—"
                     : $"{Tr.T("Открыта", "Ачылды", "Opened", "Açıldı", "Ochildi")} {openedAt:d MMMM} {Tr.T("в", "саат", "at", "saat", "soat")} {openedAt:HH:mm}",
-                RevenueText = $"{salesTotal:N2} {Som}",
+                RevenueText = $"{MoneyText.Som(salesTotal)}",
                 SalesCountText = salesCount.ToString(),
                 CashboxName = cashboxName,
                 CashierLine = $"{Tr.T("Кассир", "Кассир", "Cashier", "Kasiyer", "Kassir")}: {cashierName}",

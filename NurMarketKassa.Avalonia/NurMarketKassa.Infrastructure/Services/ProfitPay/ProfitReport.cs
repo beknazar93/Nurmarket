@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 
@@ -21,26 +21,33 @@ public static class ProfitReport
 {
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
 
-    public sealed record ExpenseLine(string Key, string Title, double Amount);
+    /// <summary>Строка расхода. 2026-12-23 (аудит владельца №7, п. 7): сумма — decimal (была double → копейки в зарплате от прибыли).</summary>
+    public sealed record ExpenseLine(string Key, string Title, decimal Amount);
 
-    /// <summary>Снимок «Прибыли» за период (суммы в сомах).</summary>
+    /// <summary>Снимок «Прибыли» за период (суммы в сомах). 2026-12-23 (аудит владельца №6, п. 5): деньги — decimal (было double).</summary>
     public sealed class Snapshot
     {
-        public double Revenue { get; init; }
-        public double Cogs { get; init; }
+        public decimal Revenue { get; init; }
+        public decimal Cogs { get; init; }
         /// <summary>Валовая прибыль (маржа) сервера: gross_profit; нет — выручка − закупочная цена.</summary>
-        public double Gross { get; init; }
+        public decimal Gross { get; init; }
         /// <summary>Строки расходов: salaries, rent, taxes, utilities, other (после переноса «по названию статьи»).</summary>
         public IReadOnlyList<ExpenseLine> Lines { get; init; } = Array.Empty<ExpenseLine>();
         /// <summary>«Чистая прибыль» сервера (operating_profit) — ровно то, что показывает «Прибыль и деньги».</summary>
-        public double Net { get; init; }
+        public decimal Net { get; init; }
         public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
         /// <summary>Изъятия из кассы на закупку товара (статья «Закупка товара / оплата поставщику») за период; null — не получены.</summary>
-        public double? SupplierCash { get; init; }
+        public decimal? SupplierCash { get; init; }
         /// <summary>Возвраты покупателям за период (список возвратов сервера); null — не получены.</summary>
-        public double? Returns { get; init; }
+        public decimal? Returns { get; init; }
         /// <summary>Расходы получены «по названию статьи» (cashflows); false — только итоги сервера.</summary>
         public bool NamedLoaded { get; init; }
+        /// <summary>2026-12-23 (аудит владельца №4, п. 5): себестоимость проданного известна. false — сервер не прислал ни cogs, ни gross_profit (или cogs = 0 при выручке,
+        /// а валовая равна выручке): валовая «—», зарплату от прибыли с выручки не считаем.</summary>
+        public bool CogsKnown { get; init; } = true;
+        /// <summary>2026-12-23 (аудит владельца №6, п. 5): расходы или операционная прибыль известны — сервер прислал блок opex (с total или статьями) или operating_profit.
+        /// false — чистая прибыль молча равнялась бы валовой: схемы «от чистой прибыли» не считаем («—»), схемы «от маржи» — можно.</summary>
+        public bool OpexKnown { get; init; } = true;
     }
 
     public static string ExpenseTitle(string key) => key switch
@@ -55,10 +62,10 @@ public static class ProfitReport
     /// <summary>Строка расхода «по названию статьи»: сумма из расходов (cashflow), если она больше серверной (сервер не опознал статью —
     /// у выплат и изъятий без системного slug там 0,00). Разница вычитается из «Прочих расходов» (итог сервера не меняется).
     /// Перенесено из ProfitCashReconcileWindow без изменения правила (2026-10-28).</summary>
-    public static double Named(JsonElement block, string key, Dictionary<string, double>? named, ref double moved, List<string> notes, string title)
+    public static decimal Named(JsonElement block, string key, Dictionary<string, decimal>? named, ref decimal moved, List<string> notes, string title)
     {
-        var server = Num(block, key) ?? 0;
-        if (named is null || !named.TryGetValue(key, out var byName) || byName <= server + 0.005)
+        var server = NumM(block, key) ?? 0m;
+        if (named is null || !named.TryGetValue(key, out var byName) || byName <= server + 0.005m)
             return server;
         moved += byName - server;
         notes.Add($"{title}: " + Tr.T($"по статьям расходов {byName.ToString("N2", Ru)}, сервер даёт {server.ToString("N2", Ru)}",
@@ -71,41 +78,60 @@ public static class ProfitReport
 
     /// <summary>Пять строк расходов отчёта «Прибыль» в порядке окна: зарплата, аренда, налоги, коммунальные, прочие («Прочие» —
     /// последними: из них вычтено перенесённое в именованные строки). Нулевые строки тоже возвращаются — окно решает, что скрывать.</summary>
-    public static IReadOnlyList<ExpenseLine> ExpenseLines(JsonElement opex, Dictionary<string, double>? named, List<string> notes)
+    public static IReadOnlyList<ExpenseLine> ExpenseLines(JsonElement opex, Dictionary<string, decimal>? named, List<string> notes)
     {
-        double moved = 0;
+        decimal moved = 0m;
         var lines = new List<ExpenseLine>();
         foreach (var key in new[] { "salaries", "rent", "taxes", "utilities", "other" })
         {
             var title = ExpenseTitle(key);
-            var value = key == "other" ? Math.Max(0, (Num(opex, key) ?? 0) - moved) : Named(opex, key, named, ref moved, notes, title);
+            // 2026-12-23 (аудит владельца №4, п. 5): «Прочие» не обрезаются до нуля — иначе сумма строк больше «Расходов всего», а отключённая в зарплате статья
+            // возвращалась суммой «по названию» сверх того, что сервер вообще вычел. Минус здесь — поправка: статьи выше учтены по названию больше, чем дал сервер.
+            var value = key == "other" ? (NumM(opex, key) ?? 0m) - moved : Named(opex, key, named, ref moved, notes, title);
             lines.Add(new ExpenseLine(key, title, value));
         }
         return lines;
     }
 
     /// <summary>Разбор ответа analytics/pnl/. null — ответ не объект.</summary>
-    public static Snapshot? Parse(JsonElement? pnl, Dictionary<string, double>? named)
+    public static Snapshot? Parse(JsonElement? pnl, Dictionary<string, decimal>? named)
     {
         if (pnl is not { ValueKind: JsonValueKind.Object } d)
             return null;
         var revenue = Num(d, "revenue") ?? 0;
-        var cogs = Num(d, "cogs") ?? 0;
+        var cogsRaw = Num(d, "cogs");
+        var grossRaw = Num(d, "gross_profit");
+        var cogs = cogsRaw ?? 0;
+        var revenueM = NumM(d, "revenue") ?? 0m;
+        var cogsM = NumM(d, "cogs") ?? 0m;
+        // 2026-12-23 (аудит владельца №4, п. 5): нет ни cogs, ни gross_profit — валовая была бы равна выручке без пометки (и по ней платили бы зарплату);
+        // cogs = 0 у проданного — «не посчитано» (общее правило OwnerReportRules.KnownCogs), если только сервер не дал валовую меньше выручки.
+        // 2026-12-23 (аудит владельца №5): в ответе нет поля revenue — выручка неизвестна, а не 0 (иначе зарплата считалась бы «от нуля» без «—»)
+        var cogsKnown = Num(d, "revenue") is not null
+            && (revenue <= 0.004
+                || OwnerReportRules.KnownCogs(cogsRaw is { } c0 ? (decimal)c0 : null, revenue) is not null
+                || (grossRaw is { } g0 && g0 < revenue - 0.004));
         // 2026-10-29: валовая и чистая — единая функция NetProfitCalculator (её же берут «Прибыль и деньги», окупаемость и зарплата).
-        var gross = Num(d, "gross_profit") ?? (double)NetProfitCalculator.Gross((decimal)revenue, (decimal)cogs);
+        var gross = NumM(d, "gross_profit") ?? NetProfitCalculator.Gross(revenueM, cogsM);
         var notes = new List<string>();
         IReadOnlyList<ExpenseLine> lines = Array.Empty<ExpenseLine>();
-        var opexTotal = 0d;
+        var opexTotal = 0m;
+        var opexKnown = false;
         if (d.TryGetProperty("opex", out var opex) && opex.ValueKind == JsonValueKind.Object)
         {
             lines = ExpenseLines(opex, named, notes);
-            opexTotal = Num(opex, "total") ?? lines.Sum(l => l.Amount);
+            var total = NumM(opex, "total");
+            opexTotal = total ?? lines.Sum(l => l.Amount);
+            // 2026-12-23 (аудит владельца №6, п. 5): пустой блок opex ({}) — тоже «расходы неизвестны», а не 0
+            opexKnown = total is not null || new[] { "salaries", "rent", "taxes", "utilities", "other" }.Any(k => NumM(opex, k) is not null);
         }
+        var operating = NumM(d, "operating_profit");
         // «Чистая прибыль» — operating_profit сервера; нет — валовая − расходы всего (та же формула, ProfitTerms.NetHow).
-        var net = (double)NetProfitCalculator.Net((decimal?)Num(d, "operating_profit"), (decimal)gross, (decimal)opexTotal);
+        var net = NetProfitCalculator.Net(operating, gross, opexTotal);
         return new Snapshot
         {
-            Revenue = revenue, Cogs = cogs, Gross = gross, Lines = lines, Net = net, Notes = notes, NamedLoaded = named is not null,
+            Revenue = revenueM, Cogs = cogsM, Gross = gross, Lines = lines, Net = net, Notes = notes, NamedLoaded = named is not null, CogsKnown = cogsKnown,
+            OpexKnown = opexKnown || operating is not null,
         };
     }
 
@@ -118,7 +144,7 @@ public static class ProfitReport
             ["date_from"] = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["date_to"] = to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         };
-        var pnlTask = api.RequestAsync(HttpMethod.Get, "api/main/analytics/pnl/", null, query, ct, TimeSpan.FromSeconds(60));
+        var pnlTask = PnlCache.GetAsync(api, query, ct); // 2026-12-23 (аудит владельца №6, п. 2): общий кэш pnl на 60 с
         var namedTask = CashArticles.ExpensesByNamedCategoryAsync(api, from, to, ct);
         Task<IReadOnlyList<CashArticles.ArticleTotal>?> articlesTask = wantSupplierCash
             ? CashArticles.WithdrawalsByArticleAsync(api, from, to, ct)
@@ -147,22 +173,27 @@ public static class ProfitReport
         if (snap is null)
             return null;
         var supplier = CashArticles.Withdrawals.FirstOrDefault(a => a.Key == "supplier");
-        double? supplierCash = null;
+        decimal? supplierCash = null;
         if (articles is not null && supplier is not null)
-            supplierCash = articles.Where(a => !a.IsCollection && (a.Title.Equals(supplier.Title, StringComparison.OrdinalIgnoreCase) || CashArticles.Matches(supplier, a.Title))).Sum(a => a.Amount);
+            // 2026-12-24 (независимый аудит владельца №10, п. 7): каждая сумма статьи — в decimal ДО сложения (было сложение double, потом приведение)
+            supplierCash = articles.Where(a => !a.IsCollection && (a.Title.Equals(supplier.Title, StringComparison.OrdinalIgnoreCase) || CashArticles.Matches(supplier, a.Title))).Sum(a => OwnerJsonMoney.FromDouble(a.Amount));
         return new Snapshot
         {
             Revenue = snap.Revenue, Cogs = snap.Cogs, Gross = snap.Gross, Lines = snap.Lines, Net = snap.Net, Notes = snap.Notes,
-            NamedLoaded = snap.NamedLoaded, SupplierCash = supplierCash, Returns = returns is { } r ? (double)r.Sum : null,
+            NamedLoaded = snap.NamedLoaded, SupplierCash = supplierCash, Returns = returns is { } r ? r.Sum : null, CogsKnown = snap.CogsKnown, OpexKnown = snap.OpexKnown,
         };
     }
+
+    /// <summary>2026-12-23 (аудит владельца №6, п. 5): деньги отчёта — decimal без потерь двоичной дроби (через OwnerJsonMoney-подобный разбор текста числа).
+    /// 2026-12-24 (аудит владельца №11, п. 7): теперь — общий разборщик OwnerJsonMoney (одно правило для всех окон владельца).</summary>
+    public static decimal? NumM(JsonElement e, string name) => OwnerJsonMoney.NumOrNull(e, name);
 
     public static double? Num(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v)
             ? v.ValueKind switch
             {
                 JsonValueKind.Number => v.GetDouble(),
-                JsonValueKind.String when double.TryParse(v.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) => d,
+                JsonValueKind.String when double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) => d, // 2026-12-23 (аудит владельца №4): Float, не Any — «450,5» не станет 4505
                 _ => null,
             }
             : null;

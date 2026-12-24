@@ -1,4 +1,4 @@
-<Window x:Class="NurMarketKassa.AvaloniaHost.Views.CalculatorWindow"
+﻿<Window x:Class="NurMarketKassa.AvaloniaHost.Views.CalculatorWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:CompileBindings="False"
@@ -27,14 +27,16 @@
             <Setter Property="Padding" Value="20,18"/>
             <Setter Property="BoxShadow" Value="0 1 3 0 #0F000000"/>
         </Style>
+        <!-- 2026-12-24 (аудит владельца №12, п. 7): размеры шрифта — ресурсы шкалы темы (NurFont*), а не числа: 12,5/13/14/15 — те же значения; 13,5 → 13, 22 → 20,
+             цена 36 → 32, объём 30 → 28 (таких шагов в шкале нет — ближайший). В сенсорной и крупной теме текст растёт вместе с остальным. -->
         <Style Selector="TextBlock.h">
-            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontLine}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
         </Style>
         <!-- 2026-11-19 (живой обход на 1920×1080): мелкий текст поднят до шкалы Д-8 — подписи полей 14, подсказки 12,5–14. -->
         <Style Selector="TextBlock.label">
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
@@ -42,7 +44,7 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style Selector="TextBlock.hint">
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
@@ -50,7 +52,7 @@
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="MinHeight" Value="40"/>
             <Setter Property="Padding" Value="12,8"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushInputBorder}"/>
             <Setter Property="BorderThickness" Value="1.5"/>
             <Setter Property="Background" Value="{DynamicResource BrushInput}"/>
@@ -72,7 +74,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
@@ -94,7 +96,7 @@
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="Margin" Value="0,0,6,6"/>
             <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
@@ -144,13 +146,13 @@
             <Setter Property="Background" Value="{DynamicResource BrushAccentSoft}"/>
         </Style>
         <Style Selector="TextBlock.rLabel">
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <!-- 2026-11-19 («как будет в маленьких экранах?»): «Прибыль с единицы», «Чтобы заработать столько же, продавайте больше в…» на 800 px не помещались — переносятся -->
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style Selector="TextBlock.rValue">
-            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTitle}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="Margin" Value="0,4,0,0"/>
@@ -188,7 +190,7 @@
         </Style>
         <!-- 2026-10-21 (пакет 1, п. 111): заголовки столбцов были мелкими серыми — 13, полужирные, цветом текста. -->
         <Style Selector="DataGridColumnHeader">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <!-- В тёмной теме у Fluent шапка — чёрная полоса; цветом карточки, как в «Пополнении». -->
@@ -204,20 +206,27 @@
         </Style>
         <!-- Знак у поля («%», «сом») — справа внутри поля (пакет 1, п. 111: «30» без «%»). -->
         <Style Selector="TextBlock.unit">
-            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="0,0,12,0"/>
         </Style>
     </Window.Styles>
 
-    <Grid x:Name="RootGrid" RowDefinitions="Auto,Auto,*">
+    <!-- 2026-12-23 (аудит владельца №5, п. 1): MinHeight строк со звёздочкой — на 800×600 (uz) таблица партии сжималась в ноль, «+ Строка» уходила за край;
+         Grid не передаёт наверх желаемую высоту детей звёздной строки, поэтому минимум — у самих строк, и раздел прокручивается (SectionFitHost) -->
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*" MinHeight="440"/>
+        </Grid.RowDefinitions>
         <!-- Шапка -->
         <Grid Grid.Row="0" x:Name="HeaderGrid" Margin="24,12,10,6" ColumnDefinitions="*,Auto" Background="Transparent"
               PointerPressed="DragArea_PointerPressed">
             <StackPanel Margin="0,6,0,0" Spacing="2">
-                <TextBlock x:Name="TitleText" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
-                <TextBlock x:Name="SubtitleText" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"/>
+                <TextBlock x:Name="TitleText" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
+                <TextBlock x:Name="SubtitleText" FontSize="{DynamicResource NurFontSmall}" Foreground="{DynamicResource BrushTextSoft}"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Spacing="2">
                 <Button Classes="caption" Click="Minimize_Click"><Path Classes="capIcon" Data="M0,5 H10"/></Button>
@@ -287,7 +296,7 @@
                             <Border x:Name="ResMainCard" Classes="result main">
                                 <StackPanel>
                                     <TextBlock x:Name="ResPriceLabel" Classes="rLabel"/>
-                                    <TextBlock x:Name="ResPriceValue" Classes="rValue" FontSize="36" Text="—"/>
+                                    <TextBlock x:Name="ResPriceValue" Classes="rValue" FontSize="{DynamicResource NurFontTotal}" Text="—"/>
                                     <TextBlock x:Name="ResExactPriceText" Classes="rLabel" IsVisible="False" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </Border>
@@ -322,7 +331,13 @@
             </ScrollViewer>
 
             <!-- ================= 2. Себестоимость партии ================= -->
-            <Grid x:Name="BatchPage" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto">
+            <Grid x:Name="BatchPage" IsVisible="False">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*" MinHeight="140"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 <Border Classes="card" Margin="0,0,0,12">
                     <Grid ColumnDefinitions="*,12,*,12,*,12,Auto">
                         <StackPanel>
@@ -385,7 +400,8 @@
                     <Border Grid.Column="4" Classes="card"><StackPanel><TextBlock x:Name="StockProfitLabel" Classes="rLabel"/><TextBlock x:Name="StockProfitValue" Classes="rValue" Text="—"/></StackPanel></Border>
                     <Border Grid.Column="6" Classes="card"><StackPanel><TextBlock x:Name="StockMarginLabel" Classes="rLabel"/><TextBlock x:Name="StockMarginValue" Classes="rValue" Text="—"/></StackPanel></Border>
                 </Grid>
-                <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,0,0,10">
+                <!-- 2026-12-23 (аудит владельца №5, п. 1): уже 1100 px фильтры встают отдельной строкой над порогом и поиском (AuditToolbar_SizeChanged) — иначе на 800 px им оставалось 14 px -->
+                <Grid Grid.Row="1" x:Name="AuditToolbar" ColumnDefinitions="*,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,10" SizeChanged="AuditToolbar_SizeChanged">
                     <WrapPanel x:Name="AuditFilters" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0">
                         <TextBlock x:Name="ThresholdLabel" Classes="hint" VerticalAlignment="Center"/>
@@ -400,14 +416,22 @@
                 <Border Grid.Row="2" Classes="card" Padding="10">
                     <DataGrid x:Name="AuditGrid" AutoGenerateColumns="False" IsReadOnly="True" RowHeight="38">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Width="2.4*" Binding="{Binding Name}"/>
-                            <DataGridTextColumn Width="*" Binding="{Binding CostText}" SortMemberPath="Cost"/>
-                            <DataGridTextColumn Width="*" Binding="{Binding PriceText}" SortMemberPath="Price"/>
-                            <DataGridTextColumn Width="*" Binding="{Binding MarkupText}" SortMemberPath="Markup"/>
-                            <DataGridTextColumn Width="*" Binding="{Binding MarginText}" SortMemberPath="Margin"/>
-                            <DataGridTextColumn Width="*" Binding="{Binding StockText}" SortMemberPath="Stock"/>
-                            <DataGridTextColumn Width="1.2*" Binding="{Binding StockProfitText}" SortMemberPath="StockProfit"/>
-                            <DataGridTextColumn Width="1.4*" Binding="{Binding Flag}"/>
+                            <!-- 2026-12-23 (аудит владельца №5, п. 1): MinWidth — на 800–1024 px суммы («120 сом», «5,500 кг») и «нет закупки» обрезались; сумма MinWidth ≤ 911, чтобы строка на 800 px не была шире таблицы -->
+                            <DataGridTextColumn Width="2.4*" MinWidth="120" Binding="{Binding Name}"/>
+                            <DataGridTextColumn Width="*" MinWidth="96" Binding="{Binding CostText}" SortMemberPath="Cost"/>
+                            <DataGridTextColumn Width="*" MinWidth="96" Binding="{Binding PriceText}" SortMemberPath="Price"/>
+                            <DataGridTextColumn Width="*" MinWidth="96" Binding="{Binding MarkupText}" SortMemberPath="Markup"/>
+                            <DataGridTextColumn Width="*" MinWidth="90" Binding="{Binding MarginText}" SortMemberPath="Margin"/>
+                            <DataGridTextColumn Width="*" MinWidth="96" Binding="{Binding StockText}" SortMemberPath="Stock"/>
+                            <DataGridTextColumn Width="1.2*" MinWidth="120" Binding="{Binding StockProfitText}" SortMemberPath="StockProfit"/>
+                            <!-- 2026-12-24 (независимый аудит владельца №10, п. 10): «Флаг» переносится в 2 строки (MinWidth 196 → 150): сумма MinWidth 864 — таблица помещается в 1024 с меню, колонка не уходит за край -->
+                            <DataGridTemplateColumn Width="1.4*" MinWidth="150" SortMemberPath="Flag">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Flag}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Border>
@@ -456,7 +480,7 @@
                             <Border Classes="result main">
                                 <StackPanel>
                                     <TextBlock x:Name="BeMonthLabel" Classes="rLabel"/>
-                                    <TextBlock x:Name="BeMonthValue" Classes="rValue" FontSize="28" Text="—"/>
+                                    <TextBlock x:Name="BeMonthValue" Classes="rValue" FontSize="{DynamicResource NurFontTotalCompact}" Text="—"/>
                                     <TextBlock x:Name="BeDayText" Classes="hint" FontSize="{DynamicResource NurFontBody}" Margin="0,4,0,0" Foreground="{DynamicResource BrushText}"/>
                                 </StackPanel>
                             </Border>
@@ -501,7 +525,7 @@
                             <Border Classes="result main">
                                 <StackPanel>
                                     <TextBlock x:Name="PromoVolumeLabel" Classes="rLabel"/>
-                                    <TextBlock x:Name="PromoVolumeValue" Classes="rValue" FontSize="30" Text="—"/>
+                                    <TextBlock x:Name="PromoVolumeValue" Classes="rValue" FontSize="{DynamicResource NurFontTotalCompact}" Text="—"/>
                                 </StackPanel>
                             </Border>
                             <Border Classes="result">

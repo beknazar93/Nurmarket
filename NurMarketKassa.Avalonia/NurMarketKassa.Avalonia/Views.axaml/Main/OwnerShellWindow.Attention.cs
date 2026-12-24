@@ -23,7 +23,7 @@ public partial class OwnerShellWindow
 
     /// <param name="Approx">2026-10-18, ревью после живой проверки: сумма не точная (быстрый список или «уточняется») — «≈».</param>
     /// <param name="Note">Пояснение к «≈» (общий текст карточки «Долги»).</param>
-    private sealed record AttentionDebts(double Total, int Count, double Old, bool Approx = false, string? Note = null);
+    private sealed record AttentionDebts(decimal Total, int Count, decimal Old, bool Approx = false, string? Note = null); // 2026-12-23 (аудит владельца №8): деньги долгов — decimal
 
     /// <summary>Сколько товаров на исходе показать строками (остальные — «Ещё товаров на исходе: N»).</summary>
     private const int AttentionStockRows = 3;
@@ -47,6 +47,8 @@ public partial class OwnerShellWindow
     // 2026-11-06 (Б-4): неотправленное — число из фонового чтения (RefreshUnsentAsync): свои очереди через OutboxService и очередь кассы этого ПК.
     private int _attnUnsent;
     private int _attnUnsentTill;
+    /// <summary>2026-12-24 (аудит владельца №11, п. 8): открытые некорректные чеки — тоже из фонового чтения (RefreshUnsentAsync), а не SQLite в каждом RenderAttention.</summary>
+    private int _attnIrregular;
     private bool _attnUnsentHooked;
     private int _attnUnsentBusy;
     private bool _attnUnsentAgain;
@@ -95,14 +97,16 @@ public partial class OwnerShellWindow
             {
                 _attnUnsentAgain = false;
                 var access = OutboxSetup.CurrentAccess(); // роль берётся на UI-потоке
-                var (own, till, lost) = await Task.Run(() => (OutboxService.Default.Snapshot(access).Count, SiblingTillQueue.CountUnsent(), SiblingTillQueue.ClosingRecountLostRecent())).ConfigureAwait(true);
+                var (own, till, lost, irregular) = await Task.Run(() => (OutboxService.Default.Snapshot(access).Count, SiblingTillQueue.CountUnsent(), SiblingTillQueue.ClosingRecountLostRecent(),
+                    IrregularReceiptsStore.LoadAll().Count(e => e.ClosedAt is null))).ConfigureAwait(true);
                 if (_loggingOut)
                     return;
-                if (own != _attnUnsent || till != _attnUnsentTill || lost != _attnRecountLost)
+                if (own != _attnUnsent || till != _attnUnsentTill || lost != _attnRecountLost || irregular != _attnIrregular)
                 {
                     _attnUnsent = own;
                     _attnUnsentTill = till;
                     _attnRecountLost = lost;
+                    _attnIrregular = irregular;
                     RenderAttention();
                 }
             }
@@ -135,7 +139,7 @@ public partial class OwnerShellWindow
     {
         if (_loggingOut)
             return;
-        ApplyLowStock();
+        ApplyLowStockInBackground(); // 2026-12-23 (аудит владельца №7, оптимизация): обход каталога — в фоне, пачка событий — один пересчёт
     }
 
     /// <summary>2026-12-06 (живая проверка): при «тёплом старте» каталог попадает в память без события CacheUpdated — «Заканчивается» и «Нет в наличии» стояли
@@ -237,7 +241,7 @@ public partial class OwnerShellWindow
         {
             var sub = Tr.T($"Должников: {debts.Count}", $"Карыздарлар: {debts.Count}", $"Debtors: {debts.Count}", $"Borçlu: {debts.Count}", $"Qarzdorlar: {debts.Count}")
                       + (debts.Note is { } note ? "\n" + note : "");
-            if (debts.Old > 0.005)
+            if (debts.Old > 0.005m)
                 sub += "\n" + Tr.T($"Больше 30 дней: {Money(debts.Old)}", $"30 күндөн ашык: {Money(debts.Old)}", $"Over 30 days: {Money(debts.Old)}",
                     $"30 günden fazla: {Money(debts.Old)}", $"30 kundan ortiq: {Money(debts.Old)}");
             urgent.Add(AttentionRow(false,
@@ -284,7 +288,7 @@ public partial class OwnerShellWindow
                         $"Smenani server o'zi yopdi. Oxirgi holat: {lostDay}, hisob {lostCash} — quti bilan solishtiring."),
                     "", ""));
             }
-            var irregular = IrregularReceiptsStore.LoadAll().Count(e => e.ClosedAt is null);
+            var irregular = _attnIrregular; // 2026-12-24 (аудит владельца №11, п. 8): число из фонового чтения, без SQLite в потоке интерфейса
             if (irregular > 0)
                 waiting.Add(AttentionRow(false,
                     Tr.T($"Некорректные чеки: {irregular}", $"Туура эмес чектер: {irregular}", $"Irregular receipts: {irregular}",
@@ -375,12 +379,13 @@ public partial class OwnerShellWindow
         grid.Children.Add(dot);
 
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        var head = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+        // 2026-12-23 (аудит владельца №6, дизайн): кегли — ресурсы темы (ThemedText), а не числа
+        var head = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontBody") { Text = title, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
         UseBrush(head, TextBlock.ForegroundProperty, "BrushText");
         texts.Children.Add(head);
         if (!string.IsNullOrWhiteSpace(sub))
         {
-            var note = new TextBlock { Text = sub, FontSize = 13, TextWrapping = TextWrapping.Wrap };
+            var note = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall") { Text = sub, TextWrapping = TextWrapping.Wrap };
             UseBrush(note, TextBlock.ForegroundProperty, "BrushTextSoft");
             texts.Children.Add(note);
         }
@@ -391,10 +396,9 @@ public partial class OwnerShellWindow
         if (direct is null && !_navButtons.TryGetValue(navKey, out navButton))
             return new Border { Classes = { "attnRow" }, Child = grid };
 
-        var go = new TextBlock
+        var go = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall")
         {
             Text = action + " ›",
-            FontSize = 13,
             FontWeight = FontWeight.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(10, 0, 0, 0),
@@ -433,11 +437,12 @@ public partial class OwnerShellWindow
         var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 10, 0) };
         UseBrush(dot, Shape.FillProperty, urgent ? "BrushDanger" : "BrushWarning");
         grid.Children.Add(dot);
-        var head = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        // 2026-12-23 (аудит владельца №6, дизайн): кегли — ресурсы темы (ThemedText), а не числа
+        var head = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontBody") { Text = title, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         UseBrush(head, TextBlock.ForegroundProperty, "BrushText");
         Grid.SetColumn(head, 1);
         grid.Children.Add(head);
-        var go = new TextBlock { Text = action + " ›", FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        var go = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall") { Text = action + " ›", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         UseBrush(go, TextBlock.ForegroundProperty, "BrushText");
         Grid.SetColumn(go, 2);
         grid.Children.Add(go);

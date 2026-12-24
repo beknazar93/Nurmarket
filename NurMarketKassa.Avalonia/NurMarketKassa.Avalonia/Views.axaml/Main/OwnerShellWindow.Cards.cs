@@ -35,10 +35,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 // 2026-11-06: В15 — часть класса OwnerShellWindow (разбор огромного файла на partial-файлы), логика не менялась; остальное — OwnerShellWindow.axaml.cs
 public partial class OwnerShellWindow
 {
-    /// <summary>2026-10-18, этап О2: меньше этой суммы день выбросом на графике не считается.</summary>
-    private const double ChartOutlierMinSom = 5000;
-
-    private void ApplyChart(JsonElement report, DateTime from, DateTime to)
+    private void ApplyChart(JsonElement report, DateTime from, DateTime to, decimal? todayRevenue = null)
     {
         RemoveOverviewOfflineBlock(); // 2026-11-13 (Н-4)
         ChartBars.Children.Clear();
@@ -58,6 +55,9 @@ public partial class OwnerShellWindow
                     byDay[day.Date] = Num(point, "value");
             }
         }
+
+        // 2026-12-20: сервер в sales_dynamics ещё не отдал сегодняшний день (или отдал 0), а выручка за сегодня в карточке уже есть — столбец «сегодня» рисуем из итога карточки (только если он точно есть)
+        OwnerJsonMoney.FillTodayBar(byDay, todayRevenue, ServerClock.Today);
 
         var days = new List<DateTime>();
         for (var d = from.Date; d <= to.Date; d = d.AddDays(1))
@@ -84,20 +84,10 @@ public partial class OwnerShellWindow
         // подписи — в тыс. сом с одним знаком (6,1 / 51,4). Выброс (столбец больше 3 медиан остальных дней, у владельца 16.10 —
         // 51 тыс. при обычных 3–7) рисуется во всю высоту с отметкой разрыва, а остальные дни — в своей шкале, чтобы их было видно.
         const double barArea = 170;
+        // 2026-12-20: мёртвый код убран (`outlier[i] = false && …` — присваивание всегда false), поведение прежнее: выбросов нет.
+        // 2026-10-22 (аудит 1.17.59, П-З): разрыв оси убран — 15,4 тыс. и 1,8 тыс. на нём выглядели почти одной высоты. Столбцы
+        // пропорциональны (ось от нуля): высота = значение / максимум, маленький день виден минимумом 4 px.
         var outlier = new bool[values.Count];
-        for (var i = 0; i < values.Count; i++)
-        {
-            var others = values.Where((v, j) => j != i && v > 0).OrderBy(v => v).ToList();
-            if (others.Count >= 2)
-            {
-                var median = others.Count % 2 == 1 ? others[others.Count / 2] : (others[others.Count / 2 - 1] + others[others.Count / 2]) / 2;
-                // 2026-10-18, этап О2 (решение главной сессии): выброс — только день ≥ 3 медиан И ≥ 5 000 сом; при малых суммах
-                // (870 сом при медиане ~110) обычный день рисовался с ложным разрывом.
-                // 2026-10-22 (аудит 1.17.59, П-З): разрыв оси убран — 15,4 тыс. и 1,8 тыс. на нём выглядели почти одной высоты. Столбцы
-                // пропорциональны (ось от нуля): высота = значение / максимум, маленький день виден минимумом 4 px.
-                outlier[i] = false && values[i] >= 3 * median && values[i] >= ChartOutlierMinSom;
-            }
-        }
         // 2026-10-26, владелец: «РАЗНЫЕ ЦВЕТА в диаграммах»: выручка по дням — временной ряд: столбцы одного оттенка, лучший день — акцентом
         // (жёлтый), самый слабый — приглушённо, сегодня — кольцом (было: «сегодня» жёлтым), внизу легенда.
         var (bestDays, worstDays) = ChartPalette.SeriesMarks(values);
@@ -143,6 +133,7 @@ public partial class OwnerShellWindow
             ToolTip.SetTip(bar, $"{day.ToString("ddd, d MMMM", culture)} — {Amount(moneyValues[i])} {Som()}"
                 + (bestDays.Contains(i) ? " · " + Tr.T("лучший день", "эң мыкты күн", "best day", "en iyi gün", "eng yaxshi kun")
                     : worstDays.Contains(i) ? " · " + Tr.T("самый слабый день", "эң начар күн", "weakest day", "en zayıf gün", "eng sust kun") : ""));
+            NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.TapShowsTip(bar); // 2026-12-24 (аудит владельца №11, п. 5): сумма дня — и касанием (сенсор: при >10 днях подписей над столбцами нет)
             Control barView = value > 0 ? BarChartRenderer.StyleSeriesBar(bar, this, bestDays.Contains(i), worstDays.Contains(i), isToday) : bar;
             if (isOutlier)
             {
@@ -163,12 +154,11 @@ public partial class OwnerShellWindow
             Grid.SetColumn(column, i);
             ChartBars.Children.Add(column);
 
-            var label = new TextBlock
+            var label = new ThemedText(few ? "NurFontCaption" : "NurFontMicro") // 2026-12-23 (аудит владельца №6, дизайн): кегль — ресурс темы
             {
                 Text = few
                     ? (isToday ? Tr.T("сегодня", "бүгүн", "today", "bugün", "bugun") : day.ToString("ddd", culture)) + $"\n{day.Day}"
                     : day.Day.ToString(CultureInfo.InvariantCulture),
-                FontSize = few ? 12.5 : 11,
                 TextAlignment = TextAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 8, 0, 0),
@@ -242,6 +232,7 @@ public partial class OwnerShellWindow
                 Margin = new Thickness(0, 0, i < methods.Count - 1 ? 2 : 0, 0),
             };
             ToolTip.SetTip(segment, $"{PaymentLabel(method)}: {Whole(total)} {Som()}");
+            NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.TapShowsTip(segment); // 2026-12-24 (аудит владельца №11, п. 5): сумма способа оплаты — и касанием
             Grid.SetColumn(segment, i);
             PaymentsBar.Children.Add(segment);
 
@@ -250,10 +241,12 @@ public partial class OwnerShellWindow
             row.Children.Add(dot);
 
             var name = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
-            var nameRun = new Run(PaymentLabel(method)) { FontSize = 14 };
+            var nameRun = new Run(PaymentLabel(method));
             UseBrush(nameRun, TextElement.ForegroundProperty, "BrushText", name);
-            var countRun = new Run("  " + ChecksWord(count)) { FontSize = 13 };
+            UseBrush(nameRun, TextElement.FontSizeProperty, "NurFontBody", name); // 2026-12-23 (аудит владельца №6, дизайн): кегли — ресурсы темы
+            var countRun = new Run("  " + ChecksWord(count));
             UseBrush(countRun, TextElement.ForegroundProperty, "BrushTextSoft", name);
+            UseBrush(countRun, TextElement.FontSizeProperty, "NurFontSmall", name);
             name.Inlines = new InlineCollection { nameRun, countRun };
             Grid.SetColumn(name, 1);
             row.Children.Add(name);
@@ -297,7 +290,7 @@ public partial class OwnerShellWindow
         {
             foreach (var doc in docs.EnumerateArray())
             {
-                if (string.Equals(Str(doc, "name"), "Возврат продажи", StringComparison.OrdinalIgnoreCase))
+                if (NurMarketKassa.Services.OwnerReportRules.IsSaleReturnDocument(doc)) // 2026-12-24 (аудит владельца №9, п. 7): по коду документа, название — запасной путь
                 {
                     returnsCount = Num(doc, "count");
                     returnsSum = Num(doc, "sum");
@@ -403,15 +396,18 @@ public partial class OwnerShellWindow
             TopList.Children.Add(row);
         }
 
-        ApplyLowStock();
+        ApplyLowStockBySize(); // 2026-12-23 (аудит владельца №8, быстродействие): большой каталог — в фоне
     }
 
     /// <summary>Товары «на исходе» из каталога программы (без услуг), по возрастанию остатка — одно правило для «Сводки» и «Итога дня» кассы (2026-12-04).</summary>
-    internal static List<NurMarketKassa.Models.Pos.CatalogProductTileVm> LowStockProducts()
+    internal static List<NurMarketKassa.Models.Pos.CatalogProductTileVm> LowStockProducts() => LowStockProducts(CatalogCacheService.Products);
+
+    /// <summary>2026-12-23 (аудит владельца №7, оптимизация): то же по снимку каталога — можно считать в фоне.</summary>
+    internal static List<NurMarketKassa.Models.Pos.CatalogProductTileVm> LowStockProducts(IEnumerable<NurMarketKassa.Models.Pos.CatalogProductTileVm> products)
     {
         try
         {
-            return CatalogCacheService.Products
+            return products
                 // 2026-10-27, аудит владельца С-7: порог «мало» один на программу — тот же, что у «Склада» и аналитики склада
                 // (меньше 10, нулевые — «Нет в наличии»). Было «5 и меньше»: на Сводке 81 товар, на Складе 158.
                 // 2026-12-03: и «Минимальный остаток» товара — то же правило, что на «Складе» и в колокольчике (CatalogProductTileVm.IsLow).
@@ -432,25 +428,69 @@ public partial class OwnerShellWindow
     /// программы (без услуг: у них остатка нет). Пересчитывается вместе со сводкой; каталог уже в
     /// памяти, запросов к серверу нет. 2026-10-18, этап О1: показываются строками блока «Требует внимания»
     /// (OwnerShellWindow.Attention.cs) — три первых и «ещё N», действие «Пополнение ›».</summary>
-    private void ApplyLowStock()
+    private void ApplyLowStock() => ApplyLowStockResult(ComputeLowStock(CatalogCacheService.Products));
+
+    /// <summary>2026-12-23 (аудит владельца №7, оптимизация): «на исходе» и «ниже закупки» — один проход по снимку каталога; без окон, можно звать из фона.</summary>
+    private static (List<NurMarketKassa.Models.Pos.CatalogProductTileVm> Low, int? BelowCost) ComputeLowStock(IEnumerable<NurMarketKassa.Models.Pos.CatalogProductTileVm> source)
+    {
+        NurMarketKassa.Models.Pos.CatalogProductTileVm[] snapshot;
+        try
+        {
+            snapshot = source.ToArray();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            PosLogger.Log($"Сводка: каталог для «Заканчивается» не прочитан ({ex.Message}).", "WARNING");
+            return (new(), null);
+        }
+        // 2026-12-16 (аудит 16.12, дыра 5): «Товары ниже закупки: N» — то же правило, что у списка Нур Советника (AdvisorStockQuery.IsBelowCost)
+        return (LowStockProducts(snapshot), AdvisorStockQuery.CountBelowCost(snapshot));
+    }
+
+    /// <summary>2026-12-23 (аудит владельца №7, оптимизация): каталог обновился (CacheUpdated) — пересчёт в фоне с паузой 400 мс (пачка обновлений — один проход),
+    /// а не обход всего каталога в потоке интерфейса на каждое событие.</summary>
+    private CancellationTokenSource? _lowStockCts;
+
+    /// <summary>2026-12-23 (аудит владельца №8, быстродействие п. 2): большой каталог (больше <see cref="LowStockSyncLimit"/> товаров) — обход в фоне, без паузы;
+    /// малый — сразу (доли миллисекунды, и «Требует внимания» не мигает «Загрузка…»).</summary>
+    private void ApplyLowStockBySize()
+    {
+        if (CatalogCacheService.Products.Count > LowStockSyncLimit)
+            ApplyLowStockInBackground(0);
+        else
+            ApplyLowStock();
+    }
+
+    private const int LowStockSyncLimit = 5000;
+
+    private void ApplyLowStockInBackground(int delayMs = 400)
+    {
+        _lowStockCts?.Cancel();
+        var cts = _lowStockCts = new CancellationTokenSource();
+        _ = Task.Run(async () =>
+        {
+            if (delayMs > 0)
+                await Task.Delay(delayMs, cts.Token).ConfigureAwait(false);
+            var result = ComputeLowStock(CatalogCacheService.Products);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!cts.IsCancellationRequested && !_loggingOut)
+                    ApplyLowStockResult(result);
+            });
+        }, cts.Token).ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+    }
+
+    private void ApplyLowStockResult((List<NurMarketKassa.Models.Pos.CatalogProductTileVm> Low, int? BelowCost) data)
     {
         _attnStock.Clear();
         _attnStockMore = 0;
-        var low = LowStockProducts();
+        var low = data.Low;
         foreach (var p in low.Take(AttentionStockRows))
             _attnStock.Add(new AttentionStock(p.Title, p.Quantity, p.Unit));
         _attnStockMore = Math.Max(0, low.Count - AttentionStockRows);
         _attnStockLoaded = true;
-        // 2026-12-16 (аудит 16.12, дыра 5): «Товары ниже закупки: N» — то же правило, что у списка Нур Советника (AdvisorStockQuery.IsBelowCost); каталог уже в памяти.
-        try
-        {
-            _attnBelowCost = AdvisorStockQuery.CountBelowCost(CatalogCacheService.Products.ToArray());
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
-        {
-            // каталог обновлялся в этот момент — число обновится при следующем пересчёте
-            PosLogger.Log($"Сводка: число товаров ниже закупки не посчитано ({ex.Message}).", "WARNING");
-        }
+        if (data.BelowCost is { } below)
+            _attnBelowCost = below; // каталог обновлялся в момент чтения — число обновится при следующем пересчёте
 
         ApplyLowSizes();
         RecalcNotifications(); // 2026-12-03: колокольчик и числа «Требует внимания» — вместе с остатками
@@ -596,9 +636,9 @@ public partial class OwnerShellWindow
                 var moreRun = new Run(Tr.T($"  + ещё {more}", $"  + дагы {more}", $"  + {more} more", $"  + {more} ürün daha", $"  + yana {more} ta"))
                 {
                     FontWeight = FontWeight.Normal,
-                    FontSize = 12.5,
                 };
                 UseBrush(moreRun, TextElement.ForegroundProperty, "BrushTextSoft", title);
+                UseBrush(moreRun, TextElement.FontSizeProperty, "NurFontCaption", title); // 2026-12-23 (аудит владельца №6, дизайн)
                 titleInlines.Add(moreRun);
             }
             title.Inlines = titleInlines;
@@ -692,12 +732,15 @@ public partial class OwnerShellWindow
         if (line.Child is Grid row)
         {
             row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+            // 2026-12-24 (независимый аудит владельца №10, п. 10): в режиме касания — 44×44 (цель касания), было 36 везде
+            var moreSize = NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Current(this).IsTouchMode ? 44 : 36;
             var more = new Button
             {
-                Content = "⋯", Name = "RecentSaleMenuButton", Width = 36, Height = 36, MinHeight = 36, Padding = new Thickness(0), Margin = new Thickness(8, 0, 0, 0),
-                FontSize = 18, VerticalAlignment = VerticalAlignment.Top, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+                Content = "⋯", Name = "RecentSaleMenuButton", Width = moreSize, Height = moreSize, MinHeight = moreSize, Padding = new Thickness(0), Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Top, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             };
             more.Classes.Add("sec-outline");
+            UseBrush(more, FontSizeProperty, "NurFontAmount"); // 2026-12-23 (аудит владельца №6, дизайн): кегль «⋯» — ресурс темы (18)
             var tip = Tr.T("Возврат по этому чеку", "Бул чек боюнча кайтаруу", "Return on this receipt", "Bu fişte iade", "Shu chek bo'yicha qaytarish") + (receipt.Length > 0 ? " — " + receipt : "");
             ToolTip.SetTip(more, tip);
             Avalonia.Automation.AutomationProperties.SetName(more, tip);
@@ -743,21 +786,17 @@ public partial class OwnerShellWindow
     private static string Som() => Tr.T("сом", "сом", "som", "som", "so'm");
 
     /// <summary>Сумма без «,00» у целых: 414 634 и 414 634,07.</summary>
-    private static string Amount(decimal value)
-    {
-        var ru = CultureInfo.GetCultureInfo("ru-RU");
-        return Math.Abs(value - Math.Round(value)) < 0.005m ? value.ToString("N0", ru) : value.ToString("N2", ru);
-    }
+    // 2026-12-24 (аудит владельца №11, п. 2): общий помощник MoneyText (округление от нуля, как везде у владельца)
+    private static string Amount(decimal value) => MoneyText.AmountTrim(value);
 
+    // 2026-12-24 (аудит владельца №12, дизайн п. 3): общий формат MoneyText (разряды неразрывным пробелом, запятая), а не жёсткая культура ru-RU
     private static string Qty(decimal value) =>
         Math.Abs(value - Math.Round(value)) < 0.0005m
-            ? value.ToString("N0", CultureInfo.GetCultureInfo("ru-RU"))
-            : value.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"));
+            ? MoneyText.Count((long)Math.Round(value, MidpointRounding.AwayFromZero))
+            : MoneyText.Weight(value);
 
     private static string Qty(double value) =>
-        Math.Abs(value - Math.Round(value)) < 0.0005
-            ? value.ToString("N0", CultureInfo.GetCultureInfo("ru-RU"))
-            : value.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"));
+        double.IsFinite(value) && Math.Abs(value) < 7.9e27 ? Qty((decimal)value) : MoneyText.NotANumber;
 
     /// <summary>2026-10-18, этап О1: единица подписей графика (было «415 тыс» / «4 288» вперемешку) — всё в тыс. сом.</summary>
     private static string ThousandSom() => Tr.T("тыс. сом", "миң сом", "thousand som", "bin som", "ming so'm");
@@ -874,6 +913,7 @@ public partial class OwnerShellWindow
         foreach (var b in new[] { TodayButton, WeekButton, MonthButton, CustomButton })
             b.Classes.Set("active", ReferenceEquals(b, sender));
         ApplyTexts();
+        BlankOverviewTiles(); // 2026-12-22 (повторный аудит 22.12, п. 8): цифры прошлого периода не висят под новым названием до ответа сервера
         _ = RefreshAsync(supersede: true); // 2026-11-03 (С-13): смена периода отменяет идущую загрузку
         _ = RefreshAbcAsync();
     }
@@ -1172,8 +1212,12 @@ public partial class OwnerShellWindow
         _abcDebounce.Start();
         // 2026-10-29: «Сводка» — по событию, а не только по таймеру (не чаще раза в 3 с; скрытую/неактивную по тем же правилам, что таймер).
         // 2026-10-29 (скорость синхронизации): было 8 с; события приходят быстро (пульс 5 с у владельца, подсказка кассы по локальной сети).
+        var before = _lastRefreshStartedUtc;
         if (DateTime.UtcNow - _lastRefreshStartedUtc >= TimeSpan.FromSeconds(3))
             _ = RefreshWhenShownAsync();
+        // 2026-12-22 (повторный аудит 22.12, п. 8): обновление не началось (идёт пауза) — откладываем до её конца, а не теряем сигнал
+        if (_lastRefreshStartedUtc == before)
+            DeferSignalRefresh();
     });
 
     private void RefreshAbcWhenVisible()
@@ -1265,11 +1309,11 @@ public partial class OwnerShellWindow
 
     // 2026-10-21 (пакет 2, п. 86): FitAbcHeight (блок ABC высотой в экран со своей прокруткой) убран — блок по содержимому.
 
-    private void ShowAbcProductAnalytics(string productName)
+    private void ShowAbcProductAnalytics(string productName, string? productId)
     {
         try
         {
-            new ProductAnalyticsWindow(productName, _abcFrom, _abcTo).Show(this);
+            new ProductAnalyticsWindow(productName, _abcFrom, _abcTo, productId: productId).Show(this); // 2026-12-23 (аудит владельца №3, п. 8): разбор по id товара из ABC
         }
         catch (Exception ex)
         {

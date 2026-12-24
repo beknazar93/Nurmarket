@@ -21,6 +21,11 @@ public sealed class ProfitPayData
     /// <summary>2026-11-06: В2 Л4-15 — сколько смен периода не вошло в часы как слишком длинные (забыли закрыть, &gt; 16 ч).</summary>
     public int SkippedLongShifts { get; init; }
     public ProfitPayResult? Result { get; private set; }
+    /// <summary>2026-12-23 (аудит владельца №4, п. 5): отчёт пришёл, но себестоимость проданного неизвестна — расчёт заблокирован.</summary>
+    public bool CogsUnknown => Snapshot is { CogsKnown: false };
+    /// <summary>2026-12-23 (аудит владельца №6, п. 5): сервер не прислал ни расходов (opex), ни операционной прибыли, а есть схемы «от чистой прибыли» —
+    /// чистая молча равнялась бы валовой и надбавки шли бы от завышенной прибыли; расчёт заблокирован с объяснением. Только схемы «от маржи» — считаются.</summary>
+    public bool OpexUnknown => Snapshot is { CogsKnown: true, OpexKnown: false } && ProfitPayCalculator.UsesNetProfit(Doc.Shop, Doc.Schemes.Values);
     public List<ProfitPayExport.Row> Rows { get; private set; } = new();
 
     public sealed record ServerRow(string UserId, string Name, string SchemeLine, decimal Total, decimal Sales);
@@ -28,7 +33,9 @@ public sealed class ProfitPayData
     /// <summary>Пересчёт по текущим схемам (после смены настроек или схемы данные с сервера заново не грузятся).</summary>
     public void Recompute()
     {
-        if (Snapshot is null)
+        // 2026-12-23 (аудит владельца №4, п. 5): себестоимость неизвестна — валовая была бы равна выручке; зарплату от прибыли не считаем (не платим с выручки)
+        // 2026-12-23 (аудит владельца №7, п. 7): расходы неизвестны (OpexUnknown) — расчёт НЕ обнуляется целиком: схемы «от маржи» считаются, «от чистой» — «—» (как обещает текст окна)
+        if (Snapshot is null || !Snapshot.CogsKnown)
         {
             Result = null;
             Rows = new();
@@ -36,11 +43,12 @@ public sealed class ProfitPayData
         }
         var f = new ProfitPayFigures
         {
-            Revenue = (decimal)Snapshot.Revenue, Cogs = (decimal)Snapshot.Cogs, Gross = (decimal)Snapshot.Gross,
-            ServerNet = (decimal)Snapshot.Net, Returns = (decimal)(Snapshot.Returns ?? 0), SupplierCash = (decimal)(Snapshot.SupplierCash ?? 0),
+            Revenue = Snapshot.Revenue, Cogs = Snapshot.Cogs, Gross = Snapshot.Gross,
+            ServerNet = Snapshot.Net, Returns = Snapshot.Returns ?? 0m, SupplierCash = Snapshot.SupplierCash ?? 0m,
+            NetUnknown = !Snapshot.OpexKnown,
         };
         foreach (var l in Snapshot.Lines)
-            f.Expenses[l.Key] = (decimal)l.Amount;
+            f.Expenses[l.Key] = l.Amount; // 2026-12-23 (аудит владельца №7, п. 7): ExpenseLine.Amount — decimal
         var emps = new List<ProfitPayEmployee>();
         foreach (var r in Server)
             emps.Add(new ProfitPayEmployee
@@ -54,7 +62,10 @@ public sealed class ProfitPayData
                 UserId = s.UserId, Name = s.Name, Sales = 0,
                 Hours = HoursFor(s.UserId, s.Name),
             });
-        Result = ProfitPayCalculator.Compute(Doc.Shop, Doc.Schemes.Values.ToList(), f, emps);
+        // 2026-12-23 (аудит владельца №6, п. 9): «Вычесть возвраты отдельно» из старых настроек не применяется — выручка pnl уже за вычетом возвратов (#0018a), был бы двойной вычет
+        var shop = Doc.Shop.Clone();
+        shop.SubtractReturns = false;
+        Result = ProfitPayCalculator.Compute(shop, Doc.Schemes.Values.ToList(), f, emps);
         if (SkippedLongShifts > 0)
             Result.ShopSteps.Add(Tr.T($"Смен длиннее {ProfitPayCalculator.MaxShiftHours:0} ч в часы не взято: {SkippedLongShifts} (похоже, смену забыли закрыть — проверьте в «Табеле»).",
                 $"{ProfitPayCalculator.MaxShiftHours:0} сааттан узун смендер саатка кирген жок: {SkippedLongShifts} (смена жабылбай калган окшойт — «Табелден» текшериңиз).",
@@ -73,7 +84,7 @@ public sealed class ProfitPayData
             var schemeText = server?.SchemeLine ?? "";
             if (scheme is { Active: true })
                 schemeText = (schemeText.Length > 0 ? schemeText + " + " : "") + Describe(scheme, Doc.Shop);
-            Rows.Add(new ProfitPayExport.Row(e.UserId, e.Name, schemeText, server?.Total ?? 0m, line?.Amount ?? 0m, line?.Note ?? "", line?.Steps ?? new List<string>()));
+            Rows.Add(new ProfitPayExport.Row(e.UserId, e.Name, schemeText, server?.Total ?? 0m, line?.Amount ?? 0m, line?.Note ?? "", line?.Steps ?? new List<string>(), line?.Unknown ?? false));
         }
     }
 
@@ -132,8 +143,9 @@ public sealed class ProfitPayData
                         continue;
                     var row = SalaryWindow.SalaryRow.From(r);
                     // Продажи сотрудника — как кассира (каждый чек у одного кассира, сумма по всем ≤ выручки магазина).
-                    var sales = r.TryGetProperty("cashier_sales_period", out _) ? SalaryWindow.Num(r, "cashier_sales_period") : SalaryWindow.Num(r, "employee_sales_period");
-                    server.Add(new ServerRow(id, row.Name, row.SchemeLine, (decimal)SalaryWindow.Num(r, "total"), (decimal)sales));
+                    // 2026-12-23 (аудит владельца №7, п. 7): суммы — decimal из текста числа (было double → копейки в доле продаж и начислении)
+                    var sales = (r.TryGetProperty("cashier_sales_period", out _) ? OwnerJsonMoney.NumOrNull(r, "cashier_sales_period") : OwnerJsonMoney.NumOrNull(r, "employee_sales_period")) ?? 0m;
+                    server.Add(new ServerRow(id, row.Name, row.SchemeLine, OwnerJsonMoney.NumOrNull(r, "total") ?? 0m, sales));
                 }
             }
         }

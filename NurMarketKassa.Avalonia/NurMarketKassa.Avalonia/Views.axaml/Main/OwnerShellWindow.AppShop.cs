@@ -49,14 +49,14 @@ public partial class OwnerShellWindow
             var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
             var title = new ThemedText("NurFontSubtitle") { Text = "★ " + AppShopWindow.FreeNote, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
             title.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("BrushText"));
-            var hint = new TextBlock
+            var hint = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall")
             {
                 Text = Tr.T("Покупатели найдут магазин на карте, увидят товары и будут копить баллы. Подключение — пара минут.",
                     "Кардарлар дүкөндү картадан таап, товарларды көрүп, упай топтошот. Кошуу — бир нече мүнөт.",
                     "Customers will find the shop on the map, see your products and earn points. Connecting takes a couple of minutes.",
                     "Müşteriler mağazayı haritada bulur, ürünleri görür ve puan biriktirir. Bağlanmak birkaç dakika sürer.",
                     "Xaridorlar do'konni xaritada topadi, mahsulotlarni ko'radi va ball yig'adi. Ulash — bir-ikki daqiqa."),
-                FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                TextWrapping = TextWrapping.Wrap,
             };
             hint.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("BrushTextSoft"));
             texts.Children.Add(title);

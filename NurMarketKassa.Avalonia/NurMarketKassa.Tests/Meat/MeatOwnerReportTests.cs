@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using FluentAssertions;
 using NurMarketKassa.Services;
 
@@ -334,6 +334,34 @@ public sealed class MeatOwnerReportTests : IDisposable
         localRead.Should().BeFalse("у владельца сначала сервер");
         input.Sales!.Single().Should().Be(new MeatSaleLine("p1", "Говядина мякоть", 3m, 1500m, 420m), "закупка за единицу доехала из серверного отчёта");
         input.Receipts.Should().BeNull("серверный отчёт чеки по товарам не даёт — не выдумываем");
+    }
+
+    /// <summary>2026-12-22 (аудит №2, У-1): касса — по своей истории; скидка на весь чек (и бонусы) делится на строки чека пропорционально сумме строки — выручка мяса без неё не завышена.</summary>
+    [Fact]
+    public async Task Loader_Kassa_Local_SubtractsTheOrderDiscountShareOfMeatLines()
+    {
+        MeatReportLoader.LocalOverride = (_, _) => LocalRows();
+        MeatReportLoader.DiscountsOverride = ids => ids.Contains("s1") ? new Dictionary<string, double> { ["s1"] = 72 } : new Dictionary<string, double>();
+        var input = await MeatReportLoader.LoadAsync(Catalog, From, To, ["Мясо"], true, ownerFirstServer: false, CancellationToken.None);
+        // s1: 1,5 кг × 400 + молоко 2 × 60 = 720, скидка 72 (10 %) → говядина 600 → 540; s2 без скидки: рёбра 500, говядина 200
+        input.Sales!.Sum(s => s.Revenue).Should().Be(1240m);
+        input.Receipts.Should().Be(2, "местная история — «только эта касса», число чеков есть");
+        MeatReportLoader.DiscountsOverride = _ => new Dictionary<string, double>();
+        (await MeatReportLoader.LoadAsync(Catalog, From, To, ["Мясо"], true, ownerFirstServer: false, CancellationToken.None)).Sales!.Sum(s => s.Revenue).Should().Be(1300m, "без скидки — как раньше");
+    }
+
+    /// <summary>2026-12-23 (аудит №4 кассы, п. 6, Б-6): касса — возвраты покупателей за период вычитаются из «продано» и выручки (раньше «продали 5 кг и вернули» = «продано 5 кг»).</summary>
+    [Fact]
+    public async Task Loader_Kassa_Local_SubtractsCustomerReturns()
+    {
+        MeatReportLoader.LocalOverride = (_, _) => LocalRows();
+        MeatReportLoader.DiscountsOverride = _ => new Dictionary<string, double>();
+        MeatReportLoader.ReturnsOverride = (_, _) => [("Говядина мякоть", 1.5, 600m), ("Молоко", 1, 60m)];
+        var input = await MeatReportLoader.LoadAsync(Catalog, From, To, ["Мясо"], true, ownerFirstServer: false, CancellationToken.None);
+        input.Sales!.Sum(s => s.Revenue).Should().Be(700m, "1300 − возврат говядины 600; молоко — не мясо");
+        input.Sales!.Where(s => s.Name == "Говядина мякоть").Sum(s => s.Qty).Should().Be(0.5m, "продано 2 кг, вернули 1,5");
+        var report = MeatReportBuilder.Build(input, From, To);
+        report.Summary.Revenue.Should().Be(700m);
     }
 
     [Fact]

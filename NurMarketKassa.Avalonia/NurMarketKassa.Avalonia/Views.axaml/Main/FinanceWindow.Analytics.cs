@@ -44,6 +44,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
         }
 
         private TextBlock _anRevenue, _anChecks, _anAvg, _anProfit;
+        /// <summary>2026-12-23 (аудит владельца №7, п. 2): подпись плитки валовой — «(с долгом)», когда цифра из отчёта прибылей (ApplyGrossSource).</summary>
+        private TextBlock _anProfitLabel;
 
         private Control BuildAnalyticsTiles()
         {
@@ -51,6 +53,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             Border Tile(string label, out TextBlock value)
             {
                 var l = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap };
+                _anProfitLabel = l; // последняя плитка — «Валовая прибыль»
                 l.Classes.Add("sec-kpi-label");
                 var v = new TextBlock { Text = "—" };
                 v.Classes.Add("sec-kpi-value");
@@ -69,14 +72,16 @@ namespace NurMarketKassa.AvaloniaHost.Views
         }
 
         /// <summary>Обновить четыре плитки раздела «Аналитика» (в кассе и «Продажах» их нет — ничего не делает).</summary>
-        private void UpdateAnalyticsTiles(decimal revenue, int checks, decimal avg, decimal grossProfit)
+        /// <param name="grossProfit">2026-12-22 (повторный аудит 22.12, п. 2): null — прибыль неизвестна («—»); approx — запасной расчёт («≈»).</param>
+        private void UpdateAnalyticsTiles(decimal revenue, int checks, decimal avg, decimal? grossProfit, bool approx = false)
         {
             if (_anRevenue == null)
                 return;
-            _anRevenue.Text = MoneyText.Som(revenue);
-            _anChecks.Text = checks.ToString();
-            _anAvg.Text = MoneyText.Som(avg);
-            _anProfit.Text = MoneyText.Som(grossProfit);
+            var unknown = _tilesUnknown; // 2026-12-22 (п. 3): без сервера и своих продаж — «—», а не 0
+            _anRevenue.Text = unknown ? "—" : MoneyText.Som(revenue);
+            _anChecks.Text = unknown ? "—" : checks.ToString();
+            _anAvg.Text = unknown ? "—" : MoneyText.Som(avg);
+            _anProfit.Text = grossProfit is { } gp ? (approx ? "≈ " : "") + MoneyText.Som(gp) : "—";
             _anProfit.Classes.Set("danger", grossProfit < 0);
         }
 

@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -355,7 +356,11 @@ public partial class OwnerShellWindow
         if (e.Key == Key.Enter)
         {
             // Первый найденный раздел — как нажатие на пункт меню; поиск очищается.
-            var first = _navEntries.FirstOrDefault(x => x.Button.IsVisible);
+            // 2026-12-23 (аудит владельца №5, удобство): лучшее совпадение, а не первый пункт по порядку меню — название начинается с запроса,
+            // затем слово названия начинается с запроса, затем название содержит запрос, затем остальные найденные (ключевые слова)
+            var q = (NavSearchText.Text ?? "").Trim();
+            // 2026-12-23 (аудит владельца №6, п. 8): ранжирование — OwnerReportRules.NavSearchBest (с тестом)
+            var first = NurMarketKassa.Services.OwnerReportRules.NavSearchBest(_navEntries.Where(x => x.Button.IsVisible), x => x.Title, q);
             e.Handled = true;
             if (first == null || (NavSearchText.Text ?? "").Trim().Length == 0)
                 return;
@@ -395,6 +400,12 @@ public partial class OwnerShellWindow
             e.Handled = true;
             FocusNavSearch();
         }
+        else if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None && OverviewScroll.IsVisible)
+        {
+            // 2026-12-22 (повторный аудит 22.12): F5 — обновить «Сводку», как кнопка «Обновить»
+            e.Handled = true;
+            Refresh_Click(null, new RoutedEventArgs());
+        }
     }
 
     /// <summary>Ctrl+K в окне раздела — тоже к поиску (разделы — отдельные окна поверх правой части).</summary>
@@ -406,7 +417,32 @@ public partial class OwnerShellWindow
                 e.Handled = true;
                 FocusNavSearch();
             }
+            else if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None && ClickRefreshIn(section))
+                e.Handled = true; // 2026-12-22 (повторный аудит 22.12): F5 — «Обновить» открытого отчёта
         }, RoutingStrategies.Tunnel);
+
+    /// <summary>2026-12-22 (повторный аудит 22.12): F5 в окне раздела — нажать его видимую кнопку «Обновить» (x:Name RefreshButton / RefreshWarehouseButton).
+    /// Кнопки нет — false (окно может обработать F5 само).</summary>
+    internal static bool ClickRefreshIn(Window section)
+    {
+        // 2026-12-23 (аудит владельца №3, удобство): F5 — тем же путём, что ⟳ над разделом: раздел с IOwnerSectionReload («Прибыль и деньги», «Продажи в убыток»…)
+        // перечитывается сам; иначе — любая его видимая кнопка Refresh…Button (раньше искались только RefreshButton / RefreshWarehouseButton).
+        NurMarketKassa.Services.PnlCache.Invalidate(); // 2026-12-23 (аудит владельца №6, п. 2): F5 — отчёт «Прибыль» (pnl) с сервера заново, мимо кэша на 60 с
+        if (section is IOwnerSectionReload reload)
+        {
+            reload.ReloadNow();
+            return true;
+        }
+        var button = SectionRefreshButtons(section)
+            .FirstOrDefault(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled);
+        if (button is null)
+            return false;
+        if (button.Command is { } cmd && cmd.CanExecute(button.CommandParameter))
+            cmd.Execute(button.CommandParameter);
+        else
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        return true;
+    }
 
     private void FocusNavSearch()
     {

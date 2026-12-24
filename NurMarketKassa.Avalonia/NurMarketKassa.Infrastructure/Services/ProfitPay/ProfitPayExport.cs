@@ -12,7 +12,8 @@ namespace NurMarketKassa.Services;
 public static class ProfitPayExport
 {
     /// <summary>Строка ведомости: что насчитал сервер по схеме сотрудника + надбавка от прибыли.</summary>
-    public sealed record Row(string UserId, string Name, string SchemeText, decimal Server, decimal Profit, string Note, IReadOnlyList<string> Steps)
+    /// <param name="ProfitUnknown">2026-12-23 (аудит владельца №7, п. 7): надбавка «от чистой прибыли» неизвестна (чистая не пришла с сервера) — «—», причина в Note.</param>
+    public sealed record Row(string UserId, string Name, string SchemeText, decimal Server, decimal Profit, string Note, IReadOnlyList<string> Steps, bool ProfitUnknown = false)
     {
         public decimal Total => Server + Profit;
     }
@@ -34,7 +35,7 @@ public static class ProfitPayExport
             yield return ("− " + t, ProfitPayCalculator.M(a));
         foreach (var (t, a) in r.ExpensesSkipped)
             yield return (t + " (" + Tr.T("не вычитается", "алынбайт", "not subtracted", "düşülmez", "ayirilmaydi") + ")", ProfitPayCalculator.M(a));
-        yield return (Tr.T("Чистая прибыль", "Таза пайда", "Net profit", "Net kâr", "Sof foyda"), ProfitPayCalculator.M(r.NetProfit));
+        yield return (Tr.T("Чистая прибыль", "Таза пайда", "Net profit", "Net kâr", "Sof foyda"), r.NetUnknown ? MoneyText.NotANumber : ProfitPayCalculator.M(r.NetProfit)); // 2026-12-23 (аудит №7, п. 7)
     }
 
     private static string[] Header() =>
@@ -57,7 +58,7 @@ public static class ProfitPayExport
         sb.AppendLine(Q(Title) + ";" + from.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) + " - " + to.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture));
         sb.AppendLine(string.Join(";", Header().Select(Q)));
         foreach (var r in rows)
-            sb.AppendLine(string.Join(";", new[] { Q(r.Name), Q(r.SchemeText), N(r.Server), N(r.Profit), N(r.Total), Q(r.Note) }));
+            sb.AppendLine(string.Join(";", new[] { Q(r.Name), Q(r.SchemeText), N(r.Server), r.ProfitUnknown ? "" : N(r.Profit), r.ProfitUnknown ? "" : N(r.Total), Q(r.Note) })); // 2026-12-23 (аудит №7, п. 7): неизвестно — пусто, причина в пометке
         sb.AppendLine(string.Join(";", new[] { Q(ReportLabels.Total), "", N(rows.Sum(x => x.Server)), N(rows.Sum(x => x.Profit)), N(rows.Sum(x => x.Total)), "" }));
         sb.AppendLine();
         foreach (var (l, v) in ShopFacts(res))
@@ -90,7 +91,7 @@ public static class ProfitPayExport
             new XlColumn(h[2], XlKind.Money, XlTotal.Sum), new XlColumn(h[3], XlKind.Money, XlTotal.Sum), new XlColumn(h[4], XlKind.Money, XlTotal.Sum),
             new XlColumn(h[5], MaxWidth: 70),
         ],
-        rows.Select(r => new object?[] { r.Name, r.SchemeText, (double)r.Server, (double)r.Profit, (double)r.Total, r.Note }));
+        rows.Select(r => new object?[] { r.Name, r.SchemeText, (double)r.Server, r.ProfitUnknown ? null : (double)r.Profit, r.ProfitUnknown ? null : (double)r.Total, r.Note })); // 2026-12-23 (аудит №7, п. 7)
         sheet.AddHeading(Tr.T("Результат магазина", "Дүкөндүн жыйынтыгы", "Shop result", "Mağaza sonucu", "Do'kon natijasi"));
         sheet.AddKeyValues(ShopFacts(res).Select(f => new XlKeyValue(f.Label, f.Value)).ToList());
 
@@ -137,7 +138,7 @@ public static class ProfitPayExport
                     }
                     foreach (var r in rows)
                     {
-                        Cell(r.Name); Cell(r.SchemeText); Cell(ProfitPayCalculator.M(r.Server), true); Cell(ProfitPayCalculator.M(r.Profit), true); Cell(ProfitPayCalculator.M(r.Total), true, true); Cell(r.Note);
+                        Cell(r.Name); Cell(r.SchemeText); Cell(ProfitPayCalculator.M(r.Server), true); Cell(r.ProfitUnknown ? MoneyText.NotANumber : ProfitPayCalculator.M(r.Profit), true); Cell(r.ProfitUnknown ? MoneyText.NotANumber : ProfitPayCalculator.M(r.Total), true, true); Cell(r.Note);
                     }
                     Cell(ReportLabels.Total, bold: true); Cell("");
                     Cell(ProfitPayCalculator.M(rows.Sum(x => x.Server)), true, true); Cell(ProfitPayCalculator.M(rows.Sum(x => x.Profit)), true, true); Cell(ProfitPayCalculator.M(rows.Sum(x => x.Total)), true, true); Cell("");

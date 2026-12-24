@@ -1,4 +1,4 @@
-using NurMarketKassa.AvaloniaHost.Controls;
+﻿using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Globalization;
 using System.Text.Json;
@@ -50,8 +50,8 @@ public sealed class DebtsView : UserControl
 {
     public static string TitleText => T("Долги клиентов", "Кардарлардын карыздары", "Customer debts", "Müşteri borçları", "Mijozlar qarzlari");
 
-    private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
-    private readonly TextBlock _summary = new SummaryText { FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    // 2026-12-24 (аудит владельца №9, п. 6): размеры шрифта «Долгов» — ресурсы темы (NurFont*), а не числа: сенсорная и крупная тема масштабируют их вместе с программой
+    private readonly TextBlock _summary = Font(new SummaryText { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }, "NurFontLine");
 
     /// <summary>2026-10-19, вторая живая проверка: TextBlock с Inlines отдаёт в UIA пустое имя (его peer берёт Text, а не
     /// AutomationProperties.Name). Этот — то же оформление (StyleKey TextBlock), имя для UIA — из AutomationProperties.Name.</summary>
@@ -109,7 +109,9 @@ public sealed class DebtsView : UserControl
     /// <param name="Checking">2026-10-18, девятый круг: точный остаток сделки не получен — показана прежняя сумма с пометкой «уточняется».</param>
     /// <param name="Duplicate">2026-10-23 (аудит, круг 8, В-3): «Долг без продажи», похожий на двойную запись чека — показан с пометкой.
     /// 2026-10-24 (приёмка, ПР-1): в сумму долга ВХОДИТ (Left = остаток сделки), как на сервере; не оплачивается «по чеку».</param>
-    internal sealed record DebtSale(string Id, string Number, DateTime At, string Item, double Total, double Paid, double Left, string Cashier, string Cashbox,
+    /// 2026-12-24 (независимый аудит владельца №10, п. 7): остаток Left — decimal по копейкам (раньше double и перевод Cents() в каждом месте суммы).
+    /// 2026-12-24 (аудит владельца №12, п. 9): «Итого» и «Внесено» — тоже decimal (было double: «Внесено» = итого − остаток считалось в double).
+    internal sealed record DebtSale(string Id, string Number, DateTime At, string Item, decimal Total, decimal Paid, decimal Left, string Cashier, string Cashbox,
         bool Checking = false, bool Duplicate = false);
 
     /// <summary>2026-12-03 (задача владельца, долг на «Старте»): давность долгов и напоминания в WhatsApp — только с полным пакетом долгов
@@ -118,7 +120,9 @@ public sealed class DebtsView : UserControl
 
     internal sealed record Debtor(string ClientId, string Name, string Phone, List<DebtSale> Sales)
     {
-        public double Total => Sales.Sum(s => s.Left);
+        // 2026-12-23 (аудит владельца №8, деньги п. 1): сумма долга — в decimal по копейкам (сложение double копило ошибку); Total — для сортировки и старых мест
+        public decimal Amount => Sales.Sum(s => s.Left);
+        public double Total => (double)Amount;
         public DateTime Oldest => (Sales.Any(s => !s.Duplicate) ? Sales.Where(s => !s.Duplicate) : Sales).Min(s => s.At); // 2026-10-23 (В-3): «похоже на двойную запись» срок долга не задаёт; 2026-10-24 (ПР-1): а если других строк нет — по ней
         public bool Checking => Sales.Any(s => s.Checking);
     }
@@ -126,7 +130,7 @@ public sealed class DebtsView : UserControl
     public DebtsView(bool showTitle, Thickness? margin = null)
     {
         var root = new Grid { Margin = margin ?? (showTitle ? new Thickness(24, 16, 24, 24) : new Thickness(8, 4, 8, 8)), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,*") };
-        var title = new TextBlock { Text = TitleText, FontSize = 22, FontWeight = FontWeight.Bold, IsVisible = showTitle };
+        var title = Font(new TextBlock { Text = TitleText, FontWeight = FontWeight.Bold, IsVisible = showTitle }, "NurFontTitle");
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         var hint = new ThemedText("NurFontCaption")
         {
@@ -150,6 +154,7 @@ public sealed class DebtsView : UserControl
         };
         _search.TextChanged += (_, _) =>
         {
+            _shownLimit = MaxCards; // 2026-12-24 (аудит владельца №11, п. 10): новый поиск — снова первые 300
             _searchDebounce.Stop();
             _searchDebounce.Start();
         };
@@ -159,6 +164,7 @@ public sealed class DebtsView : UserControl
         void SetSort(string sort)
         {
             _sort = sort;
+            _shownLimit = MaxCards; // 2026-12-24 (аудит владельца №11, п. 10): другая сортировка — снова первые 300
             // 2026-10-18, этап О3: выбранный чип — классом active (тёмно-синий, UiKit), а не светло-жёлтой заливкой на месте.
             UiKit.SetActive(byAmount, sort == "amount");
             UiKit.SetActive(byAge, sort == "age");
@@ -186,6 +192,8 @@ public sealed class DebtsView : UserControl
         // 2026-10-18, этап О4 (аудит «Долги», правило 4): строка итога — цветом текста, красная только сумма долга (SetSummary).
         Use(_summary, TextBlock.ForegroundProperty, "BrushText");
         _items.ItemTemplate = new FuncDataTemplate<Debtor>((d, _) => d is null ? null : BuildCard(d));
+        // 2026-12-24 (аудит владельца №11, п. 10): последний элемент списка — «Показать ещё 300» (свой шаблон; список остаётся виртуализированным)
+        _items.DataTemplates.Add(new FuncDataTemplate<ShowMoreItem>((m, _) => m is null ? null : BuildShowMore(m)));
         _scroll.Content = _list;
         var scroll = _scroll;
         Grid.SetRow(hint, 1);
@@ -301,7 +309,7 @@ public sealed class DebtsView : UserControl
             if (byId.TryGetValue(sale.Id, out var row) && !row.RemainingUnknown)
             {
                 if (row.Amount > 0.005)
-                    refined.Add(sale with { Left = row.Amount, Paid = Math.Max(0, sale.Total - row.Amount), Checking = false });
+                    refined.Add(sale with { Left = Cents(row.Amount), Paid = Math.Max(0m, sale.Total - Cents(row.Amount)), Checking = false }); // 2026-12-24 (аудит владельца №12, п. 9): decimal
             }
             else
                 refined.Add(sale with { Checking = true }); // точный не получен — прежняя сумма, «уточняется»
@@ -317,7 +325,7 @@ public sealed class DebtsView : UserControl
 
     /// <summary>2026-10-22 (аудит 1.17.59, П-Е): строка «Долг без продажи» (DebtSaleRow.IsNoSale, Id «deal:…») → запись долга клиента.</summary>
     private static DebtSale ToNoSaleSale(DebtSaleRow r) =>
-        new(r.Id, "", r.CreatedAt == default ? DateTime.Today : r.CreatedAt.LocalDateTime, r.FirstItemName, r.Amount, 0, r.Amount, "", "",
+        new(r.Id, "", r.CreatedAt == default ? DateTime.Today : r.CreatedAt.LocalDateTime, r.FirstItemName, Cents(r.Amount), 0m, Cents(r.Amount), "", "", // 2026-12-24 (аудит владельца №12, п. 9): decimal
             Duplicate: r.IsSuspectedDuplicate); // 2026-10-24 (ПР-1): пометка «похоже на двойную запись» остаётся, сумма — как у сервера
 
     /// <summary>2026-10-22 (аудит 1.17.59, П-Е): добавить к точным строкам клиента его «Долг без продажи» (clients/{id}/deals/ —
@@ -353,17 +361,32 @@ public sealed class DebtsView : UserControl
             // Без списка поставщиков не угадать, чей это долг, — не рискуем (иначе долг поставщику попал бы в «Вам должны»).
             // 2026-10-23 (аудит, круг 7): список поставщиков и клиенты с долгами запрашиваются одновременно (были друг за другом).
             var suppliersTask = PosApp.CatalogApi.ListSuppliersAsync(ct);
-            var withDebtsTask = api.RequestAsync(System.Net.Http.HttpMethod.Get, "api/main/clients/with-debts/", null,
-                new Dictionary<string, string> { ["page_size"] = "500" }, ct);
+            // 2026-12-23 (аудит владельца №8, деньги п. 1): все страницы clients/with-debts/ (было: одна страница на 500 — остальные молча терялись)
+            var withDebtsTask = WithDebtsAllPagesAsync(api, ct);
             Observe(suppliersTask); // 2026-11-01 (В-29): упал один из двух параллельных запросов — второй не должен остаться «ненаблюдаемым»
             Observe(withDebtsTask);
             var supplierIds = new HashSet<string>(
                 NurMarketApiClient.UnwrapList(await suppliersTask.ConfigureAwait(true)).Select(s => Str(s, "id") ?? "").Where(x => x.Length > 0),
                 StringComparer.OrdinalIgnoreCase);
-            var withDebts = NurMarketApiClient.UnwrapList(await withDebtsTask.ConfigureAwait(true));
+            var (withDebts, pagesComplete) = await withDebtsTask.ConfigureAwait(true);
             var have = new HashSet<string>(known.Select(d => d.ClientId), StringComparer.OrdinalIgnoreCase);
-            var candidates = withDebts.Select(c => (Id: Str(c, "id") ?? "", Name: Str(c, "full_name") ?? Str(c, "name") ?? "", Phone: Str(c, "phone") ?? ""))
-                .Where(c => c.Id.Length > 0 && !have.Contains(c.Id) && !supplierIds.Contains(c.Id)).Take(60).ToList();
+            var all = withDebts.Select(c => (Id: Str(c, "id") ?? "", Name: Str(c, "full_name") ?? Str(c, "name") ?? "", Phone: Str(c, "phone") ?? "",
+                    ServerDebt: Num(c, "debt_total") ?? Num(c, "debt") ?? Num(c, "total_debt")))
+                .Where(c => c.Id.Length > 0 && !have.Contains(c.Id) && !supplierIds.Contains(c.Id)).ToList();
+            // 2026-12-23 (аудит владельца №8, деньги п. 1): точно (по сделкам) — первые NoSaleExactLimit клиентов, как раньше; остальные больше не теряются молча:
+            // сумма — из строки сервера (debt_total/debt), с пометкой «уточняется»; суммы нет — клиент считается «не показан» и итог подписан «показано N из M».
+            var candidates = all.Take(NoSaleExactLimit).ToList();
+            var rest = all.Skip(NoSaleExactLimit).ToList();
+            foreach (var c in rest.Where(c => c.ServerDebt is > 0.005m))
+                result.Add(new Debtor(c.Id, c.Name, c.Phone, new List<DebtSale>
+                {
+                    new("", "", DateTime.Today, T("Долг без продажи", "Сатуусуз карыз", "Debt without a sale", "Satışsız borç", "Sotuvsiz qarz"),
+                        c.ServerDebt!.Value, 0m, Math.Round(c.ServerDebt!.Value, 2, MidpointRounding.AwayFromZero), "", "", Checking: true),
+                }));
+            var unknown = rest.Count(c => c.ServerDebt is null);
+            NoSaleCoverage = (all.Count - unknown, all.Count, pagesComplete);
+            if (unknown > 0 || !pagesComplete)
+                PosLogger.Log($"Долги клиентов: долг без продажи — без суммы {unknown} из {all.Count} клиент(ов), все страницы: {pagesComplete}.", "WARNING");
             var found = await Task.WhenAll(candidates.Select(async c =>
             {
                 var rows = new List<DebtSaleRow>();
@@ -387,6 +410,72 @@ public sealed class DebtsView : UserControl
         }
         return result;
     }
+
+    /// <summary>2026-12-23 (аудит владельца №8): сколько клиентов «только с долгом без продажи» уточняется по сделкам (остальные — суммой из строки сервера).</summary>
+    private const int NoSaleExactLimit = 60;
+
+    /// <summary>2026-12-23 (аудит владельца №8, деньги п. 1): охват долгов без продажи в последнем расчёте — сколько клиентов вошло в сумму, сколько всего у сервера,
+    /// все ли страницы получены. Shown &lt; All или не все страницы — итог неполный, подпись «показано N из M».</summary>
+    internal static (int Shown, int All, bool PagesComplete) NoSaleCoverage { get; private set; } = (0, 0, true);
+
+    /// <summary>2026-12-23: подпись неполного итога долгов или null, если всё учтено.</summary>
+    internal static string? CoverageNote() => CoverageNote(NoSaleCoverage);
+
+    internal static string? CoverageNote((int Shown, int All, bool PagesComplete) c)
+    {
+        if (c.Shown >= c.All && c.PagesComplete)
+            return null;
+        var more = c.PagesComplete ? "" : "+";
+        return T($"долг без продажи: учтено {c.Shown} из {c.All}{more} клиентов — итог неполный",
+            $"сатуусуз карыз: {c.All}{more} кардардан {c.Shown} эсептелди — жыйынтык толук эмес",
+            $"debt without a sale: {c.Shown} of {c.All}{more} customers counted — the total is incomplete",
+            $"satışsız borç: {c.All}{more} müşteriden {c.Shown} sayıldı — toplam eksik",
+            $"sotuvsiz qarz: {c.All}{more} mijozdan {c.Shown} hisoblandi — jami to'liq emas");
+    }
+
+    /// <summary>2026-12-23 (аудит владельца №8): clients/with-debts/ постранично до конца (до 20 страниц по 500). Complete=false — страницы остались.
+    /// 2026-12-24 (аудит владельца №11, п. 10): сервер прислал count — страницы 2…N читаются параллельно (не больше 3 сразу, через ApiThrottle.RunBulkAsync);
+    /// count нет — как раньше, по одной до последней (next).</summary>
+    private static async Task<(List<JsonElement> Rows, bool Complete)> WithDebtsAllPagesAsync(NurMarketApiClient api, CancellationToken ct)
+    {
+        const int pageSize = 500, maxPages = 20;
+        Task<JsonElement> Page(int page)
+        {
+            var query = new Dictionary<string, string> { ["page_size"] = pageSize.ToString(CultureInfo.InvariantCulture) };
+            if (page > 1)
+                query["page"] = page.ToString(CultureInfo.InvariantCulture);
+            return api.RequestAsync(System.Net.Http.HttpMethod.Get, "api/main/clients/with-debts/", null, query, ct);
+        }
+        static bool HasNext(JsonElement data) => data.ValueKind == JsonValueKind.Object && data.TryGetProperty("next", out var next) && next.ValueKind == JsonValueKind.String;
+
+        var first = await Page(1).ConfigureAwait(false);
+        var rows = new List<JsonElement>(NurMarketApiClient.UnwrapList(first));
+        if (!HasNext(first))
+            return (rows, true);
+        if (WithDebtsPageCount(first, pageSize) is { } pages)
+        {
+            var last = Math.Min(pages, maxPages);
+            var rest = await Task.WhenAll(Enumerable.Range(2, last - 1)
+                .Select(page => ApiThrottle.RunBulkAsync(() => Page(page), ct))).ConfigureAwait(false);
+            foreach (var data in rest)
+                rows.AddRange(NurMarketApiClient.UnwrapList(data));
+            return (rows, pages <= maxPages && !HasNext(rest.Length > 0 ? rest[^1] : first));
+        }
+        for (var page = 2; page <= maxPages; page++)
+        {
+            var data = await Page(page).ConfigureAwait(false);
+            rows.AddRange(NurMarketApiClient.UnwrapList(data));
+            if (!HasNext(data))
+                return (rows, true);
+        }
+        return (rows, false);
+    }
+
+    /// <summary>2026-12-24 (аудит владельца №11, п. 10): число страниц по полю count первой страницы; нет count — null.</summary>
+    internal static int? WithDebtsPageCount(JsonElement first, int pageSize) =>
+        first.ValueKind == JsonValueKind.Object && first.TryGetProperty("count", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var count) && count >= 0
+            ? Math.Max(1, (count + pageSize - 1) / pageSize)
+            : null;
 
     /// <summary>2026-10-18, десятый круг (п.4): не больше 4 запросов уточнения одновременно (раздел «Долги клиентов»).</summary>
     private static readonly SemaphoreSlim ExactThrottle = new(4, 4);
@@ -495,9 +584,9 @@ public sealed class DebtsView : UserControl
         var debtors = new Dictionary<string, Debtor>(StringComparer.OrdinalIgnoreCase);
         foreach (var s in sales)
         {
-            var total = Num(s, "total") ?? 0;
+            var total = Num(s, "total") ?? 0m;
             var left = Num(s, "debt_remaining") ?? Num(s, "debt_amount") ?? total;
-            if (left <= 0.005 || CartDisplayHelper.IsSaleFullyReturned(s)) // 2026-11-01: возвращённый целиком чек не долг (сервер оставляет старый остаток)
+            if (left <= 0.005m || CartDisplayHelper.IsSaleFullyReturned(s)) // 2026-11-01: возвращённый целиком чек не долг (сервер оставляет старый остаток)
                 continue;
             var clientId = Str(s, "client") ?? "";
             var key = clientId.Length > 0 ? clientId : "—";
@@ -509,7 +598,7 @@ public sealed class DebtsView : UserControl
             }
             DateTime.TryParse(Str(s, "created_at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var at);
             debtor.Sales.Add(new DebtSale(Str(s, "id") ?? "", Str(s, "number") ?? "", at.ToLocalTime(), Str(s, "first_item_name") ?? "", total,
-                Math.Max(0, total - left), left, Str(s, "user_display") ?? "", Str(s, "cashbox_name") ?? ""));
+                Math.Max(0m, total - left), Math.Round(left, 2, MidpointRounding.AwayFromZero), Str(s, "user_display") ?? "", Str(s, "cashbox_name") ?? ""));
         }
         return debtors.Values.ToList();
     }
@@ -906,7 +995,7 @@ public sealed class DebtsView : UserControl
         _aging.Children.Clear();
         var all = _debtors;
         // 2026-10-18, десятый круг (п.4): «Вам должны» — только по точным остаткам; «уточняется» — отдельной пометкой.
-        var total = all.SelectMany(d => d.Sales).Where(s => !s.Checking).Sum(s => s.Left);
+        var total = all.SelectMany(d => d.Sales).Where(s => !s.Checking).Sum(s => s.Left); // 2026-12-23 (аудит №8): decimal
         var checkingCount = all.SelectMany(d => d.Sales).Count(s => s.Checking);
         var checks = all.Sum(d => d.Sales.Count);
         if (all.Count == 0)
@@ -939,21 +1028,23 @@ public sealed class DebtsView : UserControl
         SetSummary(T("Вам должны ", "Сизге карыз ", "You are owed ", "Size borçlu: ", "Sizga qarz: "),
             // 2026-10-18, ревью после живой проверки: главная цифра никогда не 0 из-за «уточняется» — тогда «≈ всего» и в скобках точная часть.
             checkingCount == 0 ? Money(total)
-                : "≈ " + Money(all.Sum(d => d.Total)) + " (" + T("точно ", "так ", "exact ", "kesin ", "aniq ") + Money(total) + NurMarketKassa.AvaloniaHost.Services.DebtPaymentFlow.CheckingSuffix(checkingCount) + ")",
+                : "≈ " + Money(all.Sum(d => d.Amount)) + " (" + T("точно ", "так ", "exact ", "kesin ", "aniq ") + Money(total) + NurMarketKassa.AvaloniaHost.Services.DebtPaymentFlow.CheckingSuffix(checkingCount) + ")",
             T($" · клиентов: {all.Count} · чеков в долг: {checks} · самый старый долг с {oldest:dd.MM.yyyy} ({Days(oldest)})",
                 $" · кардарлар: {all.Count} · карыз чектер: {checks} · эң эски карыз {oldest:dd.MM.yyyy} баштап ({Days(oldest)})",
                 $" · customers: {all.Count} · receipts on credit: {checks} · oldest debt since {oldest:dd.MM.yyyy} ({Days(oldest)})",
                 $" · müşteri: {all.Count} · veresiye fiş: {checks} · en eski borç {oldest:dd.MM.yyyy} ({Days(oldest)})",
-                $" · mijozlar: {all.Count} · qarzga cheklar: {checks} · eng eski qarz {oldest:dd.MM.yyyy} dan ({Days(oldest)})"));
+                $" · mijozlar: {all.Count} · qarzga cheklar: {checks} · eng eski qarz {oldest:dd.MM.yyyy} dan ({Days(oldest)})")
+            + (CoverageNote() is { } coverage ? " · " + coverage : "")); // 2026-12-23 (аудит владельца №8): неполный итог подписан, а не молча меньше
 
         // Давность: до 7 дней, 8–30, больше 30 — по остатку долга.
         var sales = all.SelectMany(d => d.Sales).ToList();
         _aging.IsVisible = FullDebts; // 2026-12-03: разбивка по давности — часть полного пакета долгов
         if (FullDebts)
         {
-        AddAging(T("до 7 дней", "7 күнгө чейин", "up to 7 days", "7 güne kadar", "7 kungacha"), sales.Where(s => AgeDays(s.At) <= 7).Sum(s => s.Left), "BrushSuccess");
-        AddAging(T("8–30 дней", "8–30 күн", "8–30 days", "8–30 gün", "8–30 kun"), sales.Where(s => AgeDays(s.At) is > 7 and <= 30).Sum(s => s.Left), "BrushWarning");
-        AddAging(T("больше 30 дней", "30 күндөн ашык", "over 30 days", "30 günden fazla", "30 kundan ortiq"), sales.Where(s => AgeDays(s.At) > 30).Sum(s => s.Left), "BrushDanger", overdue: true);
+        // 2026-12-24 (аудит владельца №9, п. 4): давность — в копейках decimal, как итог «Вам должны» (сумма чипов сходится с итогом)
+        AddAging(T("до 7 дней", "7 күнгө чейин", "up to 7 days", "7 güne kadar", "7 kungacha"), AgingSum(sales, 0, 7), "BrushSuccess");
+        AddAging(T("8–30 дней", "8–30 күн", "8–30 days", "8–30 gün", "8–30 kun"), AgingSum(sales, 8, 30), "BrushWarning");
+        AddAging(T("больше 30 дней", "30 күндөн ашык", "over 30 days", "30 günden fazla", "30 kundan ortiq"), AgingSum(sales, 31, int.MaxValue), "BrushDanger", overdue: true);
         }
 
         var query = (_search.Text ?? "").Trim();
@@ -965,7 +1056,18 @@ public sealed class DebtsView : UserControl
         // 2026-10-31: список заменяется целиком, но положение прокрутки сохраняется (раскрытие чеков, постепенное уточнение сумм).
         var keep = ReferenceEquals(_scroll.Content, _items) ? _scroll.Offset : default;
         UseCards(true);
-        _items.ItemsSource = shown.Take(300).ToList();
+        var shownAll = shown.ToList();
+        // 2026-12-24 (аудит владельца №11, п. 10): сверх 300 — кнопка «Показать ещё» в конце списка (по 300), а не только поиск
+        var page = shownAll.Take(_shownLimit).Cast<object>().ToList();
+        if (shownAll.Count > _shownLimit)
+            page.Add(new ShowMoreItem(Math.Min(MaxCards, shownAll.Count - _shownLimit)));
+        _items.ItemsSource = page;
+        // 2026-12-24 (аудит владельца №9, п. 5): список обрезан — подпись «показаны первые 300 из N», а не молча (итог сверху — по всем)
+        if (NurMarketKassa.Services.OwnerReportRules.DebtorsShownNote(shownAll.Count, Math.Min(_shownLimit, shownAll.Count)) is { } shownNote)
+        {
+            _summary.Inlines!.Add(new Avalonia.Controls.Documents.Run(" · " + shownNote));
+            Avalonia.Automation.AutomationProperties.SetName(_summary, Avalonia.Automation.AutomationProperties.GetName(_summary) + " · " + shownNote);
+        }
         if (keep.Y > 0.5)
             Dispatcher.UIThread.Post(() => _scroll.Offset = keep, DispatcherPriority.Loaded);
     }
@@ -973,7 +1075,11 @@ public sealed class DebtsView : UserControl
     /// <summary>2026-10-18, этап О4 (аудит «Долги», правило 4): чип давности — с обычной рамкой и цветной точкой, текст цветом
     /// текста; красным — только сумма просрочки «больше 30 дней» (и только если она есть). Раньше рамка и текст всех трёх
     /// чипов были зелёным / оранжевым / красным.</summary>
-    private void AddAging(string label, double amount, string brush, bool overdue = false)
+    /// <summary>2026-12-24 (аудит владельца №9, п. 4): сумма остатков долга за дни давности [minDays; maxDays] — в копейках decimal, как итог «Вам должны».</summary>
+    internal static decimal AgingSum(IEnumerable<DebtSale> sales, int minDays, int maxDays) =>
+        sales.Where(s => AgeDays(s.At) >= minDays && AgeDays(s.At) <= maxDays).Sum(s => s.Left);
+
+    private void AddAging(string label, decimal amount, string brush, bool overdue = false)
     {
         var pill = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 6), BorderThickness = new Thickness(1) };
         Use(pill, Border.BackgroundProperty, "BrushPanel");
@@ -982,11 +1088,11 @@ public sealed class DebtsView : UserControl
         var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
         Use(dot, Avalonia.Controls.Shapes.Shape.FillProperty, brush);
         row.Children.Add(dot);
-        var text = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var text = Font(new TextBlock { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, "NurFontSmall");
         Use(text, TextBlock.ForegroundProperty, "BrushText");
         text.Inlines!.Add(new Avalonia.Controls.Documents.Run(label + ": "));
         var sum = new Avalonia.Controls.Documents.Run(Money(amount));
-        if (overdue && amount > 0.005)
+        if (overdue && amount > 0.005m)
             sum.Bind(Avalonia.Controls.Documents.TextElement.ForegroundProperty, sum.GetResourceObservable("BrushDanger"));
         text.Inlines.Add(sum);
         row.Children.Add(text);
@@ -995,6 +1101,37 @@ public sealed class DebtsView : UserControl
     }
 
     /// <summary>2026-10-18, этап О4: строка итога; вторая часть (сумма долга) — красным.</summary>
+    /// <summary>2026-12-24 (аудит владельца №9, п. 5): больше карточек клиентов не рисуем (разметка сотен карточек тормозит) — остальные через поиск.</summary>
+    internal const int MaxCards = 300;
+
+    /// <summary>2026-12-24 (аудит владельца №11, п. 10): сколько карточек показано сейчас (растёт по «Показать ещё» на <see cref="MaxCards"/>).</summary>
+    private int _shownLimit = MaxCards;
+
+    /// <summary>2026-12-24 (аудит владельца №11, п. 10): элемент «Показать ещё N» в конце списка должников.</summary>
+    internal sealed record ShowMoreItem(int Next);
+
+    internal static string ShowMoreText(int next) => T($"Показать ещё {MoneyText.Count(next)}", $"Дагы {MoneyText.Count(next)} көрсөтүү", $"Show {MoneyText.Count(next)} more",
+        $"{MoneyText.Count(next)} tane daha göster", $"Yana {MoneyText.Count(next)} tasini ko'rsatish");
+
+    private Control BuildShowMore(ShowMoreItem item)
+    {
+        var button = new Button
+        {
+            Name = "DebtsShowMoreButton",
+            Content = ShowMoreText(item.Next),
+            MinHeight = 44,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 4, 0, 12),
+        };
+        button.Classes.Add("sec-outline");
+        button.Click += (_, _) =>
+        {
+            _shownLimit += MaxCards;
+            Render();
+        };
+        return button;
+    }
+
     private void SetSummary(string text, string? debt = null, string? tail = null)
     {
         // 2026-10-18, живая проверка: строка итога видна в UIA (диктор, автоматизация).
@@ -1020,7 +1157,7 @@ public sealed class DebtsView : UserControl
         var body = new StackPanel { Spacing = 6 };
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var who = new StackPanel { Spacing = 2 };
-        var name = new TextBlock { Text = d.Name, FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var name = Font(new TextBlock { Text = d.Name, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }, "NurFontLine");
         Use(name, TextBlock.ForegroundProperty, "BrushText");
         who.Children.Add(name);
         var meta = new ThemedText("NurFontCaption")
@@ -1046,10 +1183,11 @@ public sealed class DebtsView : UserControl
             Content = expanded ? T("▴ Скрыть чеки", "▴ Чектерди жашыруу", "▴ Hide receipts", "▴ Fişleri gizle", "▴ Cheklarni yashirish")
                 : T($"▾ Чеки в долг ({d.Sales.Count})", $"▾ Карыз чектер ({d.Sales.Count})", $"▾ Receipts on credit ({d.Sales.Count})",
                     $"▾ Veresiye fişler ({d.Sales.Count})", $"▾ Qarzga cheklar ({d.Sales.Count})"),
-            Height = 44, MinHeight = 44, Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), FontSize = 12, // 2026-11-06: В6 цель нажатия 40 (было 28)
+            Height = 44, MinHeight = 44, Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), // 2026-11-06: В6 цель нажатия 40 (было 28)
             HorizontalAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 0),
             Focusable = false,
         };
+        Font(more, "NurFontMicro");
         more.Classes.Add("sec-outline");
         Avalonia.Automation.AutomationProperties.SetName(more, more.Content as string);
         more.Click += (_, e) =>
@@ -1066,8 +1204,9 @@ public sealed class DebtsView : UserControl
         {
             // 2026-10-18, девятый круг: по части чеков точный остаток не получен — «уточняется».
             Text = Money(d.Total) + (d.Checking ? " · " + T("уточняется", "такталууда", "being checked", "kontrol ediliyor", "aniqlanmoqda") : ""),
-            FontSize = 17, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Right,
+            FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Right,
         };
+        Font(sum, "NurFontAmount");
         // 2026-10-21 (пакет 4, п. 93; аудит: «много красного»): сумма карточки — цветом текста; красная — только у просроченного
         // долга (старше 30 дней, как красный чип «больше 30 дней» сверху). Расчёт суммы не менялся.
         // 2026-11-06: В6 Д4-42 — цвет суммы = цвет её корзины (до 7 дней — зелёная точка, 8–30 — оранжевая, больше 30 — красная, как чипы сверху); сама сумма — цветом текста.
@@ -1095,9 +1234,10 @@ public sealed class DebtsView : UserControl
             // 2026-10-18, этап О4 (аудит «Долги»): было непонятно, почему напоминания нет у всех — маленькая серая причина (подробно — в подсказке).
             why = new TextBlock
             {
-                Text = NoPhoneShort(d), FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right,
+                Text = NoPhoneShort(d), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right,
                 MaxWidth = 280, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 2, 0, 0),
             };
+            Font(why, "NurFontMicro");
             Use(why, TextBlock.ForegroundProperty, "BrushTextSoft");
             ToolTip.SetTip(why, NoWhatsAppReason(d));
             Avalonia.Automation.AutomationProperties.SetName(why, NoWhatsAppReason(d));
@@ -1116,7 +1256,7 @@ public sealed class DebtsView : UserControl
             pay.Height = 44; // 2026-11-13 (Н-6): цель касания 44
             pay.MinHeight = 40;
             pay.MinWidth = 0;
-            pay.FontSize = 13;
+            Font(pay, "NurFontSmall");
             pay.FontWeight = FontWeight.Bold;
             pay.Padding = new Thickness(14, 0);
             pay.Margin = new Thickness(6, 0, 0, 0);
@@ -1154,7 +1294,7 @@ public sealed class DebtsView : UserControl
             ret.Height = 44; // 2026-11-13 (Н-6): цель касания 44
             ret.MinHeight = 40;
             ret.MinWidth = 0;
-            ret.FontSize = 13;
+            Font(ret, "NurFontSmall");
             ret.Padding = new Thickness(12, 0);
             ret.Margin = new Thickness(6, 0, 0, 0);
             Avalonia.Automation.AutomationProperties.SetName(ret, ReturnSaleLauncher.ButtonText + " — " + d.Name);
@@ -1215,11 +1355,12 @@ public sealed class DebtsView : UserControl
         {
             var t = new TextBlock
             {
-                Text = text, FontSize = head ? 11.5 : 13, FontWeight = head ? FontWeight.SemiBold : FontWeight.Normal,
+                Text = text, FontWeight = head ? FontWeight.SemiBold : FontWeight.Normal,
                 Margin = new Thickness(col == 0 ? 0 : 14, 3, 0, 3), TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
                 TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, // 2026-10-23 (В-3): пометка «похоже на двойную запись» длинная — переносится
                 HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
             };
+            Font(t, head ? "NurFontMicro" : "NurFontSmall");
             Use(t, TextBlock.ForegroundProperty, head ? "BrushTextSoft" : brush);
             Grid.SetRow(t, row);
             Grid.SetColumn(t, col);
@@ -1257,7 +1398,7 @@ public sealed class DebtsView : UserControl
                 ret.Height = 36;
                 ret.MinHeight = 36;
                 ret.MinWidth = 0;
-                ret.FontSize = 12.5;
+                Font(ret, "NurFontCaption");
                 ret.Padding = new Thickness(10, 0);
                 ret.Margin = new Thickness(14, 2, 0, 2);
                 Avalonia.Automation.AutomationProperties.SetName(ret, ReturnSaleLauncher.ButtonText + " — №" + sale.Number);
@@ -1293,7 +1434,7 @@ public sealed class DebtsView : UserControl
                 "The customer's number doesn't look like a Kyrgyzstan number (+996) — WhatsApp won't open. Fix it in “Customers”.", "Müşterinin numarası Kırgızistan numarasına (+996) benzemiyor — WhatsApp açılmaz. «Müşteriler» bölümünde düzeltin.",
                 "Mijoz raqami Qirg'iziston raqamiga (+996) o'xshamaydi — WhatsApp ochilmaydi. Uni «Mijozlar» bo'limida tuzating.");
 
-    internal static int AgeDays(DateTime at) => Math.Max(0, (int)(DateTime.Today - at.Date).TotalDays);
+    internal static int AgeDays(DateTime at) => Math.Max(0, (int)(NurMarketKassa.Services.ServerClock.Today - at.Date).TotalDays); // 2026-12-24 (аудит владельца №12, п. 10): по часам сервера (ServerClock), а не ПК
 
     internal static string Days(DateTime at)
     {
@@ -1303,7 +1444,14 @@ public sealed class DebtsView : UserControl
             : T($"{n} дн.", $"{n} күн", n == 1 ? "1 day" : $"{n} days", $"{n} gün", $"{n} kun");
     }
 
-    internal static string Money(double v) => v.ToString("N2", Ru) + " " + T("сом", "сом", "som", "som", "so'm");
+    // 2026-12-24 (независимый аудит владельца №10, п. 8): общий формат MoneyText (как «Сводка», «Финансы»), а не свой N2 ru-RU; копейки в долгах остаются
+    internal static string Money(double v) => NurMarketKassa.Services.MoneyText.Som(v);
+
+    /// <summary>2026-12-23 (аудит владельца №8): деньги долга — decimal.</summary>
+    internal static string Money(decimal v) => NurMarketKassa.Services.MoneyText.Som(v);
+
+    /// <summary>2026-12-23 (аудит владельца №8): остаток строки долга (double из JSON) → копейки decimal.</summary>
+    internal static decimal Cents(double v) => Math.Round(NurMarketKassa.Services.OwnerJsonMoney.FromDouble(v), 2, MidpointRounding.AwayFromZero);
 
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
@@ -1311,8 +1459,17 @@ public sealed class DebtsView : UserControl
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number
             ? v.ToString() : null;
 
-    private static double? Num(JsonElement e, string name) =>
-        double.TryParse(Str(e, name), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : null;
+    /// <summary>2026-12-24 (аудит владельца №9, п. 1): общий разбор денег OwnerJsonMoney — NumberStyles.Any считал запятую разделителем тысяч («450,5» → 4505).</summary>
+    // 2026-12-24 (аудит владельца №12, п. 9): decimal без перевода в double — деньги «Долгов» одного типа
+    internal static decimal? Num(JsonElement e, string name) => NurMarketKassa.Services.OwnerJsonMoney.NumOrNull(e, name);
+
+    /// <summary>2026-12-24 (аудит владельца №9, п. 6): размер шрифта — привязка к ресурсу темы (TextBlock или кнопка).</summary>
+    private static T Font<T>(T control, string key) where T : Control
+    {
+        var property = control is Avalonia.Controls.Primitives.TemplatedControl ? Avalonia.Controls.Primitives.TemplatedControl.FontSizeProperty : TextBlock.FontSizeProperty;
+        control.Bind(property, control.GetResourceObservable(key, v => v is double d ? d : 14d));
+        return control;
+    }
 
     private void Use(AvaloniaObject target, AvaloniaProperty property, string key) =>
         target.Bind(property, (target is Control own ? own : this).GetResourceObservable(key));

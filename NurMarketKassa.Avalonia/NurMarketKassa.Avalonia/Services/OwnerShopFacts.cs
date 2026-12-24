@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using NurMarketKassa.AvaloniaHost.Views;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -57,7 +57,7 @@ public static class OwnerShopFacts
     private static DebtorFact ToFact(DebtsView.Debtor d)
     {
         var today = DateTime.Today;
-        var overdue = d.Sales.Where(s => (today - s.At.Date).TotalDays > 30).Sum(s => s.Left);
+        var overdue = (double)d.Sales.Where(s => (today - s.At.Date).TotalDays > 30).Sum(s => s.Left); // 2026-12-24 (аудит №10, п. 7): сумма — decimal, в факт ИИ — как было
         return new DebtorFact(d.ClientId, d.Name, d.Phone ?? "", d.Total, d.Sales.Count, d.Sales.Count > 0 ? d.Oldest : today, overdue);
     }
 
@@ -140,5 +140,5 @@ public static class OwnerShopFacts
         return tiles;
     }
 
-    public static string Money(double v) => Math.Round(v).ToString("N0", Ru) + " сом";
+    public static string Money(double v) => Math.Round(v, MidpointRounding.AwayFromZero).ToString("N0", Ru) + " сом"; // 2026-12-24 (аудит владельца №12, п. 3): целые сомы «от нуля»
 }

@@ -20,8 +20,9 @@ public sealed record DebtorInfo(
 
 /// <summary>Итог погашения долга одной суммой (POST /api/main/clients/{id}/pay-debt/).
 /// 2026-10-21 (ревью денег, мелочь): Left &lt; 0 — сервер не прислал «left», остаток неизвестен (не «погашен полностью»).
-/// 2026-10-30: Requests — сколько HTTP-запросов ушло на эту оплату (1; 2 — если сервер просил подождать, 429) — для журнала.</summary>
-public sealed record PayDebtResult(double Paid, double Left, int AppliedCount, bool Replayed, int Requests = 1);
+/// 2026-10-30: Requests — сколько HTTP-запросов ушло на эту оплату (1; 2 — если сервер просил подождать, 429) — для журнала.
+/// 2026-12-24 (просьба исполнителя владельца): деньги — decimal (было double); формат тела для сервера прежний — строка с 2 знаками.</summary>
+public sealed record PayDebtResult(decimal Paid, decimal Left, int AppliedCount, bool Replayed, int Requests = 1);
 
 /// <summary>
 /// 2026-09-28: новые адреса NurCRM по ТЗ для бэкенда (docs/BACKEND_API.md) — клиенты, долги,
@@ -109,6 +110,109 @@ public sealed class ClientDebtsApiService : IDisposable
 
     // ── BE-12: погашение долга одной суммой ──────────────────────────────────────────
 
+    /// <summary>2026-12-23 (ответ бэкенда к выкатке 24.12, п. 6): какую смену слать в оплате долга. Повтор кассы, когда смена записи уже не текущая (закрыта), — null:
+    /// shift_id закрытой смены сервер отклоняет (pay-any → 400 shift_closed), а без смены деньги идут в кассу «долги»/филиала и в ожидаемые наличные смены не входят.
+    /// Новая оплата и повтор в той же смене — как было.</summary>
+    public static string? SendableShift(string? recordShift, bool isRetry, bool isOwner, string? activeShift) =>
+        isRetry && !isOwner && !string.IsNullOrWhiteSpace(recordShift) && !string.Equals(recordShift, activeShift, StringComparison.Ordinal) ? null : recordShift;
+
+    /// <summary>2026-12-23 (аудит №7, Д-5/Д-6): по журналу ключей сервера операция с этим ключом завершилась ОТКАЗОМ — оплата под этим ключом точно не проведена.</summary>
+    public sealed class KeyRecordFailedException : InvalidOperationException
+    {
+        public KeyRecordFailedException(string message, Exception? inner = null) : base(message, inner) { }
+    }
+
+    /// <summary>Ответ сервера «смена закрыта» (pay-any / pay-debt → 400 shift_closed).</summary>
+    public static bool IsShiftClosed(Exception? ex) =>
+        ex is ApiException { StatusCode: >= 400 and < 500 } api
+        && (ServerErrorCodes.Is(api, "shift_closed") || (api.Payload?.GetRawText() ?? "").Contains("shift_closed", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>2026-12-23 (аудит №7, Д-5): ПОВТОР неизвестной оплаты долга тем же Idempotency-Key.
+    /// (1) Сервер ответил shift_closed на сохранённую смену (например, у владельца: его программа не знает, открыта ли смена кассира) — тот же ключ без поля shift
+    ///     (ответ бэкенда к выкатке 24.12, п. 6: без смены деньги идут в кассу «долги»/филиала).
+    /// (2) Тело повтора изменилось (shift убран), а сервер сравнивает тело — 409 idempotency_conflict. Это НЕ «не прошло»: исход выясняется по журналу ключей
+    ///     (GET idempotency/{key}/): успех — оплата уже проведена (возвращается как повтор, второй раз не шлётся); отказ — <see cref="KeyRecordFailedException"/>
+    ///     (оплата под этим ключом точно не проведена); не узнали — исходная ошибка (исход неизвестен, замок остаётся).
+    /// Новая оплата (не повтор) идёт как раньше, без этих шагов.</summary>
+    public static async Task<PayDebtResult> PayRetryAwareAsync(
+        Func<string?, Task<PayDebtResult>> pay,
+        Func<Task<IdempotencyRecord?>> lookup,
+        string? sendShift,
+        bool isRetry,
+        decimal amount,
+        Action<string>? log = null)
+    {
+        if (!isRetry)
+            return await pay(sendShift).ConfigureAwait(true);
+        try
+        {
+            try
+            {
+                return await pay(sendShift).ConfigureAwait(true);
+            }
+            catch (ApiException ex) when (!string.IsNullOrWhiteSpace(sendShift) && IsShiftClosed(ex))
+            {
+                log?.Invoke($"смена {sendShift} закрыта (shift_closed) — повтор тем же ключом без поля shift");
+                return await pay(null).ConfigureAwait(true);
+            }
+        }
+        catch (ApiException ex) when (CheckoutIdempotency.IsConflict(ex))
+        {
+            IdempotencyRecord? record = null;
+            try
+            {
+                record = await lookup().ConfigureAwait(true);
+            }
+            catch (Exception lookupEx) when (lookupEx is not OutOfMemoryException)
+            {
+                log?.Invoke($"журнал ключей не прочитан после idempotency_conflict: {lookupEx.GetType().Name}");
+            }
+            if (record is { IsSuccess: true })
+            {
+                log?.Invoke("idempotency_conflict, по журналу ключей оплата уже проведена — второй раз не шлём");
+                return new PayDebtResult(amount, -1, 0, Replayed: true, Requests: 2);
+            }
+            if (record is { IsFailure: true })
+            {
+                log?.Invoke($"idempotency_conflict, по журналу ключей операция завершилась отказом ({record.StatusCode} {record.Code ?? "—"}) — оплата не проведена");
+                throw new KeyRecordFailedException(Tr.T(
+                    "По журналу сервера эта оплата не проведена. Примите оплату заново.",
+                    "Сервердин журналы боюнча бул төлөм өткөн жок. Төлөмдү кайра кабыл алыңыз.",
+                    "According to the server log this payment was not made. Accept the payment again.",
+                    "Sunucu kaydına göre bu ödeme yapılmadı. Ödemeyi yeniden alın.",
+                    "Server jurnaliga ko'ra bu to'lov o'tmadi. To'lovni qaytadan qabul qiling."), ex);
+            }
+            log?.Invoke("idempotency_conflict, исход по журналу ключей не узнан — исход неизвестен");
+            throw;
+        }
+    }
+
+    /// <summary>2026-12-23 (аудит №7, Д-5): запись журнала ключей сервера (GET api/main/idempotency/{key}/), как у продажи. null — не узнали.</summary>
+    public async Task<IdempotencyRecord?> IdempotencyRecordAsync(string idempotencyKey, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+            return null;
+        try
+        {
+            var response = await _api.RequestAsync(HttpMethod.Get, "api/main/idempotency/" + Uri.EscapeDataString(idempotencyKey.Trim()) + "/",
+                null, null, ct, TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+            return SalesApiService.ReadIdempotencyRecord(response);
+        }
+        catch (ApiException ex) when (ex.StatusCode == 404 && ex.Payload is { ValueKind: JsonValueKind.Object } payload
+                                      && payload.TryGetProperty("found", out var f) && f.ValueKind == JsonValueKind.False)
+        {
+            return new IdempotencyRecord(false, null, null, "idempotency_key_not_found", null);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>POST /api/main/clients/{id}/pay-debt/ с заголовком Idempotency-Key. Сервер гасит от
     /// старых долгов к новым (по сроку взноса). Повтор с тем же ключом возвращает прежний итог
     /// ("replayed": true) и второй раз деньги не проводит — поэтому при обрыве связи кассе можно
@@ -117,7 +221,7 @@ public sealed class ClientDebtsApiService : IDisposable
     /// <param name="shiftId">Открытая смена кассы: погашение попадает в её итоги на сервере.</param>
     public async Task<PayDebtResult> PayDebtAsync(
         string clientId,
-        double amount,
+        decimal amount,
         string method,
         string? shiftId,
         string idempotencyKey,
@@ -148,9 +252,9 @@ public sealed class ClientDebtsApiService : IDisposable
             && replayedEl.ValueKind == JsonValueKind.True;
 
         return new PayDebtResult(
-            ReadDouble(data, "paid") ?? amount,
+            ReadDecimal(data, "paid") ?? amount,
             // 2026-10-21 (ревью денег, мелочь): нет поля «left» — остаток неизвестен (−1), а не 0 «погашен полностью».
-            ReadDouble(data, "left") ?? -1,
+            ReadDecimal(data, "left") ?? -1,
             applied,
             replayed,
             Math.Max(1, requests.Value));
@@ -163,7 +267,7 @@ public sealed class ClientDebtsApiService : IDisposable
     /// сделки по одному (до 30 запросов).</summary>
     public async Task<PayDebtResult> PaySaleDebtAsync(
         string saleId,
-        double amount,
+        decimal amount,
         string method,
         string? shiftId,
         string idempotencyKey,
@@ -189,7 +293,7 @@ public sealed class ClientDebtsApiService : IDisposable
         var replayed = data.ValueKind == JsonValueKind.Object
             && data.TryGetProperty("replayed", out var replayedEl)
             && replayedEl.ValueKind == JsonValueKind.True;
-        return new PayDebtResult(ReadDouble(data, "paid") ?? amount, ReadDouble(data, "left") ?? -1, 1, replayed); // 2026-10-21: без «left» — неизвестен
+        return new PayDebtResult(ReadDecimal(data, "paid") ?? amount, ReadDecimal(data, "left") ?? -1, 1, replayed); // 2026-10-21: без «left» — неизвестен
     }
 
     // ── BE-04: telegram_chat_id у клиента ────────────────────────────────────────────
@@ -359,6 +463,20 @@ public sealed class ClientDebtsApiService : IDisposable
         return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }
 
+    /// <summary>2026-12-24: деньги ответа оплаты долга (paid/left) — decimal, разбор как у <see cref="ReadDouble"/> (без разделителя тысяч).</summary>
+    internal static decimal? ReadDecimal(JsonElement element, string property)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var value))
+            return null;
+        return value.ValueKind switch
+        {
+            JsonValueKind.Number when value.TryGetDecimal(out var number) => number,
+            JsonValueKind.String when decimal.TryParse(
+                value.GetString(), OwnerJsonMoney.MoneyStyle, CultureInfo.InvariantCulture, out var parsed) => parsed,
+            _ => null,
+        };
+    }
+
     internal static double? ReadDouble(JsonElement element, string property)
     {
         if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var value))
@@ -366,8 +484,9 @@ public sealed class ClientDebtsApiService : IDisposable
         return value.ValueKind switch
         {
             JsonValueKind.Number when value.TryGetDouble(out var number) => number,
+            // 2026-12-24 (аудит владельца №9, п. 1): как OwnerJsonMoney — без разделителя тысяч (Any превращал «450,5» в 4505)
             JsonValueKind.String when double.TryParse(
-                value.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed) => parsed,
+                value.GetString(), OwnerJsonMoney.MoneyStyle, CultureInfo.InvariantCulture, out var parsed) => parsed,
             _ => null,
         };
     }

@@ -673,6 +673,7 @@ public partial class OwnerShellWindow
             return;
         try
         {
+            NurMarketKassa.Services.PnlCache.Invalidate(); // 2026-12-23 (аудит владельца №6, п. 2): «Обновить» — pnl с сервера заново
             if (section.Window is IOwnerSectionReload reload)
             {
                 reload.ReloadNow();
@@ -700,6 +701,9 @@ public partial class OwnerShellWindow
     private async Task ExportSectionExcelAsync()
     {
         if (_activeSection?.Window is not IOwnerSectionExcel exporter)
+            return;
+        // 2026-12-23: аудит владельца №3 — право «Выгрузка отчётов» и здесь (раньше проверялся только тариф).
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ExportReports))
             return;
         try
         {

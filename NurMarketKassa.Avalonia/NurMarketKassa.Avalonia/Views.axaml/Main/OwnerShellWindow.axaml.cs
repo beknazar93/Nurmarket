@@ -168,6 +168,9 @@ public partial class OwnerShellWindow : Window, IMainShell
     public OwnerShellWindow()
     {
         InitializeComponent();
+        // 2026-12-24 (независимый аудит владельца №10, п. 3 и 10): пояснения плиток «Сводки» («почему валовая другая», причины «≈») — и по касанию, не только при наведении
+        foreach (var tip in new Control[] { ProfitLabel, ProfitMargin, RevenueValue, AvgValue, ProfitValue })
+            NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.TapShowsTip(tip);
         // 2026-10-18, этап О2: цвета тёмной колонки групп — из темы, пересчёт при смене темы (OwnerShellWindow.Nav.cs).
         ApplyRailBrushes();
         ResourcesChanged += (_, _) => QueueRailBrushes();
@@ -648,8 +651,9 @@ public partial class OwnerShellWindow : Window, IMainShell
         ChecksLabel.Text = Tr.T("Чеки", "Чектер", "Receipts", "Fişler", "Cheklar");
         AvgLabel.Text = Tr.T("Средний чек", "Орточо чек", "Average receipt", "Ortalama fiş", "O'rtacha chek");
         // 2026-10-18, ревью О1: маржа последних карточек сохраняется и при смене языка.
-        ProfitLabel.Text = Tr.T("Валовая прибыль", "Дүң пайда", "Gross profit", "Brüt kâr", "Yalpi foyda")
-                           + (_lastMargin != 0 ? " · " + Percent(_lastMargin) : "");
+        Avalonia.Controls.ToolTip.SetTip(ProfitLabel, SummaryProfitWhy); // 2026-12-23 (аудит владельца №8, п. 8): почему валовая «Сводки» меньше валовой «Финансов»
+        ProfitLabel.Text = SummaryProfitLabel; // 2026-12-23 (аудит владельца №7, п. 2): «без долга», как «Выручка (без долга)» рядом — в «Финансах» валовая из pnl с долгом
+        ApplyProfitMargin(_lastMargin); // 2026-12-20: процент — отдельной строкой под числом, не в подписи
         // 2026-10-19, этап О10: «как считается» — подсказкой у плитки (те же слова, что в Аналитике и «Прибыли и деньгах»).
         if (ProfitLabel.Parent?.Parent is Control profitCard)
             ToolTip.SetTip(profitCard, ProfitTerms.GrossHow);

@@ -124,9 +124,11 @@
                 <TextBlock x:Name="TitleText" Text="{DynamicResource csh.menu.sales}" FontSize="{DynamicResource NurFontDisplay}" FontWeight="Bold"
                            Foreground="{DynamicResource BrushText}" VerticalAlignment="Center" />
                 <Border x:Name="ClockBadge" Classes="TimeBadge" VerticalAlignment="Center">
-                    <TextBlock x:Name="CurrentTimeText" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"
+                    <TextBlock x:Name="CurrentTimeText" FontSize="{DynamicResource NurFontLine}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"
                                FontFeatures="{DynamicResource TabularNumbers}" />
                 </Border>
+                <!-- 2026-12-23 (аудит владельца №3, удобство): «данные на ЧЧ:мм» — когда цифры раздела загружены -->
+                <TextBlock x:Name="DataTimeText" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}" VerticalAlignment="Center" />
             </StackPanel>
             <!-- 2026-10-18, этап О3 (правило аудита 1): одна главная — жёлтая «Обновить» (sec-primary), Excel / Word / «Назад» —
                  обводкой (sec-outline), без серой заливки. Стили — PosDialogStyles.axaml. -->
@@ -167,14 +169,14 @@
                     <TextBlock x:Name="RevenueLabel" Classes="sec-kpi-label" Text="{DynamicResource common.revenue}" />
                     <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="TotalSalesText" Classes="sec-kpi-value" /></Viewbox>
                     <!-- 2026-12-05: погашенный долг внутри выручки; текст — в коде. -->
-                    <TextBlock x:Name="RevenueNoteText" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
+                    <TextBlock x:Name="RevenueNoteText" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
             <Border Classes="sec-kpi">
                 <StackPanel Spacing="4">
                     <TextBlock Classes="sec-kpi-label" Text="{DynamicResource sales.returns}" />
                     <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="TotalRefundsText" Classes="sec-kpi-value" /></Viewbox>
-                    <TextBlock x:Name="RefundsNoteText" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                    <TextBlock x:Name="RefundsNoteText" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
             <Border Classes="sec-kpi">
@@ -188,7 +190,7 @@
                     <TextBlock Classes="sec-kpi-label" Text="{DynamicResource sales.nonCashShort}" />
                     <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="NonCashText" Classes="sec-kpi-value" /></Viewbox>
                     <!-- 2026-09-28: смешанная оплата отдельно, как на сайте (см. UpdateStats). -->
-                    <TextBlock x:Name="NonCashBreakdownText" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
+                    <TextBlock x:Name="NonCashBreakdownText" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
             <Border Classes="sec-kpi">
@@ -202,7 +204,7 @@
                     <TextBlock x:Name="ReceiptsLabel" Classes="sec-kpi-label" Text="{DynamicResource sales.receiptsCount}" />
                     <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="ReceiptCountText" Classes="sec-kpi-value" /></Viewbox>
                     <!-- 2026-11-07 (Б-C1): «+ в долг: N на S сом» — долговые чеки в плитку не входят (как на сайте), но в списке они есть. -->
-                    <TextBlock x:Name="ReceiptsDebtNote" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
+                    <TextBlock x:Name="ReceiptsDebtNote" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
             <Border Classes="sec-kpi">
@@ -215,6 +217,8 @@
                 <StackPanel Spacing="4">
                     <TextBlock Classes="sec-kpi-label" Text="{DynamicResource sales.paidWithPoints}" />
                     <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="PointsRedeemedText" Classes="sec-kpi-value" /></Viewbox>
+                    <!-- 2026-12-22 (аудит 22.12): сервер оплату бонусами отдельно не отдаёт — цифра только по этой кассе, текст ставит код (5 языков) -->
+                    <TextBlock x:Name="PointsLocalNote" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </ctl:KpiTileGrid>
@@ -306,7 +310,7 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="{DynamicResource common.product}" Width="*" Binding="{ReflectionBinding ProductName}" />
                             <DataGridTextColumn Header="{DynamicResource common.revenue}" Width="120" Binding="{ReflectionBinding Revenue, Converter={x:Static conv:CurrencyAmountConverter.Instance}}" />
-                            <DataGridTextColumn Header="{DynamicResource sales.colQty}" Width="80" Binding="{ReflectionBinding Quantity}" />
+                            <DataGridTextColumn Header="{DynamicResource sales.colQty}" Width="80" Binding="{ReflectionBinding QuantityText}" SortMemberPath="Quantity" />
                         </DataGrid.Columns>
                     </DataGrid>
                         </StackPanel>

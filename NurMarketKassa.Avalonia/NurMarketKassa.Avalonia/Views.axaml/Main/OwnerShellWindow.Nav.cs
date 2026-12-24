@@ -505,7 +505,12 @@ public partial class OwnerShellWindow
                 icon.Data = geometry;
             var stack = new StackPanel { Spacing = 3 };
             stack.Children.Add(icon);
-            stack.Children.Add(new TextBlock { Text = title, Classes = { "railLabel" } });
+            // 2026-12-23 (аудит владельца №7, п. 9): ky/tr/uz-подписи («Mahsulotlar», «Bosh sahifa») — две строки по пробелу и уменьшение целиком, без «…»
+            stack.Children.Add(new Viewbox
+            {
+                Classes = { "railLabelFit" },
+                Child = new TextBlock { Text = NurMarketKassa.Services.OwnerReportRules.RailLabelText(title), Classes = { "railLabel" } },
+            });
             // Точка у значка: в группе есть счётчик (красная — просрочено) — видно и при свёрнутой колонке пунктов.
             dot = new Ellipse
             {
@@ -532,7 +537,7 @@ public partial class OwnerShellWindow
         badge = null;
         if (key is "siteorders" or "rentals")
         {
-            var count = new TextBlock { FontSize = 12, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Classes = { "num" } };
+            var count = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontMicro") { FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Classes = { "num" } };
             badge = new Border { Child = count, IsVisible = false, IsHitTestVisible = false, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             SetNavBadgeTone(badge, urgent: false);
             Grid.SetColumn(badge, 1);
@@ -690,12 +695,14 @@ public sealed class SectionFitHost : Avalonia.Controls.Decorator
     public SectionFitHost()
     {
         ClipToBounds = true;
-        base.Child = new ScrollViewer
+        var scroll = new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             Content = _fill,
         };
+        _fill.Scroll = scroll;
+        base.Child = scroll;
     }
 
     /// <summary>Содержимое раздела.</summary>
@@ -725,6 +732,25 @@ public sealed class SectionFitHost : Avalonia.Controls.Decorator
     {
         private Avalonia.Size _viewport = new(double.PositiveInfinity, double.PositiveInfinity);
 
+        /// <summary>Свой ScrollViewer (для ширины вертикальной полосы).</summary>
+        public ScrollViewer? Scroll { get; set; }
+
+        private double _narrowWidth = double.NaN;
+        private bool _overflowed;
+
+        /// <summary>2026-12-23 (аудит владельца №5, п. 1): в сенсорном режиме вертикальная полоса всегда видна и занимает 12 px (AllowAutoHide=False).
+        /// Раздел, который прокручивается по высоте, мерился на всю ширину — и вдобавок появлялась горизонтальная прокрутка на эти 12 px
+        /// («Продажи и финансы» 1024×640: нужно 940, есть 928). Возвращает ширину, которую полоса отнимает, или 0, если она лежит поверх содержимого.</summary>
+        private double ReservedVerticalBar()
+        {
+            if (Scroll is not { AllowAutoHide: false } sv)
+                return 0;
+            var bar = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(sv)
+                .OfType<Avalonia.Controls.Primitives.ScrollBar>()
+                .FirstOrDefault(b => b.TemplatedParent == sv && b.Orientation == Orientation.Vertical);
+            return bar is null ? 0 : Math.Max(bar.MinWidth, bar.Bounds.Width);
+        }
+
         // 2026-11-19: при смене области ребёнок обязан измеряться заново — раньше свойство было простым и кэш измерения Avalonia (то же ограничение — пропуск) оставлял раскладку по прежней, большей области:
         // раздел «Весы» на окне 1024 держал ширину 1270 и вкладки уходили за правый край (ScalesOwnerFullSet 1024×600).
         public Avalonia.Size Viewport
@@ -743,12 +769,30 @@ public sealed class SectionFitHost : Avalonia.Controls.Decorator
         {
             if (Child is null)
                 return default;
-            Child.Measure(Viewport);
-            var d = Child.DesiredSize;
-            // 2026-11-13: DesiredSize в Avalonia обрезается до выданного места, а минимальные ширина/высота ребёнка срабатывают только при раскладке (и тогда он
-            // вставал по центру с отрицательным смещением); поэтому нужный размер = максимум из желаемого и MinWidth/MinHeight — полосы прокрутки появляются по-настоящему
-            if (Child is Avalonia.Layout.Layoutable layoutable)
-                d = new Avalonia.Size(Math.Max(d.Width, layoutable.MinWidth), Math.Max(d.Height, layoutable.MinHeight));
+            // 2026-12-23: в сенсорном режиме вертикальная полоса занимает место — если раздел не помещается по высоте, мерим его уже на ширину полосы
+            // (иначе лишняя горизонтальная прокрутка на 12 px). Решение «узко/широко» помнится с прошлого замера: двойной замер в каждом проходе
+            // (сначала широко, потом узко) гонял раскладку по кругу, Avalonia отбрасывала «зациклившиеся» элементы и подпись плитки оставалась старой высоты.
+            var bar = double.IsInfinity(Viewport.Width) ? 0 : ReservedVerticalBar();
+            Avalonia.Size MeasureAt(bool narrow)
+            {
+                var size = narrow ? new Avalonia.Size(Math.Max(0, Viewport.Width - bar), Viewport.Height) : Viewport;
+                _narrowWidth = narrow ? size.Width : double.NaN;
+                Child.Measure(size);
+                var m = Child.DesiredSize;
+                // 2026-11-13: DesiredSize в Avalonia обрезается до выданного места, а минимальные ширина/высота ребёнка срабатывают только при раскладке (и тогда он
+                // вставал по центру с отрицательным смещением); поэтому нужный размер = максимум из желаемого и MinWidth/MinHeight — полосы прокрутки появляются по-настоящему
+                if (Child is Avalonia.Layout.Layoutable layoutable)
+                    m = new Avalonia.Size(Math.Max(m.Width, layoutable.MinWidth), Math.Max(m.Height, layoutable.MinHeight));
+                return m;
+            }
+            var narrowNow = bar > 0 && _overflowed;
+            var d = MeasureAt(narrowNow);
+            var overflow = bar > 0 && d.Height > Viewport.Height + 0.5 && d.Width <= Viewport.Width + 0.5;
+            if (bar > 0 && overflow != narrowNow)
+            {
+                _overflowed = overflow;
+                d = MeasureAt(overflow);
+            }
             // не больше «бесконечности»: если область не конечна (измерение без предела), берём желаемый размер как есть
             return new Avalonia.Size(d.Width, d.Height);
         }
@@ -761,6 +805,9 @@ public sealed class SectionFitHost : Avalonia.Controls.Decorator
             // Перемер ребёнка по такому «дрожащему» размеру менял его желаемую высоту (плитки склада 95 ↔ 89), и это бесконечно инвалидировало Measure:
             // 10 проходов раскладки без Arrange, KpiTileGrid.Bounds = 0. Расхождение < 2 px — мерим по тому же Viewport, что и в Measure; заметно другой размер — по finalSize.
             static bool Near(double a, double b) => !double.IsInfinity(a) && !double.IsInfinity(b) && Math.Abs(a - b) < 2;
+            // 2026-12-23: мерили уже на ширину полосы, а полоса в этом проходе ещё не показана (finalSize шире) — мерим и раскладываем по той же узкой ширине, без скачка 940 ↔ 928
+            if (!double.IsNaN(_narrowWidth) && finalSize.Width > _narrowWidth && Near(finalSize.Width, Viewport.Width))
+                finalSize = new Avalonia.Size(_narrowWidth, finalSize.Height);
             Child.Measure(Near(finalSize.Width, Viewport.Width) && Near(finalSize.Height, Viewport.Height) ? Viewport : finalSize);
             Child.Arrange(new Avalonia.Rect(finalSize));
             return finalSize;

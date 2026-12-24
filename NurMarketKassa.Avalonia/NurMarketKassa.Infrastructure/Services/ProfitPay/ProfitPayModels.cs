@@ -144,6 +144,9 @@ public sealed class ProfitPayFigures
     public decimal Discounts { get; set; }
     /// <summary>Изъятия на закупку из ящика.</summary>
     public decimal SupplierCash { get; set; }
+    /// <summary>2026-12-23 (аудит владельца №7, п. 7): сервер не прислал ни расходов, ни операционной прибыли — чистая прибыль неизвестна:
+    /// схемы «от чистой прибыли» не начисляются («—»), схемы «от маржи» считаются.</summary>
+    public bool NetUnknown { get; set; }
 }
 
 /// <summary>Сотрудник в расчёте: его продажи за период и часы по табелю.</summary>
@@ -170,6 +173,8 @@ public sealed class ProfitPayLine
     public decimal Amount { get; set; }
     /// <summary>Начисление обнулено (отрицательная прибыль, порог, нет весов пула…) — причина в Note.</summary>
     public bool Zeroed { get; set; }
+    /// <summary>2026-12-23 (аудит владельца №7, п. 7): база «чистая прибыль» неизвестна — начисление «—» (не 0 и не от валовой).</summary>
+    public bool Unknown { get; set; }
     public string Note { get; set; } = "";
     public List<string> Steps { get; set; } = new();
 }
@@ -189,6 +194,8 @@ public sealed class ProfitPayResult
     public List<(string Title, decimal Amount)> ExpensesSkipped { get; set; } = new();
     /// <summary>Чистая прибыль магазина (по настройкам вычетов).</summary>
     public decimal NetProfit { get; set; }
+    /// <summary>2026-12-23 (аудит владельца №7, п. 7): чистая прибыль неизвестна (<see cref="ProfitPayFigures.NetUnknown"/>) — на экране «—».</summary>
+    public bool NetUnknown { get; set; }
     public decimal PoolAmount { get; set; }
     public decimal PoolUndistributed { get; set; }
     public List<string> ShopSteps { get; set; } = new();

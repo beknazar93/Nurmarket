@@ -129,7 +129,7 @@ public sealed class DebtRepaymentsReport
             .Select(e =>
             {
                 var nonCash = e.Kind == ShiftEventsStore.KindDebtPaymentNonCash;
-                return new DebtRepayRow(e.CreatedAt.ToLocalTime(), (e.Note ?? "").Trim(), Math.Round((decimal)e.Amount, 2),
+                return new DebtRepayRow(e.CreatedAt.ToLocalTime(), (e.Note ?? "").Trim(), Math.Round((decimal)e.Amount, 2, MidpointRounding.AwayFromZero), /* 2026-12-24 (аудит владельца №12, п. 3): копейки «от нуля», как касса */
                     nonCash ? DebtPayWay.NonCash : DebtPayWay.Cash, nonCash ? DebtPaymentSettings.MethodTransfer : DebtPaymentSettings.MethodCash);
             })
             .OrderByDescending(r => r.At)

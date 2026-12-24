@@ -33,7 +33,7 @@ public sealed class StockTurnoverWindow : Window
     private List<PromotionRef> _serverCategories = [];
     private readonly CalendarDatePicker _from = new() { SelectedDateFormat = CalendarDatePickerFormat.Short, MinHeight = 44, MinWidth = 150 };
     private readonly CalendarDatePicker _to = new() { SelectedDateFormat = CalendarDatePickerFormat.Short, MinHeight = 44, MinWidth = 150 };
-    private readonly ComboBox _category = new() { MinHeight = 44, MinWidth = 200 };
+    private readonly ComboBox _category = new() { MinHeight = 44, Height = 44, MinWidth = 200, VerticalContentAlignment = VerticalAlignment.Center }; // 2026-12-20: Height как у кнопок рядом (44) — поле «Категория» не выше и не ниже соседей
     private readonly TextBox _search = new() { MinHeight = 44, MinWidth = 220 };
     private readonly Button _show = new() { MinHeight = 44, Padding = new Thickness(16, 0) };
     private readonly Button _export = new() { MinHeight = 44, Padding = new Thickness(16, 0), IsEnabled = false };
@@ -70,11 +70,17 @@ public sealed class StockTurnoverWindow : Window
     private bool? _complete;
     private string? _ledgerSince;
     private DateTime _loadedFrom, _loadedTo;
+    // 2026-12-22 (повторный аудит 22.12): отчёт обрезан на пределе страниц; когда загружен — «данные на ЧЧ:мм»
+    private bool _truncated;
+    private DateTime _loadedAt;
     private bool _costsHidden;
     private int? _deletedCount;
     private bool _loaded;
     private bool _loading;
     private bool _updating;
+    // 2026-12-23 (аудит №4): смена фильтра во время загрузки отменяет устаревший запрос; повтор того же фильтра за 5 минут — из памяти
+    private CancellationTokenSource? _loadCts;
+    private readonly Dictionary<string, (StockTurnoverReport Report, DateTime At)> _cache = new(StringComparer.Ordinal);
 
     public StockTurnoverWindow() : this(null)
     {
@@ -98,6 +104,15 @@ public sealed class StockTurnoverWindow : Window
         this.Bind(BackgroundProperty, this.GetResourceObservable("BrushWindowBackdrop"));
         EscapeKey.Attach(this);
         Closed += (_, _) => { _closing.Cancel(); _searchTimer.Stop(); };
+        // 2026-12-22 (повторный аудит 22.12): F5 — загрузить отчёт заново, как «Показать»
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.F5 && e.KeyModifiers == Avalonia.Input.KeyModifiers.None && !e.Handled && _show.IsEnabled)
+            {
+                e.Handled = true;
+                LoadAsync().FireAndForget("ТМЗ: F5");
+            }
+        };
 
         var today = DateTime.Today;
         _from.SelectedDate = new DateTime(today.Year, 1, 1);
@@ -268,8 +283,13 @@ public sealed class StockTurnoverWindow : Window
     /// <summary>Изменили категорию, поиск или «только с движением»: серверные фильтры — новый запрос (итог тоже по фильтру), иначе — отбор по уже загруженным строкам.</summary>
     private void OnFilterChanged()
     {
-        if (ServerFilters && _loaded)
-            _ = LoadAsync();
+        if (ServerFilters && _loaded && _loading)
+        {
+            _reloadAfterLoad = true; // 2026-12-22: идёт загрузка — повторим после неё
+            try { _loadCts?.Cancel(); } catch (ObjectDisposedException) { } // 2026-12-23: устаревший запрос не ждём
+        }
+        else if (ServerFilters && _loaded)
+            LoadAsync(useCache: true).FireAndForget("ТМЗ: перезагрузка по фильтру"); // 2026-12-21: сбой в журнал
         else
             Recalculate();
     }
@@ -279,13 +299,32 @@ public sealed class StockTurnoverWindow : Window
     /// <summary>id выбранной категории (с сервера); нет — null (тогда отбор по названию делает касса).</summary>
     private string? SelectedCategoryId => SelectedCategoryName is { } n ? _serverCategories.FirstOrDefault(c => string.Equals(c.Name, n, StringComparison.CurrentCultureIgnoreCase))?.Id : null;
 
-    private void ShowIncomplete(bool? complete, string? since, DateTime from)
+    private void ShowIncomplete(bool? complete, string? since, DateTime from, bool truncated = false, int rows = 0)
     {
         _incompleteNow = StockTurnoverLabels.IsIncomplete(complete, since, from);
-        _incomplete.IsVisible = _incompleteNow;
-        if (_incompleteNow && _incomplete.Child is TextBlock t)
-            t.Text = StockTurnoverLabels.IncompleteWarning(since);
+        _incomplete.IsVisible = _incompleteNow || truncated;
+        if (_incomplete.Child is TextBlock t)
+        {
+            t.Text = _incompleteNow ? StockTurnoverLabels.IncompleteWarning(since) : "";
+            // 2026-12-22 (повторный аудит 22.12): после 60 страниц строки обрезались молча — теперь видно, что показаны не все товары
+            if (truncated)
+                t.Text = (t.Text + " " + TruncatedText(rows)).Trim();
+        }
     }
+
+    /// <summary>2026-12-22: пометка «отчёт обрезан» (экран).</summary>
+    public static string TruncatedText(int rows)
+    {
+        var n = MoneyText.Count(rows);
+        return Tr.T($"Показаны не все товары: загружено {n} строк — это предел. Сузьте отчёт категорией, поиском или «только с движением».",
+            $"Бардык товарлар көрсөтүлгөн жок: {n} сап жүктөлдү — бул чек. Отчётту категория, издөө же «кыймылы барлар гана» менен тарылтыңыз.",
+            $"Not all products are shown: {n} rows loaded — that is the limit. Narrow the report by category, search or “moved only”.",
+            $"Tüm ürünler gösterilmiyor: {n} satır yüklendi — bu sınır. Raporu kategori, arama veya «yalnızca hareketli» ile daraltın.",
+            $"Barcha mahsulotlar ko'rsatilmadi: {n} qator yuklandi — bu chegara. Hisobotni kategoriya, qidiruv yoki «faqat harakatdagilar» bilan toraytiring.");
+    }
+
+    /// <summary>2026-12-22: фильтр сменили, пока шла загрузка, — после неё загрузить ещё раз (раньше смена терялась).</summary>
+    private bool _reloadAfterLoad;
 
     private void BuildUnsupported()
     {
@@ -470,7 +509,7 @@ public sealed class StockTurnoverWindow : Window
         };
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool useCache = false)
     {
         if (_loading)
             return;
@@ -491,10 +530,23 @@ public sealed class StockTurnoverWindow : Window
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
+            _loadCts = cts;
             cts.CancelAfter(TimeSpan.FromSeconds(90));
             var serverCat = ServerFilters ? SelectedCategoryId : null;
             var serverSearch = ServerFilters && (_search.Text ?? "").Trim() is { Length: > 0 } q ? q : null;
-            var report = await _fetch(new TurnoverQuery(from.Date, to.Date, serverCat, serverSearch, ServerFilters && _onlyMoved.IsChecked == true, OnProgress), cts.Token).ConfigureAwait(true);
+            var onlyMoved = ServerFilters && _onlyMoved.IsChecked == true;
+            var key = $"{from:yyyyMMdd}|{to:yyyyMMdd}|{serverCat}|{serverSearch}|{onlyMoved}";
+            StockTurnoverReport? report;
+            DateTime loadedAt;
+            if (useCache && _cache.TryGetValue(key, out var hit) && DateTime.Now - hit.At < TimeSpan.FromMinutes(5))
+                (report, loadedAt) = (hit.Report, hit.At);
+            else
+            {
+                report = await _fetch(new TurnoverQuery(from.Date, to.Date, serverCat, serverSearch, onlyMoved, OnProgress), cts.Token).ConfigureAwait(true);
+                loadedAt = DateTime.Now;
+                if (report is not null)
+                    _cache[key] = (report, loadedAt);
+            }
             if (report is null)
             {
                 ShowUnsupported();
@@ -510,25 +562,43 @@ public sealed class StockTurnoverWindow : Window
             _loaded = true;
             _complete = report.Complete;
             _ledgerSince = report.LedgerSince;
-            ShowIncomplete(_complete, _ledgerSince, from.Date);
+            _truncated = report.Truncated;
+            _loadedAt = loadedAt; // 2026-12-23: из памяти — время настоящей загрузки
+            ShowIncomplete(_complete, _ledgerSince, from.Date, report.Truncated, report.Rows.Count);
             _loadedFrom = from.Date;
             _loadedTo = to.Date;
             RefreshCategories();
             Recalculate();
         }
+        catch (OperationCanceledException) when (_reloadAfterLoad && !_closing.IsCancellationRequested)
+        {
+            _status.Text = ""; // 2026-12-23: запрос отменён сменой фильтра — новый пойдёт в finally, ошибку не показываем
+        }
         catch (OperationCanceledException)
         {
-            _status.Text = Tr.T("Загрузка прервана — отчёт большой, повторите позже.", "Жүктөө үзгүлтүккө учурады — отчёт чоң, кийинчерээк кайталаңыз.", "Loading was interrupted — the report is large, try again later.", "Yükleme kesildi — rapor büyük, daha sonra tekrar deneyin.", "Yuklash to'xtatildi — hisobot katta, keyinroq qayta urinib ko'ring.");
+            _status.Text = "";
+            // 2026-12-20: сбой — заметная карточка с «Повторить» вместо мелкой серой строки (как в Сводке владельца)
+            StateBlock.ShowOver(_grid, StateBlock.Build(StateKind.Error, this, Tr.T("Не удалось загрузить отчёт", "Отчётту жүктөө мүмкүн болгон жок", "Couldn't load the report", "Rapor yüklenemedi", "Hisobotni yuklab bo'lmadi"),
+                Tr.T("Загрузка прервана — отчёт большой, повторите позже.", "Жүктөө үзгүлтүккө учурады — отчёт чоң, кийинчерээк кайталаңыз.", "Loading was interrupted — the report is large, try again later.", "Yükleme kesildi — rapor büyük, daha sonra tekrar deneyin.", "Yuklash to'xtatildi — hisobot katta, keyinroq qayta urinib ko'ring."),
+                () => LoadAsync().FireAndForget("ТМЗ: повторить"), null));
         }
         catch (Exception ex)
         {
             PosLogger.Log($"«Отчёт по ТМЗ» не загрузился: {ex.Message}", "WARNING");
-            _status.Text = Tr.T("Не удалось загрузить: ", "Жүктөө мүмкүн болгон жок: ", "Couldn't load: ", "Yüklenemedi: ", "Yuklab bo'lmadi: ") + ServerOutageMonitor.UserText(ex); // 2026-12-17: понятный текст на языке кассы, подробности — в журнале выше
+            // 2026-12-20: вместо мелкой серой строки _status — карточка ошибки с «Повторить» поверх таблицы (тот же StateBlock, что в Сводке); понятный текст причины — ServerOutageMonitor (2026-12-17), подробности — «Подробнее» и журнал
+            _status.Text = "";
+            StateBlock.ShowOver(_grid, StateBlock.Failure(this, ex, Tr.T("Не удалось загрузить отчёт", "Отчётту жүктөө мүмкүн болгон жок", "Couldn't load the report", "Rapor yüklenemedi", "Hisobotni yuklab bo'lmadi"), () => LoadAsync().FireAndForget("ТМЗ: повторить")));
         }
         finally
         {
             _loading = false;
+            _loadCts = null;
             _show.IsEnabled = _unsupported.IsVisible == false;
+            if (_reloadAfterLoad && !_closing.IsCancellationRequested)
+            {
+                _reloadAfterLoad = false;
+                LoadAsync(useCache: true).FireAndForget("ТМЗ: фильтр, изменённый во время загрузки");
+            }
         }
     }
 
@@ -594,6 +664,17 @@ public sealed class StockTurnoverWindow : Window
     {
         var rows = Filtered();
         _grid.ItemsSource = rows.Select(r => new RowVm(r)).ToList();
+        // 2026-12-21 (проверка 1.18.15): отчёт не загрузился — не подменяем карточку ошибки с «Повторить» на «Нет данных».
+        if (!_loaded)
+        {
+            ShowDetails(null);
+            return;
+        }
+        // 2026-12-20: данные пришли — убираем карточку сбоя; пустая таблица — подпись «Нет данных за период» вместо пустых заголовков
+        StateBlock.ShowOver(_grid, rows.Count == 0
+            ? StateBlock.Empty(Tr.T("Нет данных за период", "Мөөнөт үчүн маалымат жок", "No data for the period", "Dönem için veri yok", "Davr uchun ma'lumot yo'q"),
+                Tr.T("Измените период, категорию или поиск.", "Мөөнөттү, категорияны же издөөнү өзгөртүңүз.", "Change the period, category or search.", "Dönemi, kategoriyi veya aramayı değiştirin.", "Davrni, kategoriyani yoki qidiruvni o'zgartiring."))
+            : null);
         ShowDetails(null);
         var filtered = rows.Count != _all.Count;
         // итог: серверный (учитывает серверные фильтры), если он есть и касса сама строки не отсеивала; иначе сумма показанных строк (числа тоже серверные, касса их только складывает)
@@ -614,7 +695,8 @@ public sealed class StockTurnoverWindow : Window
         _status.Text = rows.Count == 0
             ? Tr.T("За этот период движения по товарам нет.", "Бул мезгилде товарлардын кыймылы жок.", "No product movements in this period.", "Bu dönemde ürün hareketi yok.", "Bu davrda mahsulot harakati yo'q.")
             : Tr.T($"Товаров: {rows.Count} · период {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}", $"Товарлар: {rows.Count} · мөөнөт {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}",
-                $"Products: {rows.Count} · period {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}", $"Ürün: {rows.Count} · dönem {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}", $"Mahsulotlar: {rows.Count} · davr {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}");
+                $"Products: {rows.Count} · period {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}", $"Ürün: {rows.Count} · dönem {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}", $"Mahsulotlar: {rows.Count} · davr {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}")
+            + Tr.T($" · данные на {_loadedAt:HH:mm}", $" · маалымат {_loadedAt:HH:mm} боюнча", $" · data as of {_loadedAt:HH:mm}", $" · veriler {_loadedAt:HH:mm} itibarıyla", $" · ma'lumotlar {_loadedAt:HH:mm} holatiga"); // 2026-12-22
         _export.IsEnabled = rows.Count > 0;
         UpdateFillMin();
     }
@@ -721,6 +803,9 @@ public sealed class StockTurnoverWindow : Window
             _status.Text = TariffGate.AnalyticsExportLockedMessage;
             return;
         }
+        // 2026-12-22 (повторный аудит 22.12): право сотрудника «Выгрузка отчётов», как у остальных выгрузок
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, FuncRights.ExportReports))
+            return;
         var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
         if (storage is null)
             return;
@@ -746,6 +831,7 @@ public sealed class StockTurnoverWindow : Window
             string? warning = string.Join(" ", new[]
             {
                 _incompleteNow ? StockTurnoverLabels.IncompleteWarning(_ledgerSince) : null,
+                _truncated ? TruncatedText(_all.Count) : null, // 2026-12-22: и в Excel
                 _costsHidden ? StockTurnoverLabels.CostsHiddenText + "." : null,
                 _deletedCount is > 0 ? StockTurnoverLabels.DeletedText(_deletedCount.Value) + "." : null,
             }.Where(x => x is not null));

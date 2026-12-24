@@ -46,7 +46,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     {
                         ProductName = g.Key,
                         Revenue = (decimal)g.Sum(p => p.Revenue),
-                        Quantity = (int)Math.Round(g.Sum(p => p.Quantity), MidpointRounding.AwayFromZero),
+                        Quantity = (decimal)g.Sum(p => p.Quantity), // 2026-12-22 (повторный аудит 22.12): весовой товар — дробное количество
                     })
                     .OrderByDescending(t => t.Revenue)
                     .Take(10)
@@ -275,7 +275,21 @@ namespace NurMarketKassa.AvaloniaHost.Views
         }
 
         /// <summary>Сводка периода с сервера (возвраты, прибыль — как на сайте); null — нет связи.</summary>
-        private ServerSalesSummary? _serverSummary;
+        // 2026-12-23 (аудит владельца №4, п. 3): вместе со сводкой запоминается, КОГДА она пришла, — подпись «Данные на ЧЧ:мм» по ней, а не по пересчёту списка
+        private ServerSalesSummary? _serverSummary
+        {
+            get => _serverSummaryValue;
+            set
+            {
+                _serverSummaryValue = value;
+                _summaryAt = value is null ? null : DateTime.Now;
+                _summaryStale = false;
+            }
+        }
+        private ServerSalesSummary? _serverSummaryValue;
+        private DateTime? _summaryAt;
+        /// <summary>2026-12-23: живое обновление не получило новую сводку — плитки остались прежними (подпись «сводка не обновилась»).</summary>
+        private bool _summaryStale;
 
         /// <param name="listLoaded">false — список чеков ещё грузится, показаны только цифры сводки
         /// сайта (2026-09-28); скидки, которые считаются по списку, пока «…».</param>
@@ -285,7 +299,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             var sales = allSales.Where(s => s.CountsAsRevenue).ToList();
             decimal totalSales = sales.Sum(s => s.TotalAmount);
             decimal totalRefunds = refunds.Sum(r => Math.Abs(r.TotalAmount));
-            decimal cashSales = sales.Where(s => (s.PaymentMethod?.ToUpper() == "CASH") || (s.PaymentMethod?.ToLower().Contains("нал") ?? false)).Sum(s => s.TotalAmount);
+            decimal cashSales = sales.Where(s => NurMarketKassa.Core.Application.PaymentMethodCode.IsCash(s.PaymentMethod)).Sum(s => s.TotalAmount); // 2026-12-22: по коду способа, «безнал» — не наличные
             // 2026-09-23. Три расхождения, из-за которых цифры кассы не сходились ни с вебом,
             // ни между собственными экранами:
             //
@@ -297,19 +311,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             //    считался уже с вычетом: две плитки в одной строке противоречили друг другу.
             // 3. «Чеков» считалось как продажи ПЛЮС записи журнала удалений, из-за чего средний
             //    чек делился на завышенное число.
-            var realReturns = 0m;
-            try
-            {
-                var events = ShiftEventsStore.TotalsBetween(
-                    _historyFrom.Date.ToUniversalTime(),
-                    _historyTo.Date.AddDays(1).ToUniversalTime());
-                if (events.TryGetValue(ShiftEventsStore.KindReturn, out var returned))
-                    realReturns = (decimal)returned;
-            }
-            catch (Exception ex)
-            {
-                PosLogger.Log($"Возвраты для показателей не прочитаны: {ex.Message}", "WARNING");
-            }
+            // 2026-12-23 (аудит владельца №4, быстродействие): журнал смены и бонусы читаются из базы в фоне (RefreshLocalTotalsAsync), а не в потоке интерфейса
 
             // 2026-09-25: продажи в долг — не безналичные. Раньше «Безнал» считался как «всё, что не
             // наличные», и долг клиента попадал туда же.
@@ -334,7 +336,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             decimal net = totalSales;
             decimal avg = totalCount > 0 ? net / totalCount : 0m;
 
-            TotalSalesText.Text = $"{net:N2} {Som}";
+            TotalSalesText.Text = MoneyText.Som(net); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
             // 2026-12-05: выручка сервера с погашенным долгом по чекам — так и подписана (как «Финансы» и «Сводка»).
             var repaidDebt = _serverSummary?.RepaidDebtInRevenue ?? 0m;
             // 2026-12-05: без сводки сервера сумма — по чекам кассы, непогашенный долг внутри: подпись говорит об этом, а не «без долга».
@@ -343,38 +345,23 @@ namespace NurMarketKassa.AvaloniaHost.Views
             ReceiptsLabel.Text = PaymentMethodRows.ReceiptsLabel(repaidDebt, Tr.T("Чеки (без долга)", "Чектер (карызсыз)", "Receipts (excl. credit)", "Fişler (veresiyesiz)", "Cheklar (qarzsiz)"), openDebtInside);
             RevenueNoteText.Text = repaidDebt > 0m ? PaymentMethodRows.RepaidDebtNote(repaidDebt) : "";
             RevenueNoteText.IsVisible = repaidDebt > 0m;
-            TotalRefundsText.Text = $"{_serverSummary?.Returns ?? realReturns:N2} {Som}";
-            CashText.Text = $"{cashSales:N2} {Som}";
-            NonCashText.Text = $"{nonCash:N2} {Som}";
+            if (_serverSummary?.Returns is { } serverReturns)
+                TotalRefundsText.Text = MoneyText.Som(serverReturns);
+            CashText.Text = MoneyText.Som(cashSales); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
+            NonCashText.Text = MoneyText.Som(nonCash); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
             FinanceWindow.ShowMixedPayments(NonCashBreakdownText, mixedSales);
-            AvgReceiptText.Text = $"{avg:N2} {Som}";
-            ReceiptCountText.Text = totalCount.ToString();
+            AvgReceiptText.Text = MoneyText.Som(avg); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
+            ReceiptCountText.Text = MoneyText.Count(totalCount); // 2026-12-23 (аудит владельца №3, дизайн): число чеков с разрядами
+            DataTimeText.Text = OwnerReportRules.SummaryAsOf(_summaryAt, _summaryStale, DateTime.Now); // 2026-12-23 (аудит владельца №4, п. 3): время сводки, а не пересчёта списка
             // 2026-11-07 (Б-C1): неоплаченные долговые чеки в плитки не входят (как на сайте) — под «Чеками» отдельная строка «+ в долг: N на S сом».
             SalesTileRules.Show(ReceiptsDebtNote, listLoaded ? allSales.Select(s => (s.Status, s.TotalAmount)) : null);
 
             // Скидки и оплата бонусами (2026-09-22). Берутся из локальной таблицы кассы, а не с
             // сервера: сервер отдаёт скидку чека одной суммой, в которой бонусы неотличимы от
             // обычной скидки, а про баллы он не знает вовсе.
-            try
-            {
-                var adjustments = ClientLoyaltyStore.AdjustmentsBetween(
-                    _historyFrom.Date.ToUniversalTime(),
-                    _historyTo.Date.AddDays(1).ToUniversalTime());
-                // 2026-09-25: скидки — из discount_total самих чеков (там и скидки на строку, и на
-                // весь чек, и чеки других касс), за вычетом оплаты бонусами: сервер пишет её в ту же
-                // сумму. Локальная таблица знает только скидки на весь чек этой кассы, поэтому плитка
-                // показывала 0,00, когда скидка была на строку.
-                var serverDiscounts = sales.Sum(s => s.DiscountTotal);
-                var discounts = Math.Max(0d, (double)serverDiscounts - adjustments.PointsRedeemed);
-                DiscountsText.Text = !listLoaded ? "…" : _salesListTruncated ? "—" : $"{discounts:N2} {Som}";
-                PointsRedeemedText.Text = $"{adjustments.PointsRedeemed:N2} {Som}";
-            }
-            catch (Exception ex)
-            {
-                PosLogger.Log($"Shift adjustments read failed: {ex.Message}", "WARNING");
-                DiscountsText.Text = "—";
-                PointsRedeemedText.Text = "—";
-            }
+            if (!listLoaded)
+                DiscountsText.Text = "…";
+            RefreshLocalTotalsAsync(sales.Sum(s => s.DiscountTotal), listLoaded, _serverSummary?.Returns is null).FireAndForget("SALES_LOCAL_TOTALS");
 
             // 2026-09-17: реальные себестоимость/маржа считаются в LoadTopItemsAsync (нужны
             // закупочные цены по каждой проданной позиции — раньше здесь было costOfGoods =
@@ -386,9 +373,69 @@ namespace NurMarketKassa.AvaloniaHost.Views
             // 2026-09-28: прибыль и маржа сайта известны сразу — не ждём построчной загрузки чеков.
             if (_serverSummary is { GrossProfit: { } serverProfit, MarginPercent: { } serverMargin })
             {
-                NetProfitText.Text = $"{serverProfit:N2} {Som}";
+                NetProfitText.Text = MoneyText.Som(serverProfit); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
                 MarkLoss(NetProfitText, serverProfit < 0);
-                MarginPercentText.Text = $"{serverMargin:F1}%";
+                MarginPercentText.Text = MarginText(serverMargin);
+            }
+        }
+
+        /// <summary>2026-12-23 (аудит владельца №4, дизайн): маржа — общим форматом чисел (MoneyText), а не в культуре Windows.</summary>
+        private static string MarginText(decimal percent) => MoneyText.Weight(percent, "0.0") + " %";
+
+        private int _localTotalsGen;
+
+        /// <summary>2026-12-23 (аудит владельца №4, быстродействие): возвраты из журнала смены и бонусы из базы кассы — в фоне (SQLite не в потоке интерфейса).
+        /// Пришёл более новый пересчёт — старый результат не показывается.</summary>
+        private async Task RefreshLocalTotalsAsync(decimal serverDiscounts, bool listLoaded, bool needReturns)
+        {
+            var gen = ++_localTotalsGen;
+            var fromUtc = _historyFrom.Date.ToUniversalTime();
+            var toUtc = _historyTo.Date.AddDays(1).ToUniversalTime();
+            if (needReturns)
+            {
+                // 2026-12-23 (аудит владельца №5, п. 2): сервер возвраты не дал — журнал этого ПК не выдаётся за итог магазина: пусто или ошибка — «—»,
+                // есть записи — «≈ … (эта касса)». Раньше было «0,00 сом» при пустом журнале владельца.
+                decimal? localReturns = null;
+                try
+                {
+                    var events = await Task.Run(() => ShiftEventsStore.TotalsBetween(fromUtc, toUtc)).ConfigureAwait(true);
+                    if (events.TryGetValue(ShiftEventsStore.KindReturn, out var returned) && returned > 0)
+                        localReturns = (decimal)returned;
+                }
+                catch (Exception ex)
+                {
+                    PosLogger.Log($"Возвраты для показателей не прочитаны: {ex.Message}", "WARNING");
+                }
+                if (gen != _localTotalsGen)
+                    return;
+                TotalRefundsText.Text = NurMarketKassa.Services.OwnerReportRules.LocalReturnsTileText(localReturns); // 2026-12-23 (аудит владельца №6, п. 8): правило с тестом
+            }
+            try
+            {
+                var adjustments = await Task.Run(() => ClientLoyaltyStore.AdjustmentsBetween(fromUtc, toUtc)).ConfigureAwait(true);
+                if (gen != _localTotalsGen)
+                    return;
+                // 2026-09-25: скидки — из discount_total самих чеков (там и скидки на строку, и на
+                // весь чек, и чеки других касс), за вычетом оплаты бонусами: сервер пишет её в ту же
+                // сумму. Локальная таблица знает только скидки на весь чек этой кассы, поэтому плитка
+                // показывала 0,00, когда скидка была на строку.
+                var discounts = Math.Max(0d, (double)serverDiscounts - adjustments.PointsRedeemed);
+                DiscountsText.Text = !listLoaded ? "…" : _salesListTruncated ? "—" : MoneyText.Som(discounts);
+                PointsRedeemedText.Text = MoneyText.Som(adjustments.PointsRedeemed); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
+                // 2026-12-22 (аудит 22.12): бонусы — из базы ЭТОЙ кассы (сервер их отдельно не отдаёт); у владельца базы нет — честно подписываем, а не выдаём за итог магазина
+                PointsLocalNote.Text = Tr.T("по этой кассе; бонусы других касс — внутри «Скидок»", "ушул касса боюнча; башка кассалардын бонустары — «Арзандатууларда»",
+                    "this till only; other tills' bonuses are inside “Discounts”", "yalnızca bu kasa; diğer kasaların bonusları «İndirimler» içinde", "faqat shu kassa; boshqa kassalar bonuslari — «Chegirmalar» ichida");
+                // 2026-12-22 (повторный аудит 22.12): подпись в две строки на 800×600 выталкивала вкладки «Смен» за край — видна, только когда бонусы есть, иначе — подсказкой
+                PointsLocalNote.IsVisible = adjustments.PointsRedeemed > 0;
+                ToolTip.SetTip(PointsRedeemedText, PointsLocalNote.Text);
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Shift adjustments read failed: {ex.Message}", "WARNING");
+                if (gen != _localTotalsGen)
+                    return;
+                DiscountsText.Text = "—";
+                PointsRedeemedText.Text = "—";
             }
         }
 
@@ -424,7 +471,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     catalogById[gone.Id] = RemovedProductMemory.ToTile(gone);
             }
 
-            async Task<(decimal revenue, decimal cost, List<(string name, decimal total, int qty)> lines)> FetchOneAsync(SaleItem sale)
+            // 2026-12-22 (аудит 22.12): unknownRevenue — выручка строк без известной себестоимости (нет партий, cost_price и закупки): в прибыль не входит, а не идёт с себестоимостью 0;
+            // failed — состав чека не загрузился: его прибыль неизвестна (не 0), прибыль подписывается «≈».
+            async Task<(decimal revenue, decimal cost, List<(string name, decimal total, decimal qty)> lines, bool approx, decimal unknownRevenue, bool failed)> FetchOneAsync(SaleItem sale)
             {
                 var summary = new List<string>();
                 await gate.WaitAsync(token);
@@ -432,8 +481,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 {
                     token.ThrowIfCancellationRequested();
                     var json = await SaleDetailCache.GetWithRetryAsync(sale.Id, token);
-                    var lines = new List<(string, decimal, int)>();
-                    decimal revenue = 0m, cost = 0m;
+                    var lines = new List<(string, decimal, decimal)>();
+                    decimal revenue = 0m, cost = 0m, unknownRevenue = 0m;
+                    var approx = false;
                     if (json.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
                     {
                         foreach (var line in items.EnumerateArray())
@@ -456,10 +506,15 @@ namespace NurMarketKassa.AvaloniaHost.Views
                             NurMarketKassa.Models.Pos.CatalogProductTileVm? product = null;
                             if (!string.IsNullOrEmpty(productId))
                                 catalogById.TryGetValue(productId, out product);
-                            if (product != null && product.PurchasePrice > 0)
-                                cost += (decimal)product.PurchasePrice * qty;
+                            // 2026-12-20 (баг владельца): себестоимость строки — из самого чека (партии allocations, затем cost_price), а не из ТЕКУЩЕЙ закупки товара:
+                            // новый приход по другой цене старые продажи не меняет. Закупка каталога — только запасной вариант.
+                            var lineCost = SaleLineCost.Resolve(line, qty, product is { PurchasePrice: > 0 } ? (decimal)product.PurchasePrice : 0m, product?.PieceOption); // 2026-12-22 (В-2): штуки из пачки — закупка пачки / штук в пачке
+                            cost += lineCost.Cost;
+                            approx |= lineCost.Approximate;
+                            if (lineCost.Source == SaleLineCostSource.Unknown && qty > 0m)
+                                unknownRevenue += total;
 
-                            lines.Add((name, total, (int)qty));
+                            lines.Add((name, total, qty)); // 2026-12-22: дробное количество
                             summary.Add(qty == 1m ? name : $"{name} ×{NurMarketKassa.Services.MoneyText.Weight(qty, "0.###")}"); // 2026-11-19: запятая, как в первой загрузке (Д-5)
                         }
                     }
@@ -469,18 +524,18 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     // загружается здесь (для топа и прибыли) — показываем его прямо в строке.
                     var text = string.Join(", ", summary);
                     Dispatcher.UIThread.Post(() => sale.ItemsSummary = text);
-                    return (revenue, cost, lines);
+                    return (revenue, cost, lines, approx, unknownRevenue, false);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
                     // Загрузку отменили (окно закрыто, период сменён, пришла новая продажа) — это не
                     // ошибка; раньше каждый недогруженный чек попадал в «Журнал ошибок».
-                    return (0m, 0m, new List<(string, decimal, int)>());
+                    return (0m, 0m, new List<(string, decimal, decimal)>(), false, 0m, true);
                 }
                 catch (Exception ex)
                 {
                     PosLogger.Log($"Sales receipt aggregation skipped ({sale.Id}): {SaleDetailCache.Describe(ex)}", "WARNING");
-                    return (0m, 0m, new List<(string, decimal, int)>());
+                    return (0m, 0m, new List<(string, decimal, decimal)>(), false, 0m, true);
                 }
                 finally
                 {
@@ -493,15 +548,22 @@ namespace NurMarketKassa.AvaloniaHost.Views
             var results = await Task.WhenAll(sales.Select(FetchOneAsync));
             token.ThrowIfCancellationRequested();
 
-            var dict = new Dictionary<string, (decimal revenue, int qty)>();
+            var dict = new Dictionary<string, (decimal revenue, decimal qty)>();
             decimal totalRevenueFromItems = 0m;
             decimal totalCostFromItems = 0m;
+            var anyApprox = false;
+            decimal unknownRevenue = 0m;
+            var failedReceipts = 0;
             foreach (var (sale, r) in sales.Zip(results))
             {
                 if (!sale.CountsAsRevenue)
                     continue;
                 totalRevenueFromItems += r.revenue;
                 totalCostFromItems += r.cost;
+                anyApprox |= r.approx;
+                unknownRevenue += r.unknownRevenue;
+                if (r.failed)
+                    failedReceipts++;
                 foreach (var (name, total, qty) in r.lines)
                 {
                     dict[name] = dict.TryGetValue(name, out var existing)
@@ -515,19 +577,30 @@ namespace NurMarketKassa.AvaloniaHost.Views
             foreach (var kv in top10)
                 TopItems.Add(new TopItem { ProductName = kv.Key, Revenue = kv.Value.revenue, Quantity = kv.Value.qty });
 
+            ToolTip.SetTip(NetProfitText, null);
             if (_serverSummary is { GrossProfit: { } serverProfit, MarginPercent: { } serverMargin })
             {
                 // Как у сайта — «Валовая прибыль» и маржа сервера (см. ServerSalesSummary).
-                NetProfitText.Text = $"{serverProfit:N2} {Som}";
+                NetProfitText.Text = MoneyText.Som(serverProfit); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
                 MarkLoss(NetProfitText, serverProfit < 0);
-                MarginPercentText.Text = $"{serverMargin:F1}%";
+                MarginPercentText.Text = MarginText(serverMargin); // 2026-12-23 (аудит владельца №4, дизайн): общий формат
             }
-            else if (totalRevenueFromItems > 0)
+            else if (totalRevenueFromItems - unknownRevenue > 0)
             {
-                var netProfit = totalRevenueFromItems - totalCostFromItems;
-                NetProfitText.Text = $"{netProfit:N2} {Som}";
+                // 2026-12-22 (аудит 22.12): запасная прибыль — только по строкам с известной себестоимостью; товары без закупки и незагруженные чеки
+                // в неё не входят (а не считаются с себестоимостью 0 — так прибыль была завышена молча). Пометка «≈» — всегда, когда это запасной расчёт.
+                var knownRevenue = totalRevenueFromItems - unknownRevenue;
+                var netProfit = knownRevenue - totalCostFromItems;
+                NetProfitText.Text = MoneyText.Som(netProfit); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
                 MarkLoss(NetProfitText, netProfit < 0);
-                MarginPercentText.Text = $"{netProfit / totalRevenueFromItems * 100:F1}%";
+                MarginPercentText.Text = MarginText(netProfit / knownRevenue * 100); // 2026-12-23 (аудит владельца №4, дизайн): общий формат
+                if (anyApprox || unknownRevenue > 0m || failedReceipts > 0)
+                {
+                    PosLogger.Log($"Продажи: прибыль посчитана кассой (без сводки сервера): строк по текущей закупке — {(anyApprox ? "есть" : "нет")}, без себестоимости — на {unknownRevenue:0.##}, незагруженных чеков — {failedReceipts}.", "INFO");
+                    NetProfitText.Text = "≈ " + NetProfitText.Text;
+                    MarginPercentText.Text = "≈ " + MarginPercentText.Text;
+                }
+                ToolTip.SetTip(NetProfitText, FinanceWindow.FallbackProfitNote(unknownRevenue, failedReceipts));
             }
             else
             {
@@ -633,12 +706,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     json = await App.SalesApi.PosSaleGetAsync(receiptId, CancellationToken.None);
                 }
 
-                // 2026-09-19, временная диагностика по просьбе владельца ("печать чека с
-                // мобильного через LAN-принтер") — нужно увидеть сырой ответ сервера и найти
-                // поле, отличающее продажу с мобильного приложения от продажи в этой кассе
-                // (source/channel/device и т.п. — сейчас в коде такое поле нигде не читается).
-                // Снять после того, как найдём нужное поле и сузим до постоянной проверки.
-                PosLogger.Log($"[DEBUG] Receipt {receiptNumber} raw JSON: {json.GetRawText()}", "SALE_DEBUG");
+                // 2026-12-23 (аудит владельца №3, п. 9): снята «временная диагностика» 19.09 — сырой JSON чека (имена и телефоны клиентов) больше не пишется в журнал.
 
                 var items = new List<string>();
                 // Сервер называет поле цены "unit_price" (не "price") и использует разные имена
@@ -896,7 +964,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
         {
             public string ProductName { get; set; }
             public decimal Revenue { get; set; }
-            public int Quantity { get; set; }
+            // 2026-12-22 (повторный аудит 22.12): дробное количество (весовой товар 0,4 кг не округляется до 0), подпись — общим форматтером, как в «Финансах»
+            public decimal Quantity { get; set; }
+            public string QuantityText => NurMarketKassa.Services.MoneyText.Qty(Quantity);
         }
 
         public class SaleItem : INotifyPropertyChanged

@@ -61,6 +61,10 @@ public static class SupplierReturnEdit
             var name = l.Name.Length > 0 ? l.Name : "—";
             string? problem = l.Qty < 0 ? Tr.T("количество не может быть меньше 0", "саны 0дөн аз болбойт", "the quantity cannot be below 0", "miktar 0'dan az olamaz", "miqdor 0 dan kam bo'lmaydi")
                 : l.Qty > 0 && wholeOnly && Math.Abs(l.Qty - Math.Round(l.Qty)) > 0.0001 ? Tr.T("для штучного товара — целое число", "даана товар үчүн — бүтүн сан", "a whole number for piece goods", "adetli ürün için tam sayı", "donali mahsulot uchun — butun son")
+                // 2026-12-24 (баг от Умара, аудит владельца №12): дробь сервер принимает до 3 знаков и только у весовых (карточка) и кг, г, л, мл, м, м², м³, пог.м — иначе 400; карточку смотрим лишь у дробной строки
+                : l.Qty > 0 && !l.IsPiece && Math.Abs(l.Qty - Math.Round(l.Qty)) > 0.0001 && l.Unit.Trim().Length > 0 && !SupplierReturnQty.AllowsFraction(l.Unit, SupplierReturnQty.CardIsWeight(l.ProductId))
+                    ? SupplierReturnQty.Problem((decimal)l.Qty, null, false, false, l.Unit)
+                : l.Qty > 0 && SupplierReturnQty.Decimals((decimal)l.Qty) > SupplierReturnQty.MaxDecimals ? SupplierReturnQty.Problem((decimal)l.Qty, null, true, false, l.Unit)
                 : l.Price < 0 ? Tr.T("цена не может быть меньше 0", "баасы 0дөн аз болбойт", "the price cannot be below 0", "fiyat 0'dan az olamaz", "narx 0 dan kam bo'lmaydi")
                 // 2026-11-11: скидка строки не проверяется — сервер её не хранит и окно её не отправляет; id строки обязателен (иначе 400 new_lines_not_allowed)
                 : l.IsNew && l.ProductId.Length == 0 ? Tr.T("у добавленной строки нет товара", "кошулган сапта товар жок", "the added line has no product", "eklenen satırda ürün yok", "qo'shilgan qatorda mahsulot yo'q")
@@ -205,7 +209,7 @@ public static class SupplierReturnEdit
             if (l.IsNew)
             {
                 // 2026-11-21: новая строка — {product, qty, purchase_price?}; без цены сервер берёт её из строки прихода или закупочную товара (receipt_item касса не знает — не отправляется)
-                var added = new Dictionary<string, object?> { ["product"] = l.ProductId, ["qty"] = l.Qty.ToString("0.###", CultureInfo.InvariantCulture) };
+                var added = new Dictionary<string, object?> { ["product"] = l.ProductId, ["qty"] = SupplierReturnQty.Format((decimal)l.Qty, SupplierReturnQty.IsFractionUnit(l.Unit)) }; // 2026-12-24 (аудит владельца №12): «1.250»
                 if (l.PriceSet)
                     added["purchase_price"] = l.Price.ToString("0.####", CultureInfo.InvariantCulture);
                 return added;
@@ -215,7 +219,8 @@ public static class SupplierReturnEdit
             return new Dictionary<string, object?>
             {
                 ["id"] = l.Id,
-                ["qty"] = was is not null && was.Qty == l.Qty ? l.Qty.ToString("R", CultureInfo.InvariantCulture) : l.Qty.ToString("0.###", CultureInfo.InvariantCulture),
+                ["qty"] = was is not null && was.Qty == l.Qty ? l.Qty.ToString("R", CultureInfo.InvariantCulture)
+                    : SupplierReturnQty.Format((decimal)l.Qty, SupplierReturnQty.IsFractionUnit(l.Unit)), // 2026-12-24 (аудит владельца №12): изменённое количество — точка и 3 знака («1.250»), штучное — целое
                 ["purchase_price"] = was is not null && was.Price == l.Price ? l.Price.ToString("R", CultureInfo.InvariantCulture) : l.Price.ToString("0.####", CultureInfo.InvariantCulture),
             };
         }).ToList();

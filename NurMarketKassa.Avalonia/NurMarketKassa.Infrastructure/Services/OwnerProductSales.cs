@@ -9,12 +9,17 @@ namespace NurMarketKassa.Services;
 public static class OwnerProductSales
 {
     // 2026-12-20 («Мясной отдел», М4): + закупка за единицу из отчёта «Товары» (0 — сервер не прислал), нужна для прибыли куска; остальные потребители поле не трогают.
-    public sealed record Line(string ProductId, string Name, double Quantity, double Revenue, double PurchasePrice = 0);
+    // 2026-12-20 (ответ Умара): + cogs — себестоимость проданного с сервера (null — нет cogs / нет права видеть закупку).
+    // 2026-12-24 (аудит владельца №9, п. 3): деньги строки (выручка, закупка, себестоимость) — decimal, как в «Сводке»; количество — double.
+    public sealed record Line(string ProductId, string Name, double Quantity, decimal Revenue, decimal PurchasePrice = 0m, decimal? Cogs = null);
 
     /// <summary>Продажи по товарам за период из серверного отчёта.</summary>
     public delegate Task<IReadOnlyList<Line>?> ServerLoader(DateTime fromLocal, DateTime toLocal, CancellationToken ct);
 
     private static readonly ReportCache<IReadOnlyList<Line>> Cache = new(TimeSpan.FromMinutes(10));
+
+    /// <summary>2026-12-23 (аудит владельца №4, п. 9): F5 / «Обновить» — мимо кэша: забыть ответы сервера, следующий запрос идёт на сервер (иначе новое время на старых цифрах).</summary>
+    public static void InvalidateCache() => Cache.Clear();
 
     /// <summary>Отчёт «Товары» сервера за [from; to] (дни включительно). null — связи нет или сервер не ответил (звать запасной путь). Пустой список — продаж за период нет.</summary>
     public static async Task<IReadOnlyList<Line>?> LoadServerAsync(ISalesApiService api, DateTime fromLocal, DateTime toLocal, CancellationToken ct)
@@ -33,7 +38,7 @@ public static class OwnerProductSales
                 return null;
             var lines = figures.Products
                 .Where(p => !string.IsNullOrEmpty(p.ProductId))
-                .Select(p => new Line(p.ProductId!, p.Name, p.Quantity, p.Revenue, p.PurchasePrice))
+                .Select(p => new Line(p.ProductId!, p.Name, p.Quantity, p.Revenue, p.PurchasePrice, p.Cogs)) // 2026-12-24 (аудит владельца №11, п. 7): деньги строки уже decimal
                 .ToList();
             Cache.Set(key, lines);
             return lines;
@@ -119,7 +124,7 @@ public static class OwnerProductSales
 
     /// <summary>Итог периода по каждому товару кладём одной датой «сегодня»: класс XYZ по неделям сервер не отдаёт, а «Пересчёту дня» нужен только ABC.</summary>
     public static IReadOnlyDictionary<string, string> AbcFromServer(IReadOnlyList<Line> lines, DateTime todayLocal) =>
-        ToMap(AbcXyz.Compute(lines.Select(l => (l.ProductId, l.Name, l.Quantity, l.Revenue, todayLocal.Date)), todayLocal));
+        ToMap(AbcXyz.Compute(lines.Select(l => (l.ProductId, l.Name, l.Quantity, (double)l.Revenue, todayLocal.Date)), todayLocal));
 
     private static Dictionary<string, string> AbcFromLocal(
         Func<DateTime, List<(string ProductId, string ProductName, double Quantity, double UnitPrice, DateTime SoldAt)>> local, DateTime from, DateTime today)

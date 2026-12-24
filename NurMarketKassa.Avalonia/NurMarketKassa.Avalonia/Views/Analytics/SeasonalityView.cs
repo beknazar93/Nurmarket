@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -32,17 +33,15 @@ public sealed class SeasonalityView : UserControl
     private const string ColorYearRound = "#3B82F6";
     private const string ColorUnknown = "#64748B";
 
-    private readonly TextBlock _note = new()
+    private readonly TextBlock _note = new ThemedText("NurFontMicro")
     {
-        FontSize = 12,
         TextWrapping = TextWrapping.Wrap,
         Margin = new Thickness(0, 0, 0, 10),
     };
 
     private readonly Border _warning;
-    private readonly TextBlock _warningText = new()
+    private readonly TextBlock _warningText = new ThemedText("NurFontMicro")
     {
-        FontSize = 12,
         TextWrapping = TextWrapping.Wrap,
         FontWeight = FontWeight.SemiBold,
     };
@@ -65,8 +64,8 @@ public sealed class SeasonalityView : UserControl
             Padding = new Thickness(10),
             Margin = new Thickness(0, 0, 0, 10),
             CornerRadius = new CornerRadius(8),
-            Background = new SolidColorBrush(Color.Parse("#F59E0B"), 0.18),
-            BorderBrush = Brush.Parse("#F59E0B"),
+            Background = ThemeInk.Brush("BrushWarningSoft", Brushes.LightYellow), // 2026-12-23 (аудит владельца №5, дизайн): цвет из темы
+            BorderBrush = ThemeInk.Brush("BrushWarning", Brushes.Orange),
             BorderThickness = new Thickness(1),
             IsVisible = false,
             Child = _warningText,
@@ -84,11 +83,10 @@ public sealed class SeasonalityView : UserControl
                 Margin = new Thickness(4, 3, 4, 3),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
+                Child = new ThemedText("NurFontMicro")
                 {
                     Text = row.Kind,
                     Foreground = Brushes.White,
-                    FontSize = 12,
                     FontWeight = FontWeight.SemiBold,
                 },
             }),
@@ -129,6 +127,7 @@ public sealed class SeasonalityView : UserControl
             Header = Tr.T("Выручка", "Түшүм", "Revenue", "Ciro", "Tushum"),
             Width = new DataGridLength(160), // 2026-10-31: 120→160 («1 699 999,66 сом» обрезалась)
             Binding = new Avalonia.Data.Binding(nameof(RowVm.SumText)),
+            SortMemberPath = nameof(RowVm.Sum), // 2026-12-23 (аудит владельца №4, удобство): деньги сортируются по числу
         });
 
         var body = new StackPanel { Margin = new Thickness(10) };
@@ -183,7 +182,8 @@ public sealed class SeasonalityView : UserControl
             MonthCovered = report.MonthCovered,
             Peak = r.PeakMonths,
             Quiet = r.QuietMonths,
-            SumText = r.TotalSum.ToString("N2", CultureInfo.CurrentCulture) + " " + Tr.T("сом", "сом", "som", "som", "so'm"),
+            Sum = r.TotalSum, // 2026-12-23 (аудит владельца №4, удобство): сортировка по числу
+            SumText = MoneyText.Som((decimal)r.TotalSum), // 2026-12-23 (аудит владельца №4, дизайн): один формат денег
         }).ToList();
     }
 
@@ -235,10 +235,9 @@ public sealed class SeasonalityView : UserControl
         var max = shopMonthRevenue.Count > 0 ? shopMonthRevenue.Max() : 0;
         if (max <= 0)
         {
-            _shopChart.Children.Add(new TextBlock
+            _shopChart.Children.Add(new ThemedText("NurFontMicro")
             {
                 Text = Tr.T("Продаж в истории нет.", "Тарыхта сатуу жок.", "No sales history.", "Geçmişte satış yok.", "Tarixda sotuv yo'q."),
-                FontSize = 12,
                 Foreground = ThemeInk.Soft,
             });
             return;
@@ -251,13 +250,12 @@ public sealed class SeasonalityView : UserControl
             var value = shopMonthRevenue[m];
             var column = new StackPanel { Width = 62, VerticalAlignment = VerticalAlignment.Bottom };
 
-            column.Children.Add(new TextBlock
+            column.Children.Add(new ThemedText("NurFontMicro")
             {
                 // 2026-10-20: незаконченный месяц — с «…», чтобы не читался как полный.
                 Text = covered
                     ? value.ToString("N0", CultureInfo.CurrentCulture) + (m == partialMonth ? "…" : "")
                     : Tr.T("нет", "жок", "none", "yok", "yo'q"),
-                FontSize = 12,
                 Foreground = ThemeInk.Soft,
                 TextAlignment = TextAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 3),
@@ -276,10 +274,9 @@ public sealed class SeasonalityView : UserControl
                 BorderThickness = new Thickness(covered ? 0 : 1),
             });
 
-            column.Children.Add(new TextBlock
+            column.Children.Add(new ThemedText("NurFontMicro")
             {
                 Text = MonthShort[m],
-                FontSize = 12,
                 TextAlignment = TextAlignment.Center,
                 Margin = new Thickness(0, 5, 0, 0),
                 Foreground = covered ? ThemeInk.Soft : Brush.Parse(ColorUnknown),
@@ -295,10 +292,9 @@ public sealed class SeasonalityView : UserControl
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         });
 
-        _shopChart.Children.Add(new TextBlock
+        _shopChart.Children.Add(new ThemedText("NurFontMicro")
         {
             Text = Tr.T("Пустая рамка — за этот месяц истории нет, а не ноль продаж.", "Бош алкак — бул ай боюнча тарых жок дегенди билдирет, сатуу нөл дегенди эмес.", "An empty frame means no history for that month, not zero sales.", "Boş çerçeve, o ay için veri olmadığını gösterir; sıfır satış anlamına gelmez.", "Bo'sh ramka — bu oy uchun tarix yo'q degani, nol sotuv emas."),
-            FontSize = 12,
             Foreground = ThemeInk.Soft,
             Margin = new Thickness(0, 8, 0, 0),
         });
@@ -313,12 +309,11 @@ public sealed class SeasonalityView : UserControl
         var seasonal = report.Rows.Where(r => r.Kind == "Сезонный").ToList();
         if (seasonal.Count == 0)
         {
-            _seasonGroups.Children.Add(new TextBlock
+            _seasonGroups.Children.Add(new ThemedText("NurFontMicro")
             {
                 Text = report.Reliable
                     ? Tr.T("Сезонных товаров не нашлось — продажи распределены по месяцам ровно.", "Мезгилдүү товарлар табылган жок — сатуулар айлар боюнча бир калыпта бөлүнгөн.", "No seasonal products found — sales are spread evenly across the months.", "Mevsimlik ürün bulunamadı — satışlar aylara eşit dağılmış.", "Mavsumiy mahsulotlar topilmadi — sotuvlar oylar bo'yicha bir tekis taqsimlangan.")
                     : Tr.T("Пока история короткая, сезонные товары не выделяются.", "Тарых азырынча кыска болгондуктан, мезгилдүү товарлар бөлүнүп көрсөтүлбөйт.", "Seasonal products can't be identified while the history is short.", "Geçmiş kısa olduğu sürece mevsimlik ürünler belirlenemez.", "Tarix hali qisqa, shuning uchun mavsumiy mahsulotlar ajratilmaydi."),
-                FontSize = 12,
                 Foreground = ThemeInk.Soft,
             });
             return;
@@ -331,22 +326,20 @@ public sealed class SeasonalityView : UserControl
                 continue;
 
             var block = new StackPanel();
-            block.Children.Add(new TextBlock
+            block.Children.Add(new ThemedText("NurFontSmall")
             {
                 Text = TranslateSeason(season)
                     + " — " + items.Count.ToString(CultureInfo.InvariantCulture) + " " + Tr.T("товар(ов)", "товар", "product(s)", "ürün", "ta mahsulot"),
                 FontWeight = FontWeight.SemiBold,
-                FontSize = 13,
                 Margin = new Thickness(0, 0, 0, 4),
             });
 
             foreach (var item in items)
             {
-                block.Children.Add(new TextBlock
+                block.Children.Add(new ThemedText("NurFontMicro")
                 {
                     Text = "• " + item.Name + " — " + Tr.T("пик", "чокусу", "peak", "zirve", "cho'qqi") + ": " + item.PeakMonths
                         + "; " + Tr.T("не продаётся", "сатылбайт", "not sold", "satılmıyor", "sotilmaydi") + ": " + item.QuietMonths,
-                    FontSize = 12,
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = ThemeInk.Soft,
                     Margin = new Thickness(8, 0, 0, 2),
@@ -420,11 +413,10 @@ public sealed class SeasonalityView : UserControl
     private static Border Card(string title, Control body)
     {
         var panel = new StackPanel();
-        panel.Children.Add(new TextBlock
+        panel.Children.Add(new ThemedText("NurFontSmall")
         {
             Text = title,
             FontWeight = FontWeight.SemiBold,
-            FontSize = 13,
             Margin = new Thickness(0, 0, 0, 6),
         });
         panel.Children.Add(body);
@@ -435,7 +427,7 @@ public sealed class SeasonalityView : UserControl
             Margin = new Thickness(0, 0, 0, 12),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.Parse("#94A3B8"), 0.35),
+            BorderBrush = ThemeInk.Brush("BrushBorder", Brushes.LightGray), // 2026-12-23 (аудит владельца №5, дизайн): цвет из темы
             Child = panel,
         };
     }
@@ -450,5 +442,6 @@ public sealed class SeasonalityView : UserControl
         public string Peak { get; init; } = "";
         public string Quiet { get; init; } = "";
         public string SumText { get; init; } = "";
+        public double Sum { get; init; }
     }
 }

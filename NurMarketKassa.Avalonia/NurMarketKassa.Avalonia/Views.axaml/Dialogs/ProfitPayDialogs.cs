@@ -256,9 +256,24 @@ public sealed class ProfitPayShopDialog : Window
         _util = Box(Tr.T("Коммунальные", "Коммуналдык", "Utilities", "Faturalar", "Kommunal"), _shop.SubtractUtilities);
         _other = Box(Tr.T("Прочие расходы", "Башка чыгымдар", "Other expenses", "Diğer giderler", "Boshqa xarajatlar"), _shop.SubtractOther);
         _supplier = Box(Tr.T("Закупки «из ящика» кассы (товар уже учтён в закупочной цене проданного — по умолчанию не вычитать)", "Кассанын «суурмасынан» сатып алуулар (товар сатылгандын баасында эсепке алынган — демейки алынбайт)", "Purchases paid “from the till” (goods are already in the cost of goods sold — not subtracted by default)", "Kasa «çekmecesinden» alımlar (mal zaten satılanın maliyetinde — varsayılan düşülmez)", "Kassa «tortmasi»dan xaridlar (tovar sotilgan narxida hisobga olingan — odatda ayirilmaydi)"), _shop.SubtractSupplierCash);
-        _returns = Box(Tr.T("Вычесть возвраты отдельно (включайте, только если выручка сервера возвраты не вычитает)", "Кайтаруууларды өзүнчө алуу (сервердин түшүмү кайтарууну албаса гана)", "Subtract refunds separately (only if the server revenue does not already subtract them)", "İadeleri ayrıca düş (yalnızca sunucu cirosu düşmüyorsa)", "Qaytarishlarni alohida ayirish (faqat server tushumi ayirmasa)"), _shop.SubtractReturns);
+        // 2026-12-23 (аудит владельца №6, п. 9): по ответу сервера #0018a выручка отчёта прибылей УЖЕ за вычетом возвратов — галочка давала двойной вычет.
+        // Галочка недоступна и выключена, под ней — почему (опечатка ky «Кайтаруууларды» исправлена).
+        _returns = Box(Tr.T("Вычесть возвраты отдельно", "Кайтарууларды өзүнчө алуу", "Subtract refunds separately", "İadeleri ayrıca düş", "Qaytarishlarni alohida ayirish"), false);
+        _returns.IsEnabled = false;
+        _returns.Name = "ProfitPayReturnsBox";
         foreach (var c in new[] { _sal, _rent, _tax, _util, _other, _supplier, _returns })
             panel.Children.Add(c);
+        var returnsWhy = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontCaption")
+        {
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(28, -4, 0, 4), Name = "ProfitPayReturnsWhy",
+            Text = Tr.T("Недоступно: выручка сервера уже за вычетом возвратов — второй вычет занизил бы прибыль.",
+                "Жеткиликсиз: сервердин түшүмүнөн кайтаруулар буга чейин алынган — экинчи жолу алуу пайданы азайтмак.",
+                "Unavailable: the server revenue already has refunds subtracted — subtracting them again would understate profit.",
+                "Kullanılamaz: sunucu cirosundan iadeler zaten düşülmüş — ikinci kez düşmek kârı olduğundan az gösterirdi.",
+                "Mavjud emas: server tushumidan qaytarishlar allaqachon ayirilgan — ikkinchi marta ayirish foydani kamaytirib yuborardi."),
+        };
+        returnsWhy.Bind(Avalonia.Controls.TextBlock.ForegroundProperty, returnsWhy.GetResourceObservable("BrushTextSoft"));
+        panel.Children.Add(returnsWhy);
         panel.Children.Add(Head(Tr.T("Округление начисления", "Эсептөөнү тегеректөө", "Rounding of the accrual", "Tahakkuk yuvarlaması", "Hisobni yaxlitlash")));
         _round.Items.Add(new ComboBoxItem { Content = Tr.T("До тыйына (0,01 сом)", "Тыйынга чейин (0,01 сом)", "To the tyiyn (0.01 som)", "Kuruşa kadar (0,01 som)", "Tiyingacha (0,01 so'm)"), Tag = ProfitPayRounding.Tyiyn });
         _round.Items.Add(new ComboBoxItem { Content = Tr.T("До целого сома", "Бүтүн сомго чейин", "To a whole som", "Tam soma", "Butun so'mgacha"), Tag = ProfitPayRounding.Som });
@@ -305,7 +320,7 @@ public sealed class ProfitPayShopDialog : Window
         _shop.SubtractUtilities = _util.IsChecked == true;
         _shop.SubtractOther = _other.IsChecked == true;
         _shop.SubtractSupplierCash = _supplier.IsChecked == true;
-        _shop.SubtractReturns = _returns.IsChecked == true;
+        _shop.SubtractReturns = false; // 2026-12-23 (аудит владельца №6, п. 9): возвраты уже в выручке сервера (#0018a) — второй вычет выключен
         _shop.Rounding = (_round.SelectedItem as ComboBoxItem)?.Tag is ProfitPayRounding r ? r : ProfitPayRounding.Tyiyn;
         _shop.Share = (_share.SelectedItem as ComboBoxItem)?.Tag is ProfitPayShare s ? s : ProfitPayShare.Sales;
         _shop.Pool = rule;

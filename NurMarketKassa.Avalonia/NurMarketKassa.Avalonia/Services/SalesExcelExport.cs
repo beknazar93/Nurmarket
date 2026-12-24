@@ -38,6 +38,9 @@ internal static class SalesExcelExport
     /// <param name="markSuccess">Перекрасить строку сообщений в «готово».</param>
     public static async Task RunAsync(Window owner, DateTime from, DateTime to, Action<string?> setMessage, Action markSuccess)
     {
+        // 2026-12-23: аудит владельца №3 — право «Выгрузка отчётов» и здесь (раньше проверялся только тариф).
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(owner, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
         if (!TariffGate.CanUseAnalyticsExport)
         {
             setMessage(TariffGate.AnalyticsExportLockedMessage);
@@ -351,8 +354,6 @@ internal static class SalesExcelExport
         };
     }
 
-    private static double Num(JsonElement obj, string key) =>
-        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(key, out var v) && JsonNumericReader.TryToDouble(v, out var d)
-            ? d
-            : 0;
+    // 2026-12-24 (аудит владельца №12, п. 9): общий разборщик денег OwnerJsonMoney (запятая — не разделитель: «450,5» не станет 4505)
+    private static double Num(JsonElement obj, string key) => (double)OwnerJsonMoney.Num(obj, key);
 }

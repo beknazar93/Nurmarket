@@ -3,6 +3,7 @@ using NurMarketKassa.Services;
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -128,7 +129,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
         /// <summary>Нет связи с сервером — по данным кассы, тем же источником, что плитки «Финансов» (проданные строки кассы,
         /// SoldLineItemsStore; так и раньше делали отдельные «Продажи» при сбое сервера). Без сети.</summary>
-        internal void ShowLocalForFinance(DateTime from, DateTime to)
+        internal async Task ShowLocalForFinance(DateTime from, DateTime to)
         {
             CancelLoad();
             IsLoading = false;
@@ -136,8 +137,24 @@ namespace NurMarketKassa.AvaloniaHost.Views
             _historyTo = to;
             _serverSummary = null;
             _salesListTruncated = false;
-            LoadFromLocalHistory(from, to, CancellationToken.None);
-            ErrorMessage = null;
+            // 2026-12-24 (аудит владельца №11, п. 1): история кассы читается в фоне; своя отмена — новый период/закрытие «Финансов» её останавливает (CancelLoad)
+            var cts = new CancellationTokenSource();
+            _loadCts = cts;
+            try
+            {
+                await LoadFromLocalHistoryAsync(from, to, cts.Token).ConfigureAwait(true);
+                ErrorMessage = null;
+            }
+            catch (OperationCanceledException)
+            {
+                PosLogger.Log("Продажи и финансы: чтение истории кассы отменено.", "DEBUG");
+            }
+            finally
+            {
+                if (ReferenceEquals(_loadCts, cts))
+                    _loadCts = null;
+                cts.Dispose();
+            }
         }
 
         /// <summary>Esc в «Финансах»: сначала закрывается открытый чек.</summary>

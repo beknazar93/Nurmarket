@@ -335,8 +335,8 @@ public sealed class ProductRemovalTests : IDisposable
         var after = AnalyticsReportData.Build(DateTime.Today.AddDays(-1), DateTime.Today.AddDays(1), includeSeasonality: false);
 
         var row = after.AbcSlices.First(s => s.Key == AnalyticsReportData.KeyProfit).Rows.Single(r => r.Name == name);
-        row.Sum.Should().BeApproximately(80, 0.001, "2 × (100 − 60): прошлый период не потерял прибыль удалённого товара");
-        after.AbcSlices.First(s => s.Key == AnalyticsReportData.KeyRevenue).Rows.Single(r => r.Name == name).Sum.Should().BeApproximately(200, 0.001);
+        row.Sum.Should().BeApproximately(80m, 0.001m, "2 × (100 − 60): прошлый период не потерял прибыль удалённого товара");
+        after.AbcSlices.First(s => s.Key == AnalyticsReportData.KeyRevenue).Rows.Single(r => r.Name == name).Sum.Should().BeApproximately(200m, 0.001m);
     }
 
     [Fact]

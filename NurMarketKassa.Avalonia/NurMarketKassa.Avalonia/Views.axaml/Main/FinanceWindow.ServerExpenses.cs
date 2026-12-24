@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -22,13 +22,15 @@ namespace NurMarketKassa.AvaloniaHost.Views
     {
         /// <summary>Расходы периода с сервера: всего, зарплата, прочее (остальные статьи), чистая прибыль сервера.</summary>
         /// <param name="Deposits">2026-11-26: внесения в кассу за период с сервера (shift_drawer_inflow); 0 — не было или сервер не ответил. Не выручка и не расход.</param>
-        private sealed record ServerExpenses(decimal Total, decimal Salaries, decimal Other, decimal? OperatingProfit, decimal? GrossProfit, decimal Deposits = 0m);
+        /// <param name="Revenue">2026-12-23 (аудит владельца №6, п. 3): выручка pnl — маржа от валовой того же отчёта.</param>
+        private sealed record ServerExpenses(decimal Total, decimal Salaries, decimal Other, decimal? OperatingProfit, decimal? GrossProfit, decimal Deposits = 0m, decimal? Revenue = null);
 
         private ServerExpenses _serverExpenses;
         /// <summary>Отчёт расходов запрошен, ответа ещё нет — в плитках «…».</summary>
         private bool _expensesPending;
         /// <summary>Последняя показанная валовая прибыль — чистая пересчитывается, когда придут расходы.</summary>
-        private decimal _shownGross;
+        private decimal? _shownGross;
+        private bool _shownGrossApprox;
 
         private async Task ApplyServerExpensesAsync(Task<ServerExpenses> task, CancellationToken ct)
         {
@@ -47,9 +49,18 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }
             if (ct.IsCancellationRequested)
                 return;
+            if (result is null)
+            {
+                // 2026-12-23 (аудит владельца №7, п. 10): запасной путь — изъятия ящика этого ПК; SQLite читается в фоне, а не в ShowExpenses на UI-потоке
+                var (opsFrom, opsTo) = (_displayFrom, _displayTo);
+                var ops = await Task.Run(() => CashOperationsForPeriod(opsFrom, opsTo)).ConfigureAwait(true);
+                _cashOpsCache = (opsFrom, opsTo, ops);
+                if (ct.IsCancellationRequested)
+                    return;
+            }
             _serverExpenses = result;
             _expensesPending = false;
-            ShowExpenses(_shownGross);
+            ShowExpenses(_shownGross, _shownGrossApprox);
         }
 
         private static async Task<ServerExpenses> FetchServerExpensesAsync(DateTime from, DateTime to, CancellationToken ct)
@@ -65,7 +76,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 // 2026-11-26 («при внесении и изъятии на аналитике покажется только изъятие, а внесение исчезает»): внесения в кассу за период — тем же заходом,
                 // параллельно отчёту pnl. Сбой этого запроса (null) плитку не ломает — просто без строки про внесения.
                 var depositsTask = CashArticles.DepositsByArticleAsync(api, from, to, ct);
-                var data = await api.RequestAsync(HttpMethod.Get, "api/main/analytics/pnl/", null, query, ct, TimeSpan.FromSeconds(60))
+                var data = await PnlCache.GetAsync(api, query, ct) // 2026-12-23 (аудит владельца №6, п. 2): общий кэш pnl на 60 с
                     .ConfigureAwait(true);
                 if (data is not { ValueKind: JsonValueKind.Object } d
                     || !d.TryGetProperty("opex", out var opex) || opex.ValueKind != JsonValueKind.Object
@@ -74,7 +85,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 var salaries = PnlNum(opex, "salaries") ?? 0m;
                 var deposits = await depositsTask.ConfigureAwait(true);
                 return new ServerExpenses(total, salaries, total - salaries, PnlNum(d, "operating_profit"), PnlNum(d, "gross_profit"),
-                    deposits is null ? 0m : (decimal)deposits.Sum(x => x.Amount));
+                    deposits is null ? 0m : (decimal)deposits.Sum(x => x.Amount), PnlNum(d, "revenue"));
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -164,10 +175,54 @@ namespace NurMarketKassa.AvaloniaHost.Views
             return decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var r) ? r : null;
         }
 
+        /// <summary>2026-12-23 (аудит владельца №7, п. 2): подписи плиток валовой и маржи — из какого отчёта цифра. Валовая из отчёта прибылей (pnl) включает продажи в долг,
+        /// а «Выручка (без долга)» рядом — нет: так и подписано, а у «Маржи» подсказкой — от какой выручки она посчитана (валовая / эта выручка сходится на экране).</summary>
+        private void ApplyGrossSource(NurMarketKassa.Services.OwnerReportRules.FinanceProfitTiles tiles)
+        {
+            var withDebt = tiles.FromPnl;
+            var grossLabel = withDebt
+                ? Tr.T("Валовая прибыль (с долгом)", "Дүң пайда (карыз менен)", "Gross profit (incl. credit)", "Brüt kâr (veresiye dahil)", "Yalpi foyda (qarz bilan)")
+                // 2026-12-24 (аудит владельца №12, п. 5): обе валовые подписаны всегда — эта (сводка сервера tab=sales или оплаченные чеки) без долга, как «Валовая (без долга)» в «Сводке»
+                : Tr.T("Валовая прибыль (без долга)", "Дүң пайда (карызсыз)", "Gross profit (excl. credit)", "Brüt kâr (veresiyesiz)", "Yalpi foyda (qarzsiz)");
+            if (NetProfitLabel != null)
+            {
+                NetProfitLabel.Text = grossLabel + NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.InfoMark; // 2026-12-24 (аудит №10, п. 3; №12, п. 5): «ⓘ» — пояснение по касанию
+                // 2026-12-23 (аудит владельца №8, п. 8): эта валовая — главная за период; почему «Сводка» показывает меньше
+                Avalonia.Controls.ToolTip.SetTip(NetProfitLabel, withDebt ? Tr.T(
+                    "Главная валовая за период: из отчёта прибылей, с продажами в долг. В «Сводке» — «Валовая (без долга)» только по оплаченным чекам, поэтому там меньше.",
+                    "Мезгилдин негизги дүң пайдасы: пайда отчётунан, карызга сатуулар менен. «Жыйынтыкта» — төлөнгөн чектер боюнча гана «Дүң пайда (карызсыз)», ошондуктан ал жерде азыраак.",
+                    "The main gross profit for the period: from the profit report, including credit sales. “Overview” shows “Gross (excl. debt)” on paid receipts only, so it is smaller there.",
+                    "Dönemin ana brüt kârı: kâr raporundan, veresiye satışlar dahil. «Özet»te yalnızca ödenmiş fişlerle «Brüt kâr (borç hariç)» gösterilir, bu yüzden orada daha küçüktür.",
+                    "Davrning asosiy yalpi foydasi: foyda hisobotidan, qarzga sotuvlar bilan. «Xulosa»da faqat to'langan cheklar bo'yicha «Yalpi foyda (qarzsiz)», shuning uchun u yerda kamroq.") : Tr.T(
+                    // 2026-12-24 (аудит владельца №12, п. 5): пояснение и для валовой без долга
+                    "Валовая по оплаченным чекам, без продаж в долг — та же, что «Валовая (без долга)» в «Сводке». Продажи в долг войдут, когда отчёт прибылей сервера ответит (подпись станет «с долгом»).",
+                    "Төлөнгөн чектер боюнча дүң пайда, карызга сатуусуз — «Жыйынтыктагы» «Дүң пайда (карызсыз)» менен бирдей. Карызга сатуулар сервердин пайда отчёту жооп бергенде кошулат (жазуу «карыз менен» болот).",
+                    "Gross profit on paid receipts, without credit sales — the same as “Gross (excl. debt)” in the Overview. Credit sales are included once the server profit report answers (the label then says “incl. credit”).",
+                    "Ödenmiş fişlerle brüt kâr, veresiye satışlar hariç — «Özet»teki «Brüt kâr (borç hariç)» ile aynı. Sunucunun kâr raporu yanıt verince veresiye satışlar da girer (etiket «veresiye dahil» olur).",
+                    "To'langan cheklar bo'yicha yalpi foyda, qarzga sotuvlarsiz — «Umumiy ko'rinish»dagi «Yalpi foyda (qarzsiz)» bilan bir xil. Server foyda hisoboti javob berganda qarzga sotuvlar ham kiradi (yozuv «qarz bilan» bo'ladi)."));
+            }
+            if (_anProfitLabel != null)
+                _anProfitLabel.Text = grossLabel;
+            if (MarginPercentLabel != null)
+                MarginPercentLabel.Text = withDebt
+                    ? Tr.T("Маржа % (с долгом)", "Маржа % (карыз менен)", "Margin % (incl. credit)", "Kâr marjı % (veresiye dahil)", "Marja % (qarz bilan)")
+                    : Tr.T("Маржа %", "Маржа %", "Margin %", "Kâr marjı %", "Marja %");
+            if (MarginPercentText != null)
+                Avalonia.Controls.ToolTip.SetTip(MarginPercentText, tiles.MarginRevenue is { } rev
+                    ? Tr.T($"Маржа = валовая / выручка отчёта прибылей сервера с продажами в долг ({MoneyText.Som(rev)}), а не «Выручка (без долга)» выше.",
+                        $"Маржа = дүң пайда / сервердин пайда отчётундагы карызга сатуу менен түшүм ({MoneyText.Som(rev)}), жогорудагы «Түшүм (карызсыз)» эмес.",
+                        $"Margin = gross / revenue of the server profit report including credit sales ({MoneyText.Som(rev)}), not “Revenue (excl. credit)” above.",
+                        $"Marj = brüt / sunucu kâr raporunun veresiye dahil cirosu ({MoneyText.Som(rev)}), yukarıdaki «Ciro (veresiyesiz)» değil.",
+                        $"Marja = yalpi / server foyda hisobotining qarzga sotuvlar bilan tushumi ({MoneyText.Som(rev)}), yuqoridagi «Tushum (qarzsiz)» emas.")
+                    : null);
+        }
+
         /// <summary>Плитки «Расходы» и «Чистая прибыль». grossProfit — уже показанная «Валовая прибыль» окна.</summary>
-        private void ShowExpenses(decimal grossProfit)
+        /// <param name="grossProfit">2026-12-22 (повторный аудит 22.12, п. 2): null — валовая неизвестна, тогда и «Чистая» «—» (было «0 − расходы» красным); approx — «≈».</param>
+        private void ShowExpenses(decimal? grossProfit, bool approx = false)
         {
             _shownGross = grossProfit;
+            _shownGrossApprox = approx;
             if (_expensesPending)
             {
                 if (ExpensesText != null)
@@ -187,20 +242,21 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 expenses = srv.Total;
                 breakdown = srv.Total <= 0m
                     ? Tr.T("расходов в NurCRM нет", "NurCRMде чыгым жок", "no expenses in NurCRM", "NurCRM'de gider yok", "NurCRMda xarajat yo'q")
-                    : Tr.T($"зарплата {srv.Salaries:N2} · прочие {srv.Other:N2} сом (NurCRM)",
-                        $"эмгек акы {srv.Salaries:N2} · башка {srv.Other:N2} сом (NurCRM)",
-                        $"salaries {srv.Salaries:N2} · other {srv.Other:N2} som (NurCRM)",
-                        $"maaşlar {srv.Salaries:N2} · diğer {srv.Other:N2} som (NurCRM)",
-                        $"ish haqi {srv.Salaries:N2} · boshqa {srv.Other:N2} so'm (NurCRM)");
+                    // 2026-12-23 (аудит владельца №5, дизайн): деньги — общим форматом MoneyText.Som, а не в культуре Windows (:N2)
+                    : Tr.T($"зарплата {MoneyText.Som(srv.Salaries)} · прочие {MoneyText.Som(srv.Other)} (NurCRM)",
+                        $"эмгек акы {MoneyText.Som(srv.Salaries)} · башка {MoneyText.Som(srv.Other)} (NurCRM)",
+                        $"salaries {MoneyText.Som(srv.Salaries)} · other {MoneyText.Som(srv.Other)} (NurCRM)",
+                        $"maaşlar {MoneyText.Som(srv.Salaries)} · diğer {MoneyText.Som(srv.Other)} (NurCRM)",
+                        $"ish haqi {MoneyText.Som(srv.Salaries)} · boshqa {MoneyText.Som(srv.Other)} (NurCRM)");
                 // 2026-11-26: изъятие уже внутри «прочих» (расход сервера), а внесение раньше не показывалось нигде — теперь отдельной подписью (не выручка и не расход).
                 if (srv.Deposits > 0m)
-                    breakdown += "\n" + Tr.T($"внесено в кассу: {MoneyText.Amount(srv.Deposits)} сом", $"кассага салынды: {MoneyText.Amount(srv.Deposits)} сом", $"put into the till: {MoneyText.Amount(srv.Deposits)} som",
-                        $"kasaya konan: {MoneyText.Amount(srv.Deposits)} som", $"kassaga kiritildi: {MoneyText.Amount(srv.Deposits)} so'm");
+                    breakdown += "\n" + Tr.T($"внесено в кассу: {MoneyText.Som(srv.Deposits)}", $"кассага салынды: {MoneyText.Som(srv.Deposits)}", $"put into the till: {MoneyText.Som(srv.Deposits)}",
+                        $"kasaya konan: {MoneyText.Som(srv.Deposits)}", $"kassaga kiritildi: {MoneyText.Som(srv.Deposits)}");
             }
             else
             {
                 // Сервер не ответил — как раньше: деньги, вынутые из кассы этого компьютера (честно подписано).
-                var (deposits, withdrawals) = CashOperationsForPeriod(_displayFrom, _displayTo);
+                var (deposits, withdrawals) = CashOperationsShown(); // 2026-12-23 (аудит №7, п. 10): из фонового кэша
                 expenses = withdrawals;
                 breakdown = Tr.T("расходы NurCRM не получены — показаны только изъятия из кассы этого компьютера",
                         "NurCRM чыгымдары алынган жок — ушул компьютердин кассасынан алынганы гана көрсөтүлдү",
@@ -208,21 +264,53 @@ namespace NurMarketKassa.AvaloniaHost.Views
                         "NurCRM giderleri alınamadı — yalnızca bu bilgisayarın kasasından alınan para gösteriliyor",
                         "NurCRM xarajatlari olinmadi — faqat shu kompyuter kassasidan olingan pul ko'rsatildi")
                     + (deposits > 0m
-                        ? "; " + Tr.T($"внесено: {deposits:N2} сом", $"салынды: {deposits:N2} сом", $"cash in: {deposits:N2} som", $"para girişi: {deposits:N2} som", $"kiritildi: {deposits:N2} so'm")
+                        ? "; " + Tr.T($"внесено: {MoneyText.Som(deposits)}", $"салынды: {MoneyText.Som(deposits)}", $"cash in: {MoneyText.Som(deposits)}", $"para girişi: {MoneyText.Som(deposits)}", $"kiritildi: {MoneyText.Som(deposits)}")
                         : "");
             }
 
             if (ExpensesText != null)
-                ExpensesText.Text = $"{expenses:N2} {Som}";
+                ExpensesText.Text = MoneyText.Som(expenses); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
             if (ExpensesBreakdownText != null)
                 ExpensesBreakdownText.Text = breakdown;
             if (ProfitAfterExpensesText != null)
             {
                 // 2026-11-06: В2 Л4-14 — чистая прибыль одна на все экраны: есть operating_profit сервера (analytics/pnl) — берём его (как «Прибыль и деньги»,
                 // «Инвестиции», «Зарплата от прибыли»), иначе валовая − расходы; правило живёт в NetProfitCalculator.
-                var net = NetProfitCalculator.Net(_serverExpenses?.OperatingProfit, grossProfit, expenses);
-                ProfitAfterExpensesText.Text = $"{net:N2} {Som}";
+                // 2026-12-23 (аудит владельца №6, п. 3): pnl прислал gross_profit — «Валовая» и «Чистая» обе из него (иначе при долге чистая выходила больше валовой);
+                // валовая по оплаченным чекам — подписью. Нет gross_profit — как раньше, со строкой сверки (аудит №3, п. 5).
+                // 2026-12-23 (аудит владельца №7, п. 3): сводка «Продажи» прибыль не дала (grossProfit null), а pnl прислал валовую — «Чистая» из pnl, а не «—»
+                var tiles = NurMarketKassa.Services.OwnerReportRules.FinanceProfit(grossProfit, expenses, _serverExpenses?.GrossProfit, _serverExpenses?.OperatingProfit, _serverExpenses?.Revenue);
+                ApplyGrossSource(tiles);
+                if (!tiles.FromPnl && grossProfit is null)
+                {
+                    ProfitAfterExpensesText.Text = "—";
+                    MarkLoss(ProfitAfterExpensesText, false);
+                    if (NetReconcileText != null)
+                        NetReconcileText.IsVisible = false;
+                    return;
+                }
+                var net = tiles.Net ?? 0m;
+                if (tiles.FromPnl && NetProfitText != null && tiles.Gross is { } pg)
+                {
+                    NetProfitText.Text = MoneyText.Som(pg);
+                    MarkLoss(NetProfitText, pg < 0);
+                    Avalonia.Controls.ToolTip.SetTip(NetProfitText, null);
+                    if (MarginPercentText != null)
+                        MarginPercentText.Text = tiles.Margin is { } m ? $"{m:F1}%" : "—"; // 2026-12-23 (аудит №7, п. 2): маржа — только от выручки того же отчёта
+                    // 2026-12-23 (аудит владельца №7, п. 2): одна валовая на раздел — и плитка «Аналитики» из того же отчёта
+                    if (_anProfit != null)
+                    {
+                        _anProfit.Text = MoneyText.Som(pg);
+                        _anProfit.Classes.Set("danger", pg < 0);
+                    }
+                }
+                ProfitAfterExpensesText.Text = (!tiles.FromPnl && approx && _serverExpenses?.OperatingProfit is null ? "≈ " : "") + MoneyText.Som(net);
                 MarkLoss(ProfitAfterExpensesText, net < 0);
+                if (NetReconcileText != null)
+                {
+                    NetReconcileText.Text = tiles.Note ?? "";
+                    NetReconcileText.IsVisible = tiles.Note is not null;
+                }
             }
         }
     }

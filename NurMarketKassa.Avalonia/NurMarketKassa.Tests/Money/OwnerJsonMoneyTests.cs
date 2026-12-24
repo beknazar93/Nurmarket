@@ -84,4 +84,39 @@ public class OwnerJsonMoneyTests
         OwnerJsonMoney.NodeNum(JsonValue.Create("7.25")).Should().Be(7.25m);
         OwnerJsonMoney.NodeNum(null).Should().Be(0m);
     }
+
+    // 2026-12-20: столбец «сегодня» на графике «Сводки» дорисовывается из итога карточки — только когда итог точно есть.
+    [Fact]
+    public void TodayRevenueFromCards_OnlyForSingleTodayPeriodWithPositiveRevenue()
+    {
+        var today = new DateTime(2026, 12, 20);
+        var report = Obj("""{"cards":{"revenue":12500.5}}""");
+        OwnerJsonMoney.TodayRevenueFromCards(report, today, today, today).Should().Be(12500.5m);
+        OwnerJsonMoney.TodayRevenueFromCards(report, today.AddDays(-6), today, today).Should().BeNull("период — неделя: итог карточки не равен сегодняшнему дню");
+        OwnerJsonMoney.TodayRevenueFromCards(report, today.AddDays(-1), today.AddDays(-1), today).Should().BeNull("вчера — не сегодня");
+        OwnerJsonMoney.TodayRevenueFromCards(Obj("""{"cards":{"revenue":0}}"""), today, today, today).Should().BeNull("нулевая выручка — нечего рисовать");
+        OwnerJsonMoney.TodayRevenueFromCards(Obj("""{"cards":{"transactions":3}}"""), today, today, today).Should().BeNull("поля выручки нет — не выдумываем");
+        OwnerJsonMoney.TodayRevenueFromCards(Obj("""{}"""), today, today, today).Should().BeNull();
+    }
+
+    [Fact]
+    public void FillTodayBar_AddsMissingOrZeroToday_ButKeepsServerValue()
+    {
+        var today = new DateTime(2026, 12, 20);
+        var missing = new Dictionary<DateTime, decimal> { [today.AddDays(-1)] = 300m };
+        OwnerJsonMoney.FillTodayBar(missing, 900m, today);
+        missing[today].Should().Be(900m);
+
+        var zero = new Dictionary<DateTime, decimal> { [today] = 0m };
+        OwnerJsonMoney.FillTodayBar(zero, 900m, today);
+        zero[today].Should().Be(900m);
+
+        var own = new Dictionary<DateTime, decimal> { [today] = 450m };
+        OwnerJsonMoney.FillTodayBar(own, 900m, today);
+        own[today].Should().Be(450m, "своё значение сервера не заменяем");
+
+        var none = new Dictionary<DateTime, decimal>();
+        OwnerJsonMoney.FillTodayBar(none, null, today);
+        none.Should().BeEmpty("итога нет — столбец не рисуем");
+    }
 }

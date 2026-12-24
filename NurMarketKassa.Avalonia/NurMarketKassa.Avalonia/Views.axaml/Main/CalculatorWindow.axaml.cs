@@ -1,4 +1,4 @@
-using NurMarketKassa.Core.Application;
+﻿using NurMarketKassa.Core.Application;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -52,10 +52,12 @@ public partial class CalculatorWindow : Window, IOwnerSection
     public CalculatorWindow()
     {
         InitializeComponent();
+        if (AppMode.IsOwner)
+            SectionMinHeight.Track(RootGrid, RootGrid, BatchPage, AuditPage); // 2026-12-23 (аудит владельца №5, п. 1): в программе владельца раздел прокручивается по высоте, когда нижней таблице не хватает места (SectionMinHeight)
         for (var i = 0; i < 3; i++)
             _batchRows.Add(new BatchRow());
         BatchGrid.ItemsSource = _batchRows;
-        LoadProducts();
+        ReloadProducts(); // 2026-12-24 (аудит владельца №11, п. 4): каталог читается в фоне, окно открывается сразу
         BuildChips();
         ApplyTexts();
         WireAuditEdit(); // 2026-11-27: клик/Enter по строке «Проверки цен» открывает карточку товара
@@ -83,18 +85,53 @@ public partial class CalculatorWindow : Window, IOwnerSection
         {
             Tr.LanguageChanged -= OnLanguageChanged;
             CatalogCacheService.CatalogChanged -= OnCatalogChanged;
+            _catalogPause?.Stop();
+            _productsGen++; // идущее чтение каталога больше не применяется
         };
     }
 
-    private void OnCatalogChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(ReloadProducts);
+    // 2026-12-24 (аудит владельца №11, п. 4): синхронизация присылает изменения каталога пачками — перечитываем раз через 1,5 с после последнего, а не на каждое
+    private Avalonia.Threading.DispatcherTimer? _catalogPause;
 
-    /// <summary>2026-10-01: свежие товары из локальной базы (её обновляет синхронизация каталога).</summary>
-    private void ReloadProducts()
+    private void OnCatalogChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
     {
-        LoadProducts();
-        RecalcAudit();
-        UpdateAuditStamp();
+        if (_catalogPause == null)
+        {
+            _catalogPause = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+            _catalogPause.Tick += (_, _) =>
+            {
+                _catalogPause.Stop();
+                ReloadProducts();
+            };
+        }
+        _catalogPause.Stop();
+        _catalogPause.Start();
+    });
+
+    /// <summary>2026-10-01: свежие товары из локальной базы (её обновляет синхронизация каталога).
+    /// 2026-12-24 (аудит владельца №11, п. 4): база (до 15 тыс. товаров) читается в фоне; результат старого чтения, если уже идёт новое, не применяется.</summary>
+    private void ReloadProducts() => _ = ReloadProductsAsync();
+
+    private async Task ReloadProductsAsync()
+    {
+        try
+        {
+            if (await LoadProductsAsync().ConfigureAwait(true))
+            {
+                RecalcAudit();
+                UpdateAuditStamp();
+            }
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Калькуляция: каталог не обновлён: {ex.Message}", "WARNING");
+        }
     }
+
+    private int _productsGen;
+
+    /// <summary>Последнее чтение каталога (для тестов — дождаться окончания).</summary>
+    internal Task<bool> ProductsLoad { get; private set; } = Task.FromResult(false);
 
     // 2026-10-21 (пакет 1, п. 111): «Обновить · 14:53» не походило на кнопку — на кнопке только «Обновить», время — подписью рядом.
     private void UpdateAuditStamp()
@@ -135,19 +172,39 @@ public partial class CalculatorWindow : Window, IOwnerSection
 
     // ------------------------------------------------------------------ данные
 
-    private void LoadProducts()
+    /// <summary>2026-12-24 (аудит владельца №11, п. 4): чтение SQLite — в Task.Run; true — товары применены (не перебиты более новым чтением).</summary>
+    private Task<bool> LoadProductsAsync()
+    {
+        var gen = ++_productsGen;
+        return ProductsLoad = LoadAsync();
+
+        async Task<bool> LoadAsync()
+        {
+            var products = await Task.Run(ReadProducts).ConfigureAwait(true);
+            if (gen != _productsGen)
+                return false;
+            ApplyProducts(products);
+            return true;
+        }
+    }
+
+    private static IReadOnlyList<CatalogProductTileVm> ReadProducts()
     {
         try
         {
             LocalProductRepository.Instance.EnsureSchema();
-            _products = LocalProductRepository.Instance.LoadAllTiles();
+            return LocalProductRepository.Instance.LoadAllTiles();
         }
         catch (Exception ex)
         {
             PosLogger.Log($"Калькуляция: каталог не прочитан: {ex.Message}", "WARNING");
-            _products = Array.Empty<CatalogProductTileVm>();
+            return Array.Empty<CatalogProductTileVm>();
         }
+    }
 
+    private void ApplyProducts(IReadOnlyList<CatalogProductTileVm> products)
+    {
+        _products = products;
         _auditAll.Clear();
         foreach (var p in _products)
         {
@@ -354,6 +411,20 @@ public partial class CalculatorWindow : Window, IOwnerSection
         }
     }
 
+    /// <summary>2026-12-23 (аудит владельца №5, п. 1): узкое окно — фильтры «Проверки цен» строкой над порогом, поиском и «Обновить» (иначе фильтрам оставалось 14 px).</summary>
+    private void AuditToolbar_SizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        // 2026-12-24 (аудит №8, проверка OwnerSectionsSmallScreens 1280×1024): при ширине панели 1100–1250 фильтры, порог, поиск, «Обновить» и «данные на 06:20»
+        // в одну строку не помещались — обрезалась подпись времени. Отдельной строкой фильтры встают уже до 1260 px.
+        var narrow = e.NewSize.Width < 1260;
+        Grid.SetColumnSpan(AuditFilters, narrow ? 5 : 1);
+        AuditFilters.Margin = narrow ? new Thickness(0, 0, 0, 8) : default;
+        foreach (var c in AuditToolbar.Children.OfType<Control>().Where(c => !ReferenceEquals(c, AuditFilters)))
+        {
+            Grid.SetRow(c, narrow ? 1 : 0);
+        }
+    }
+
     private void BuildAuditFilters()
     {
         AuditFilters.Children.Clear();
@@ -479,16 +550,17 @@ public partial class CalculatorWindow : Window, IOwnerSection
         if (!_ready)
             return;
 
-        var cost = Num(CostBox.Text);
-        var value = Num(ModeValueBox.Text);
-        var tax = Num(TaxBox.Text) / 100;
+        // 2026-12-24 (независимый аудит владельца №10, п. 7): цена, наценка, налог и прибыль — decimal (деньги), а не double
+        var cost = NumM(CostBox.Text);
+        var value = NumM(ModeValueBox.Text);
+        var tax = NumM(TaxBox.Text) / 100;
         SyncTaxChips();
         ResWarning.IsVisible = false;
         ExampleBox.IsVisible = cost <= 0; // 2026-11-19: пока закупка не введена — пример вместо пустой зоны
         _lastCalc = null;
 
-        double price;
-        double exact;
+        decimal price;
+        decimal exact;
         switch (_mode)
         {
             case "margin":
@@ -517,7 +589,7 @@ public partial class CalculatorWindow : Window, IOwnerSection
         }
 
         price = _mode == "price" ? exact : RoundUp(exact);
-        var rounded = Math.Abs(price - Math.Round(exact, 2)) >= 0.005;
+        var rounded = Math.Abs(price - Math.Round(exact, 2, MidpointRounding.AwayFromZero)) >= 0.005m; // 2026-12-24 (аудит владельца №12, п. 4): как касса — от нуля
         ResExactPriceText.IsVisible = rounded;
         if (rounded)
             ResExactPriceText.Text = Tr.T($"без округления {Money(exact)}", $"тегеректөөсүз {Money(exact)}", $"before rounding {Money(exact)}",
@@ -531,10 +603,10 @@ public partial class CalculatorWindow : Window, IOwnerSection
         ResPriceValue.Text = hasPrice ? Money(price) : "—";
         ResProfitValue.Text = Money(profit);
         ResTaxValue.Text = Money(taxPerUnit);
-        ResMarkupValue.Text = cost > 0 ? Percent((price - cost) / cost * 100) : "—";
-        ResMarginValue.Text = price > 0 ? Percent((price - cost) / price * 100) : "—";
+        ResMarkupValue.Text = cost > 0 ? Percent((double)((price - cost) / cost * 100)) : "—";
+        ResMarginValue.Text = price > 0 ? Percent((double)((price - cost) / price * 100)) : "—";
         if (cost > 0 && price > 0)
-            _lastCalc = (cost, price, (price - cost) / cost * 100);
+            _lastCalc = (cost, price, (double)((price - cost) / cost * 100));
 
         if (price > 0 && profit <= 0)
             ShowPriceWarning(Tr.T("Цена не покрывает закупку и налог — каждая продажа в убыток.", "Баа сатып алуу баасын жана салыкты жаппайт — ар бир сатуу зыян алып келет.",
@@ -542,7 +614,7 @@ public partial class CalculatorWindow : Window, IOwnerSection
 
         if (_currentPrice is > 0 && _mode != "price")
         {
-            var cp = _currentPrice.Value;
+            var cp = OwnerJsonMoney.FromDouble(_currentPrice.Value);
             var currentProfit = cp - cost - cp * tax;
             CurrentPriceText.Text = Tr.T(
                 $"Сейчас в каталоге: {Money(cp)} — наценка {PercentOrDash(cost, cp)}, прибыль с единицы {Money(currentProfit)}",
@@ -559,14 +631,14 @@ public partial class CalculatorWindow : Window, IOwnerSection
     }
 
     // 2026-11-19: последние расчёты цены (пока открыта программа; в общий список попадает расчёт, когда поле ввода закончили править).
-    private static readonly List<(double Cost, double Price, double Markup)> PriceHistory = new();
-    private (double Cost, double Price, double Markup)? _lastCalc;
+    private static readonly List<(decimal Cost, decimal Price, double Markup)> PriceHistory = new();
+    private (decimal Cost, decimal Price, double Markup)? _lastCalc;
 
     private void CommitHistory()
     {
         if (_lastCalc is not { } c)
             return;
-        if (PriceHistory.Count > 0 && Math.Abs(PriceHistory[0].Cost - c.Cost) < 0.005 && Math.Abs(PriceHistory[0].Price - c.Price) < 0.005)
+        if (PriceHistory.Count > 0 && Math.Abs(PriceHistory[0].Cost - c.Cost) < 0.005m && Math.Abs(PriceHistory[0].Price - c.Price) < 0.005m)
             return;
         PriceHistory.Insert(0, c);
         if (PriceHistory.Count > 5)
@@ -580,12 +652,11 @@ public partial class CalculatorWindow : Window, IOwnerSection
         HistoryList.Children.Clear();
         foreach (var h in PriceHistory)
         {
-            var line = new TextBlock
+            var line = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall") // 2026-12-24 (аудит владельца №12, п. 7): токен шкалы вместо 13,5 (шага 13,5 нет — ближайший 13)
             {
                 Text = Tr.T($"Закупка {Money(h.Cost)} → цена {Money(h.Price)} (наценка {Percent(h.Markup)})", $"Сатып алуу {Money(h.Cost)} → баа {Money(h.Price)} (үстөк {Percent(h.Markup)})",
                     $"Cost {Money(h.Cost)} → price {Money(h.Price)} (markup {Percent(h.Markup)})", $"Alış {Money(h.Cost)} → fiyat {Money(h.Price)} (kâr oranı {Percent(h.Markup)})",
                     $"Xarid {Money(h.Cost)} → narx {Money(h.Price)} (ustama {Percent(h.Markup)})"),
-                FontSize = 13.5,
                 TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             };
             line.Bind(TextBlock.ForegroundProperty, line.GetResourceObservable("BrushText"));
@@ -618,11 +689,12 @@ public partial class CalculatorWindow : Window, IOwnerSection
         ResExactPriceText.IsVisible = false;
     }
 
-    private double RoundUp(double price) =>
-        _roundStep > 0 ? Math.Ceiling(Math.Round(price, 6) / _roundStep) * _roundStep : Math.Round(price, 2);
+    private decimal RoundUp(decimal price) =>
+        // 2026-12-24 (аудит владельца №12, п. 4): без шага — до копеек «от нуля», как касса и MoneyText (было «к чётному»: x,xx5 → вниз)
+        _roundStep > 0 ? Math.Ceiling(Math.Round(price, 6) / (decimal)_roundStep) * (decimal)_roundStep : Math.Round(price, 2, MidpointRounding.AwayFromZero);
 
-    private static string PercentOrDash(double cost, double price) =>
-        cost > 0 ? Percent((price - cost) / cost * 100) : "—";
+    private static string PercentOrDash(decimal cost, decimal price) =>
+        cost > 0 ? Percent((double)((price - cost) / cost * 100)) : "—";
 
     // ------------------------------------------------------------------ 2. себестоимость партии
 
@@ -660,42 +732,43 @@ public partial class CalculatorWindow : Window, IOwnerSection
         if (!_ready)
             return;
 
-        var extra = Num(ExtraCostsBox.Text);
-        var rate = Num(RateBox.Text);
+        // 2026-12-24 (аудит №10, п. 7): себестоимость партии — decimal
+        var extra = NumM(ExtraCostsBox.Text);
+        var rate = NumM(RateBox.Text);
         if (rate <= 0)
             rate = 1;
-        var markup = Num(BatchMarkupBox.Text) / 100;
+        var markup = NumM(BatchMarkupBox.Text) / 100;
 
-        var rows = _batchRows.Where(r => Num(r.QuantityText) > 0).ToList();
-        double Basis(BatchRow r) => _split switch
+        var rows = _batchRows.Where(r => NumM(r.QuantityText) > 0).ToList();
+        decimal Basis(BatchRow r) => _split switch
         {
-            "qty" => Num(r.QuantityText),
-            "weight" => Num(r.WeightText) * Num(r.QuantityText),
-            _ => Num(r.QuantityText) * Num(r.PriceText) * rate,
+            "qty" => NumM(r.QuantityText),
+            "weight" => NumM(r.WeightText) * NumM(r.QuantityText),
+            _ => NumM(r.QuantityText) * NumM(r.PriceText) * rate,
         };
         var totalBasis = rows.Sum(Basis);
-        var totalPurchase = rows.Sum(r => Num(r.QuantityText) * Num(r.PriceText) * rate);
+        var totalPurchase = rows.Sum(r => NumM(r.QuantityText) * NumM(r.PriceText) * rate);
 
         foreach (var r in _batchRows)
         {
-            var qty = Num(r.QuantityText);
+            var qty = NumM(r.QuantityText);
             if (qty <= 0)
             {
                 r.SetResults("", "", "");
                 continue;
             }
 
-            var share = totalBasis > 0 ? extra * Basis(r) / totalBasis : 0;
-            var unitCost = (Num(r.PriceText) * rate * qty + share) / qty;
+            var share = totalBasis > 0 ? extra * Basis(r) / totalBasis : 0m;
+            var unitCost = (NumM(r.PriceText) * rate * qty + share) / qty;
             // Math.Round до 6 знаков — как в RoundUp: 70 × 1,1 в double = 77,00000000000001, и без
             // этого округление вверх давало 78 вместо 77.
             var suggested = _roundStep > 0
-                ? Math.Ceiling(Math.Round(unitCost * (1 + markup), 6) / _roundStep) * _roundStep
+                ? Math.Ceiling(Math.Round(unitCost * (1 + markup), 6) / (decimal)_roundStep) * (decimal)_roundStep
                 : unitCost * (1 + markup);
             r.SetResults(Money(share), Money(unitCost), Money(suggested));
         }
 
-        var noWeight = _split == "weight" && rows.Any(r => Num(r.WeightText) <= 0);
+        var noWeight = _split == "weight" && rows.Any(r => NumM(r.WeightText) <= 0);
         BatchTotalsText.Text = Tr.T(
             $"Закупка: {Money(totalPurchase)}  ·  расходы: {Money(extra)}  ·  себестоимость партии: {Money(totalPurchase + extra)}",
             $"Сатып алуу: {Money(totalPurchase)}  ·  чыгым: {Money(extra)}  ·  партиянын өздүк наркы: {Money(totalPurchase + extra)}",
@@ -720,23 +793,25 @@ public partial class CalculatorWindow : Window, IOwnerSection
 
         // Прибыль и маржа — только по товарам с закупочной ценой: у товара без закупки вся цена
         // попадала в прибыль, будто товар достался даром.
-        double stockCost = 0, stockRetail = 0, costedRetail = 0;
+        // 2026-12-24 (аудит №10, п. 7): стоимость склада — сумма в decimal (цены строк из каталога остаются double)
+        decimal stockCost = 0, stockRetail = 0, costedRetail = 0;
         foreach (var r in _auditAll)
         {
             r.Evaluate(threshold);
             if (r.Stock > 0)
             {
-                stockCost += r.Cost * r.Stock;
-                stockRetail += r.Price * r.Stock;
+                var stock = OwnerJsonMoney.FromDouble(r.Stock);
+                stockCost += OwnerJsonMoney.FromDouble(r.Cost) * stock;
+                stockRetail += OwnerJsonMoney.FromDouble(r.Price) * stock;
                 if (r.Cost > 0)
-                    costedRetail += r.Price * r.Stock;
+                    costedRetail += OwnerJsonMoney.FromDouble(r.Price) * stock;
             }
         }
 
         StockCostValue.Text = Money(stockCost);
         StockRetailValue.Text = Money(stockRetail);
         StockProfitValue.Text = Money(costedRetail - stockCost);
-        StockMarginValue.Text = costedRetail > 0 ? Percent((costedRetail - stockCost) / costedRetail * 100) : "—";
+        StockMarginValue.Text = costedRetail > 0 ? Percent((double)((costedRetail - stockCost) / costedRetail * 100)) : "—";
 
         IEnumerable<AuditRow> rows = _auditAll;
         rows = _auditFilter switch
@@ -1004,6 +1079,13 @@ public partial class CalculatorWindow : Window, IOwnerSection
         return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && double.IsFinite(v) ? v : 0;
     }
 
+    /// <summary>2026-12-24 (независимый аудит владельца №10, п. 7): деньги из поля — decimal (запятая и точка, пробелы между разрядами).</summary>
+    internal static decimal NumM(string? text)
+    {
+        var s = (text ?? "").Trim().Replace(" ", "").Replace("\u00A0", "").Replace(',', '.');
+        return decimal.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0m;
+    }
+
     private static double Card(JsonElement cards, string name)
     {
         if (!cards.TryGetProperty(name, out var v))
@@ -1018,8 +1100,11 @@ public partial class CalculatorWindow : Window, IOwnerSection
 
     private static string Som() => Tr.T("сом", "сом", "som", "som", "so'm");
 
-    internal static string Money(double value) =>
-        (Math.Abs(value - Math.Round(value)) < 0.005 ? value.ToString("N0", UiNumber) : value.ToString("N2", UiNumber)) + " " + Som();
+    // 2026-12-24 (независимый аудит владельца №10, п. 7–8): общий формат MoneyText (целые — без копеек), а не свой N0/N2 ru-RU
+    internal static string Money(double value) => double.IsFinite(value) ? Money(OwnerJsonMoney.FromDouble(value)) : MoneyText.NotANumber;
+
+    internal static string Money(decimal value) =>
+        Math.Abs(value - Math.Round(value)) < 0.005m ? MoneyText.SomWhole(value) : MoneyText.Som(value);
 
     internal static string Percent(double value) => value.ToString("0.#", UiNumber) + "%";
 

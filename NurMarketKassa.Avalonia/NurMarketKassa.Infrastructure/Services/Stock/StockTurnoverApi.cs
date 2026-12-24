@@ -34,8 +34,9 @@ public sealed record StockTurnoverRow(string ProductId, string Name, string Barc
 
 /// <summary>Отчёт: строки и итог. <see cref="ServerTotals"/> — итог от сервера (null, если не прислал). <see cref="Complete"/> == false — период начинается раньше журнала движений
 /// (<see cref="LedgerSince"/> — с какой даты журнал ведётся): остаток на начало может быть неточным. null — сервер об этом не сказал.</summary>
+/// <param name="Truncated">2026-12-22 (повторный аудит 22.12): строки обрезаны — после <c>MaxPages</c> страниц сервер говорил «есть ещё»; окно пишет об этом.</param>
 public sealed record StockTurnoverReport(IReadOnlyList<StockTurnoverRow> Rows, TurnoverSums? ServerTotals, bool? Complete = null, string? LedgerSince = null,
-    bool CostsHidden = false, int? DeletedWithMovement = null);
+    bool CostsHidden = false, int? DeletedWithMovement = null, bool Truncated = false);
 
 /// <summary>Что просим у сервера: период (даты по Бишкеку, конец дня включительно), id категории (с вложенными), текст поиска, «только с движением».</summary>
 /// <param name="Progress">2026-12-18: после каждой страницы — сколько товаров уже загружено и сколько всего (count сервера, если прислал). Вызывается из фонового потока.</param>
@@ -55,7 +56,7 @@ public sealed record TurnoverProductInfo(string Name, string Barcode, string Uni
 public static class StockTurnoverApi
 {
     private const int PageSize = 500;
-    private const int MaxPages = 60;
+    internal const int MaxPages = 60;
 
     private static NurMarketApiClient Client(NurMarketApiClient? api) =>
         api ?? (ServerLoyalty.ApiProvider?.Invoke() is { } a && !string.IsNullOrEmpty(a.AccessToken) ? a : throw new ApiException("Нет входа в NurCRM.", 401));
@@ -77,6 +78,7 @@ public static class StockTurnoverApi
         string? since = null;
         var hidden = false;
         int? deleted = null;
+        var truncated = false;
         for (var page = 1; page <= MaxPages; page++)
         {
             var query = new Dictionary<string, string>
@@ -111,8 +113,13 @@ public static class StockTurnoverApi
             progress?.Invoke(rows.Count, Number(d, "count") is { } total ? (int)total : null); // 2026-12-18: окно пишет «N из M товаров» — 32 страницы грузятся ~20 с
             if (!HasNextPage(d, rows.Count, part.Count))
                 break;
+            if (page == MaxPages)
+            {
+                truncated = true; // 2026-12-22: дальше страницы есть, но предел — строки обрезаны, а не «всё»
+                PosLogger.Log($"Отчёт по ТМЗ обрезан на {rows.Count} строках (предел {MaxPages} страниц).", "WARNING");
+            }
         }
-        return new StockTurnoverReport(Enrich(rows, lookup ?? CatalogLookup), totals, complete, since, hidden, deleted);
+        return new StockTurnoverReport(Enrich(rows, lookup ?? CatalogLookup), totals, complete, since, hidden, deleted, truncated);
     }
 
     /// <summary>Категории компании с id (GET api/main/categories/) — для фильтра отчёта: серверу нужен id категории (с вложенными).</summary>

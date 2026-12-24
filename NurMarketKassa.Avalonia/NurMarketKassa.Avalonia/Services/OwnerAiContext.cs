@@ -93,7 +93,8 @@ public static class OwnerAiContext
             }
             foreach (var slice in data.AbcSlices)
             {
-                string Fmt(double v) => slice.IsMoney ? $"{v.ToString("N0", Ru)} сом" : $"{v.ToString("0.###", CultureInfo.InvariantCulture)} {slice.Unit}";
+                // 2026-12-24 (аудит владельца №12, п. 9): мера ABC — decimal; целые сомы «от нуля»
+                string Fmt(decimal v) => slice.IsMoney ? $"{Math.Round(v, MidpointRounding.AwayFromZero).ToString("N0", Ru)} сом" : $"{v.ToString("0.###", CultureInfo.InvariantCulture)} {slice.Unit}";
                 var summary = $"Срез «{slice.Title}»: " + string.Join("; ", slice.Summary.Select(g => $"группа {g.Group} — {g.Count} поз., {Fmt(g.Sum)} ({g.Share:0.#} %)"));
                 full.AppendLine(summary);
                 brief.AppendLine(summary);
@@ -398,7 +399,7 @@ public static class OwnerAiContext
                 cts.CancelAfter(TimeSpan.FromSeconds(6));
                 var report = await AnalyticsReportData.BuildAsync(App.SalesApi, pFrom, pToEx.AddDays(-1), includeSeasonality: false, ct: cts.Token).ConfigureAwait(false);
                 foreach (var r in report.Slice(AnalyticsReportData.KeyRevenue)?.Rows ?? report.Abc)
-                    sold[r.Name.Trim()] = sold.TryGetValue(r.Name.Trim(), out var e) ? (e.Qty + r.Quantity, e.Sum + r.Sum) : (r.Quantity, r.Sum);
+                    sold[r.Name.Trim()] = sold.TryGetValue(r.Name.Trim(), out var e) ? (e.Qty + r.Quantity, e.Sum + (double)r.Sum) : (r.Quantity, (double)r.Sum);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {

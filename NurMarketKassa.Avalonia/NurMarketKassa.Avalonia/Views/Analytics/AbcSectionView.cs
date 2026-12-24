@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -102,7 +103,20 @@ public sealed class AbcSectionView : UserControl
     /// <summary>Попросили разбор конкретного товара — нажали на столбец диаграммы Парето или
     /// на строку таблицы. Само окно раздел не открывает: он живёт и во вкладке «Продаж», и в
     /// отдельном окне ABC, а владелец окна у них разный.</summary>
-    public event Action<string>? ProductAnalyticsRequested;
+    /// <remarks>2026-12-23 (аудит владельца №3, п. 8): вторым параметром — id товара (разбор по id, а не по названию); у категорий и брендов разбор не открывается.</remarks>
+    public event Action<string, string?>? ProductAnalyticsRequested;
+
+    /// <summary>2026-12-23 (аудит владельца №3, п. 2): сервер не ответил, а срезы построены по истории этой кассы — явная пометка «неполно» над срезами.</summary>
+    private readonly TextBlock _localOnlyNote = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontCaption")
+    {
+        TextWrapping = TextWrapping.Wrap,
+        IsVisible = false,
+        Margin = new Thickness(0, 6, 0, 0),
+        FontWeight = FontWeight.SemiBold,
+    };
+
+    /// <summary>Пометка «по истории этой кассы» показана (для проверок).</summary>
+    public bool LocalOnlyNoteShown => _localOnlyNote.IsVisible;
 
     public AbcSectionView()
     {
@@ -115,8 +129,11 @@ public sealed class AbcSectionView : UserControl
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Margin = new Thickness(0, 8, 0, 4),
         };
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-        Grid.SetRow(_page, 1);
+        _localOnlyNote.Bind(TextBlock.ForegroundProperty, _localOnlyNote.GetResourceObservable("BrushWarning"));
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
+        Grid.SetRow(_segScroll, 1);
+        Grid.SetRow(_page, 2);
+        root.Children.Add(_localOnlyNote);
         root.Children.Add(_segScroll);
         root.Children.Add(_page);
         Content = root;
@@ -168,6 +185,12 @@ public sealed class AbcSectionView : UserControl
     public void Update(AnalyticsReportData data)
     {
         _serverFailed = data.ServerFailed;
+        _localOnlyNote.Text = Tr.T("Нет связи с сервером NurCRM — ABC посчитан по истории ЭТОЙ кассы и НЕПОЛНЫЙ: продаж других касс и старых чеков в нём нет. Нажмите «Обновить», когда связь вернётся.",
+            "NurCRM сервери менен байланыш жок — ABC ушул КАСАНЫН тарыхы боюнча эсептелди жана ТОЛУК ЭМЕС: башка касалардын сатуулары жана эски чектер кирген жок. Байланыш калыбына келгенде «Жаңылоону» басыңыз.",
+            "No connection to the NurCRM server — ABC is based on THIS register's history and is INCOMPLETE: other registers' sales and older receipts are missing. Press “Refresh” when the connection is back.",
+            "NurCRM sunucusuna bağlantı yok — ABC BU kasanın geçmişine göre hesaplandı ve EKSİK: diğer kasaların satışları ve eski fişler yok. Bağlantı gelince «Yenile»ye basın.",
+            "NurCRM serveri bilan aloqa yo'q — ABC SHU kassa tarixi bo'yicha hisoblandi va TO'LIQ EMAS: boshqa kassalar sotuvlari va eski cheklar yo'q. Aloqa tiklanganda «Yangilash»ni bosing.");
+        _localOnlyNote.IsVisible = data.ServerFailed && data.AbcSlices.Any(s => s.Key != AnalyticsReportData.KeyStock && s.Rows.Count > 0);
         if (_showSeasonality)
             _seasonality.Show(data.Seasonality);
         UpdateSlices(data.AbcSlices);
@@ -217,7 +240,7 @@ public sealed class AbcSectionView : UserControl
             foreach (var slice in slices)
             {
                 var view = new SliceView(TableMaxHeight, ScrollsVertically);
-                view.ProductAnalyticsRequested += name => ProductAnalyticsRequested?.Invoke(name);
+                view.ProductAnalyticsRequested += (name, id) => ProductAnalyticsRequested?.Invoke(name, id);
                 _views.Add(view);
                 AddPage(slice.Title, view);
             }
@@ -239,15 +262,23 @@ public sealed class AbcSectionView : UserControl
     /// <summary>Одна вкладка среза.</summary>
     private sealed class SliceView : UserControl
     {
-        private readonly TextBlock _hint = new()
+        private readonly TextBlock _hint = new ThemedText("NurFontMicro")
         {
-            FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10),
             Foreground = ThemeInk.Soft,
         };
 
-        public event Action<string>? ProductAnalyticsRequested;
+        public event Action<string, string?>? ProductAnalyticsRequested;
+
+        /// <summary>2026-12-23 (аудит владельца №3, п. 8): разбор — только у товаров (не у категорий и брендов) и с id строки; по столбцу диаграммы id ищется по названию в срезе.</summary>
+        private void RequestAnalytics(string name, string? id)
+        {
+            if (_shownSlice is not { } slice || slice.Key is AnalyticsReportData.KeyCategory or AnalyticsReportData.KeyBrand || string.IsNullOrWhiteSpace(name))
+                return;
+            id ??= slice.Rows.FirstOrDefault(r => r.Name == name)?.ProductId;
+            ProductAnalyticsRequested?.Invoke(name, id);
+        }
 
         private readonly StackPanel _legend = new() { Margin = new Thickness(0, 0, 0, 8) };
         private readonly StackPanel _pyramid = new();
@@ -268,11 +299,10 @@ public sealed class AbcSectionView : UserControl
             _limitRow.IsVisible = total > 20;
             if (total <= 20)
                 return;
-            _limitRow.Children.Add(new TextBlock
+            _limitRow.Children.Add(new ThemedText("NurFontMicro")
             {
                 Text = Tr.T("Показать:", "Көрсөтүү:", "Show:", "Göster:", "Ko'rsatish:"),
                 VerticalAlignment = VerticalAlignment.Center,
-                FontSize = 12,
             });
             var seg = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var (limit, text) in new[] { (20, "20"), (50, "50"), (100, "100"), (AllLimit, Tr.T("Все", "Баары", "All", "Tümü", "Barchasi")) })
@@ -292,42 +322,37 @@ public sealed class AbcSectionView : UserControl
             _limitRow.Children.Add(NurMarketKassa.AvaloniaHost.Views.UiKit.Segment(seg));
         }
 
-        private readonly TextBlock _paretoColumnsTitle = new()
+        private readonly TextBlock _paretoColumnsTitle = new ThemedText("NurFontSmall")
         {
             FontWeight = FontWeight.SemiBold,
-            FontSize = 13,
             Margin = new Thickness(0, 0, 0, 2),
         };
 
-        private readonly TextBlock _paretoColumnsHint = new()
+        private readonly TextBlock _paretoColumnsHint = new ThemedText("NurFontMicro")
         {
-            FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8),
             Foreground = ThemeInk.Soft,
         };
         private readonly StackPanel _groups = new();
 
-        private readonly TextBlock _pyramidTitle = new()
+        private readonly TextBlock _pyramidTitle = new ThemedText("NurFontSmall")
         {
             Text = "",
             FontWeight = FontWeight.SemiBold,
-            FontSize = 13,
             Margin = new Thickness(0, 0, 0, 6),
         };
-        private readonly TextBlock _paretoTitle = new()
+        private readonly TextBlock _paretoTitle = new ThemedText("NurFontSmall")
         {
             FontWeight = FontWeight.SemiBold,
-            FontSize = 13,
             Margin = new Thickness(0, 0, 0, 2),
         };
 
         /// <summary>Пояснение к диаграмме. Владелец попросил подписать, что она показывает:
         /// без этого три ряда столбцов и порог читаются как украшение, а не как ответ на
         /// вопрос «какие товары держат магазин».</summary>
-        private readonly TextBlock _paretoHint = new()
+        private readonly TextBlock _paretoHint = new ThemedText("NurFontMicro")
         {
-            FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8),
             Foreground = ThemeInk.Soft,
@@ -353,7 +378,7 @@ public sealed class AbcSectionView : UserControl
             _grid.DoubleTapped += (_, _) =>
             {
                 if (_grid.SelectedItem is RowVm row && !string.IsNullOrWhiteSpace(row.Name))
-                    ProductAnalyticsRequested?.Invoke(row.Name);
+                    RequestAnalytics(row.Name, row.ProductId);
             };
 
             _grid.Columns.Add(new DataGridTemplateColumn
@@ -369,23 +394,30 @@ public sealed class AbcSectionView : UserControl
                     Margin = new Thickness(4, 2, 4, 2),
                     HorizontalAlignment = HorizontalAlignment.Left,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Child = new TextBlock
+                    Child = new ThemedText("NurFontMicro")
                     {
                         Text = row.Group,
                         Foreground = Brushes.White,
                         FontWeight = FontWeight.Bold,
-                        FontSize = 12,
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
                     },
                 }),
             });
 
-            _grid.Columns.Add(new DataGridTextColumn
+            // 2026-12-23 (аудит владельца №5, п. 1): на 800 px колонка названия ~100 px — длинное название обрезалось по букве; теперь многоточие и полное название во всплывающей подсказке
+            _grid.Columns.Add(new DataGridTemplateColumn
             {
                 Header = Tr.T("Название", "Аталышы", "Name", "Ad", "Nomi"),
                 Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-                Binding = new Avalonia.Data.Binding(nameof(RowVm.Name)),
+                MinWidth = 120,
+                SortMemberPath = nameof(RowVm.Name),
+                CellTemplate = new FuncDataTemplate<RowVm>((row, _) =>
+                {
+                    var t = new TextBlock { Text = row?.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 6, 0) };
+                    ToolTip.SetTip(t, row?.Name);
+                    return t;
+                }),
             });
 
             _quantityColumn = new DataGridTextColumn
@@ -393,14 +425,18 @@ public sealed class AbcSectionView : UserControl
                 Header = Tr.T("Кол-во", "Саны", "Qty", "Adet", "Soni"),
                 Width = new DataGridLength(95),
                 Binding = new Avalonia.Data.Binding(nameof(RowVm.QuantityText)),
+                SortMemberPath = nameof(RowVm.Quantity), // 2026-12-23 (аудит владельца №4, удобство): сортировка по числу, а не по тексту
             };
             _grid.Columns.Add(_quantityColumn);
 
             _valueColumn = new DataGridTextColumn
             {
                 Header = Tr.T("Сумма", "Суммасы", "Amount", "Tutar", "Summa"),
-                Width = new DataGridLength(145), // 2026-10-31: 130→145 («14 846,49 so'm» обрезалась)
+                // 2026-10-31: 130→145 («14 846,49 so'm» обрезалась); 2026-12-24 (аудит владельца №10, п. 10): по содержимому, не уже 145 — миллионы и миллиарды сом не обрезаются
+                Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
+                MinWidth = 145,
                 Binding = new Avalonia.Data.Binding(nameof(RowVm.SumText)),
+                SortMemberPath = nameof(RowVm.Sum), // 2026-12-23 (аудит владельца №4, удобство): деньги сортируются по числу
             };
             _grid.Columns.Add(_valueColumn);
 
@@ -409,6 +445,7 @@ public sealed class AbcSectionView : UserControl
                 Header = Tr.T("Доля", "Үлүшү", "Share", "Pay", "Ulush"),
                 Width = new DataGridLength(85),
                 Binding = new Avalonia.Data.Binding(nameof(RowVm.ShareText)),
+                SortMemberPath = nameof(RowVm.Share),
             });
 
             _grid.Columns.Add(new DataGridTextColumn
@@ -416,6 +453,7 @@ public sealed class AbcSectionView : UserControl
                 Header = Tr.T("Накопл.", "Топтолгон", "Cumul.", "Kümül.", "To'plangan"),
                 Width = new DataGridLength(120), // 2026-10-31: 95→120 («Топтолгон»/«To'plangan» обрезались)
                 Binding = new Avalonia.Data.Binding(nameof(RowVm.CumulativeText)),
+                SortMemberPath = nameof(RowVm.Cumulative),
             });
 
             var body = new StackPanel { Margin = new Thickness(10, 10, 10, 10) };
@@ -428,11 +466,10 @@ public sealed class AbcSectionView : UserControl
             body.Children.Add(Card(_paretoTitle, _paretoHint, new StackPanel { Children = { _limitRow, _pareto } }));
             body.Children.Add(Card(_paretoColumnsTitle, _paretoColumnsHint, _paretoColumns));
             body.Children.Add(Card(
-                new TextBlock
+                new ThemedText("NurFontSmall")
                 {
                     Text = Tr.T("Доля групп", "Топтордун үлүшү", "Group share", "Grup payı", "Guruhlar ulushi"),
                     FontWeight = FontWeight.SemiBold,
-                    FontSize = 13,
                     Margin = new Thickness(0, 0, 0, 6),
                 },
                 _groups));
@@ -495,7 +532,8 @@ public sealed class AbcSectionView : UserControl
             var right = rightTitle.ToLowerInvariant();
             _pyramidTitle.Text = Tr.T($"Позиции и {right} по группам A · B · C", $"Позициялар жана {right} A · B · C топтору боюнча", $"Items and {right} by group A · B · C",
                 $"Kalemler ve {right}: A · B · C grupları", $"Pozitsiyalar va {right}: A · B · C guruhlari");
-            BarChartRenderer.RenderAbcPyramid(_pyramid, slice.Summary,
+            var summary = Plot(slice.Summary); // 2026-12-24 (аудит владельца №12, п. 9): ABC в decimal, в рисование — числом на краю
+            BarChartRenderer.RenderAbcPyramid(_pyramid, summary,
                 Tr.T("Позиции", "Позициялар", "Items", "Kalemler", "Pozitsiyalar"), rightTitle);
 
             // 2026-10-18, доводка О4: «поз.» → словом по срезу (товаров / категорий / брендов).
@@ -504,7 +542,7 @@ public sealed class AbcSectionView : UserControl
                 : slice.Key == AnalyticsReportData.KeyBrand
                     ? Tr.T("брендов", "бренд", "brands", "marka", "brend")
                     : Tr.T("товаров", "товар", "products", "ürün", "mahsulot");
-            BarChartRenderer.RenderAbcLegend(_legend, slice.Summary, slice.Unit, itemsWord);
+            BarChartRenderer.RenderAbcLegend(_legend, summary, slice.Unit, itemsWord);
             _paretoHint.Text = Tr.T(
                 "Товары слева направо — от самого весомого к самому мелкому. Высота столбца — доля товара, цвет — его группа. Ломаная сверху — та же доля нарастающим итогом: где она пересекает пунктир 80 %, заканчивается группа A, где 95 % — группа B. Нажмите на столбец, чтобы посмотреть разбор товара.",
                 "Товарлар солдон оңго — эң маанилүүсүнөн эң майдасына чейин. Мамынын бийиктиги — товардын үлүшү, түсү — анын тобу. Үстүндөгү сынык сызык — ошол эле үлүштүн топтолгон жыйынтыгы: ал 80 % пунктирин кесип өткөн жерде A тобу, 95 % пунктирин кесип өткөн жерде B тобу бүтөт. Товардын талдоосун көрүү үчүн мамыны басыңыз.",
@@ -519,9 +557,9 @@ public sealed class AbcSectionView : UserControl
                     Share: r.Share,
                     Cumulative: r.Cumulative,
                     Group: r.Group,
-                    ValueText: Format(r.Sum, slice.Unit)))
+                    ValueText: Format((double)r.Sum, slice.Unit)))
                 .ToList(),
-                name => ProductAnalyticsRequested?.Invoke(name));
+                name => RequestAnalytics(name, null));
             _paretoColumnsTitle.Text = Tr.T(
                 "Накопленная доля столбцами", "Топтолгон үлүш мамылар менен", "Cumulative share as bars", "Sütunlarla kümülatif pay", "To'plangan ulush ustunlarda")
                 + $": {shown} / {slice.Rows.Count}";
@@ -536,34 +574,42 @@ public sealed class AbcSectionView : UserControl
                 .Take(shown)
                 .Select(r => (
                     Label: r.Name,
-                    Value: r.Sum,
+                    Value: (double)r.Sum,
                     Cumulative: r.Cumulative,
-                    ValueText: Format(r.Sum, slice.Unit)))
+                    ValueText: Format((double)r.Sum, slice.Unit)))
                 .ToList(),
                 rightTitle,
-                name => ProductAnalyticsRequested?.Invoke(name));
+                name => RequestAnalytics(name, null));
 
-            BarChartRenderer.RenderAbcGroups(_groups, slice.Summary, itemsWord);
+            BarChartRenderer.RenderAbcGroups(_groups, summary, itemsWord);
 
-            _grid.ItemsSource = slice.Rows.Select(r => new RowVm
+            // 2026-12-23 (аудит владельца №3, п. 3): товары без прибыли / в убытке — внизу таблицы серой группой «−» (в A/B/C и диаграммы не входят).
+            _grid.ItemsSource = slice.Rows.Concat(slice.Excluded ?? []).Select(r => new RowVm
             {
                 Group = r.Group,
-                GroupBrush = GroupBrushes.TryGetValue(r.Group, out var gb) ? gb : (GroupBrushes[r.Group] = Brush.Parse(BarChartRenderer.AbcColor(r.Group))), // 2026-10-30: кисть на группу, а не на строку (10 000 строк)
+                GroupBrush = r.Group == AnalyticsReportData.ExcludedGroup ? Brushes.Gray
+                    : GroupBrushes.TryGetValue(r.Group, out var gb) ? gb : (GroupBrushes[r.Group] = Brush.Parse(BarChartRenderer.AbcColor(r.Group))), // 2026-10-30: кисть на группу, а не на строку (10 000 строк)
                 Name = r.Name,
+                ProductId = r.ProductId,
+                Quantity = r.Quantity, Sum = (double)r.Sum, Share = r.Share, Cumulative = r.Cumulative, // 2026-12-23: числа для сортировки
                 QuantityText = r.Quantity.ToString("0.###", CultureInfo.CurrentCulture),
-                SumText = Format(r.Sum, slice.Unit),
+                SumText = Format((double)r.Sum, slice.Unit),
                 // 2026-10-18, доводка О4: проценты с запятой по культуре, как суммы («87,3 %», а не «87.3 %»).
-                ShareText = r.Share.ToString("0.##", CultureInfo.CurrentCulture) + " %",
-                CumulativeText = r.Cumulative.ToString("0.##", CultureInfo.CurrentCulture) + " %",
+                ShareText = r.Group == AnalyticsReportData.ExcludedGroup ? "—" : r.Share.ToString("0.##", CultureInfo.CurrentCulture) + " %",
+                CumulativeText = r.Group == AnalyticsReportData.ExcludedGroup ? "—" : r.Cumulative.ToString("0.##", CultureInfo.CurrentCulture) + " %",
             }).ToList();
         }
 
         private static readonly Dictionary<string, IBrush> GroupBrushes = new();
 
+        /// <summary>2026-12-24 (аудит владельца №12, п. 9): сводка групп ABC (decimal) → числа для диаграмм.</summary>
+        private static List<(string Group, int Count, double Sum, double Share)> Plot(IReadOnlyList<(string Group, int Count, decimal Sum, double Share)> summary) =>
+            summary.Select(g => (g.Group, g.Count, (double)g.Sum, g.Share)).ToList();
+
         private static string Format(double value, string unit) =>
             unit == "шт." || unit == "даана" || unit == "pcs" || unit == "adet" || unit == "dona"
                 ? value.ToString("0.###", CultureInfo.CurrentCulture) + " " + unit
-                : value.ToString("N2", CultureInfo.CurrentCulture) + " " + unit;
+                : MoneyText.Amount(value) + " " + unit; // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText), а не культура Windows
 
         private static Border Card(Control title, Control body) => Card(title, null, body);
 
@@ -581,7 +627,7 @@ public sealed class AbcSectionView : UserControl
                 Margin = new Thickness(0, 0, 0, 12),
                 CornerRadius = new CornerRadius(8),
                 BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.Parse("#94A3B8"), 0.35),
+                BorderBrush = ThemeInk.Brush("BrushBorder", Brushes.LightGray), // 2026-12-23 (аудит владельца №5, дизайн): цвет из темы
                 Child = panel,
             };
         }
@@ -594,7 +640,12 @@ public sealed class AbcSectionView : UserControl
         public string Group { get; init; } = "";
         public IBrush GroupBrush { get; init; } = Brushes.Gray;
         public string Name { get; init; } = "";
+        public string? ProductId { get; init; }
         public string QuantityText { get; init; } = "";
+        public double Quantity { get; init; }
+        public double Sum { get; init; }
+        public double Share { get; init; }
+        public double Cumulative { get; init; }
         public string SumText { get; init; } = "";
         public string ShareText { get; init; } = "";
         public string CumulativeText { get; init; } = "";

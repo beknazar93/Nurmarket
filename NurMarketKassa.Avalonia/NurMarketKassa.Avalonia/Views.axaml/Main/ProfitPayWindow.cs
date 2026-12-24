@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -31,7 +31,7 @@ public sealed class ProfitPayWindow : Window
     private CancellationTokenSource? _cts;
     private readonly StackPanel _body = new() { Spacing = 14 };
     private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
+    private readonly TextBlock _error = new ThemedText("NurFontSmall") { TextWrapping = TextWrapping.Wrap }; // 2026-12-23 (аудит владельца №6, дизайн): кегли — ресурсы темы
     private readonly Border _errorBox = new() { IsVisible = false, Padding = new Thickness(12, 10), CornerRadius = new CornerRadius(10) };
     private readonly ProgressBar _loading = new() { IsIndeterminate = true, Height = 3, MinHeight = 3, IsVisible = false, VerticalAlignment = VerticalAlignment.Top };
     private readonly Button _settings, _refresh, _excel, _csv, _pdf, _close;
@@ -45,7 +45,7 @@ public sealed class ProfitPayWindow : Window
         Title = T("Зарплата от прибыли", "Пайдадан эмгек акы", "Profit-based pay", "Kârdan maaş", "Foydadan ish haqi");
         Width = 1180;
         Height = 820;
-        MinWidth = 900;
+        MinWidth = 640; // 2026-12-23 (аудит владельца №5, адаптивность): было 900 — шире экрана 800 px; подгонка под экран — FitToKassaScreen в Opened
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Use(this, BackgroundProperty, "BrushWindowBackdrop");
         EscapeKey.Attach(this);
@@ -63,7 +63,11 @@ public sealed class ProfitPayWindow : Window
         _close = Outline(T("Закрыть", "Жабуу", "Close", "Kapat", "Yopish"));
         _close.IsCancel = true;
         _settings.Click += async (_, _) => await EditShopAsync();
-        _refresh.Click += async (_, _) => await LoadAsync();
+        _refresh.Click += async (_, _) =>
+        {
+            PnlCache.Invalidate(); // 2026-12-23 (аудит владельца №6, п. 2): «Обновить» — pnl с сервера заново, мимо кэша на 60 с
+            await LoadAsync();
+        };
         _excel.Click += async (_, _) => await ExportAsync("xlsx");
         _csv.Click += async (_, _) => await ExportAsync("csv");
         _pdf.Click += async (_, _) => await ExportAsync("pdf");
@@ -74,10 +78,19 @@ public sealed class ProfitPayWindow : Window
             b.Margin = new Thickness(0, 0, 8, 6);
             buttons.Children.Add(b);
         }
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 12) };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 0, 0, 12) };
         header.Children.Add(left);
         Grid.SetColumn(buttons, 1);
         header.Children.Add(buttons);
+        // 2026-12-23 (аудит владельца №5, адаптивность): окно уже 1000 px — кнопки строкой под заголовком (переносятся), а не колонкой справа, которая не сжимается
+        header.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < 1000;
+            Grid.SetColumn(buttons, narrow ? 0 : 1);
+            Grid.SetRow(buttons, narrow ? 1 : 0);
+            Grid.SetColumnSpan(buttons, narrow ? 2 : 1);
+            buttons.Margin = narrow ? new Thickness(0, 8, 0, 0) : default;
+        };
 
         Use(_error, TextBlock.ForegroundProperty, "BrushDangerOnSoft");
         _errorBox.Child = _error;
@@ -87,14 +100,20 @@ public sealed class ProfitPayWindow : Window
         var root = new Grid { Margin = new Thickness(16), RowDefinitions = new RowDefinitions("Auto,Auto,*") };
         var top = new StackPanel { Children = { header, _errorBox } };
         root.Children.Add(top);
-        var scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        // 2026-12-23 (аудит владельца №5, адаптивность): на узком экране тело не сжимается уже 760 px — прокрутка вбок (было Disabled: колонки обрезались)
+        var scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        scroll.SizeChanged += (_, e) => _body.Width = Math.Max(760, e.NewSize.Width - 14);
         _body.Margin = new Thickness(0, 0, 12, 0);
         Grid.SetRow(scroll, 2);
         root.Children.Add(scroll);
         _loading.ZIndex = 100;
         root.Children.Add(_loading);
         Content = root;
-        Opened += async (_, _) => await LoadAsync();
+        Opened += async (_, _) =>
+        {
+            NurMarketKassa.AvaloniaHost.Views.Dialogs.DialogScreenFit.FitToKassaScreen(this, 24); // 2026-12-23 (аудит владельца №5): 1180×820 — не шире и не выше рабочей области экрана
+            await LoadAsync();
+        };
         Closed += (_, _) => _cts?.Cancel();
     }
 
@@ -139,6 +158,7 @@ public sealed class ProfitPayWindow : Window
             if (cts.IsCancellationRequested)
                 return;
             _data = data;
+            _loadedAt = DateTime.Now;
             Render();
         }
         catch (OperationCanceledException)
@@ -163,6 +183,7 @@ public sealed class ProfitPayWindow : Window
         LoadOverride is { } o ? o(_from, _to, ct) : ProfitPayData.LoadAsync(_from, _to, ct);
 
     internal ProfitPayData? Data => _data;
+    private DateTime _loadedAt = DateTime.Now; // 2026-12-23: время последней загрузки с сервера (подпись «Данные на ЧЧ:мм»)
 
     // ───────────────────────────── вид ─────────────────────────────
 
@@ -175,10 +196,34 @@ public sealed class ProfitPayWindow : Window
             $"Мезгил: {_from:dd.MM.yyyy} — {_to:dd.MM.yyyy} ({days} күн). Сервер кызматкердин схемасы боюнча эсептегенге пайдадан кошумча кошулат.",
             $"Period: {_from:dd.MM.yyyy} — {_to:dd.MM.yyyy} ({days} days). The profit-based extra is added to what the server accrued by the employee's scheme.",
             $"Dönem: {_from:dd.MM.yyyy} — {_to:dd.MM.yyyy} ({days} gün). Sunucunun çalışanın şemasına göre hesapladığına kârdan ek eklenir.",
-            $"Davr: {_from:dd.MM.yyyy} — {_to:dd.MM.yyyy} ({days} kun). Server xodim sxemasi bo'yicha hisoblaganiga foydadan ustama qo'shiladi.");
+            $"Davr: {_from:dd.MM.yyyy} — {_to:dd.MM.yyyy} ({days} kun). Server xodim sxemasi bo'yicha hisoblaganiga foydadan ustama qo'shiladi.")
+            // 2026-12-23 (аудит владельца №5, удобство): когда получены цифры — как в «Сводке» («данные на ЧЧ:мм»)
+            + " " + T($"Данные на {_loadedAt:HH:mm}.", $"Маалымат {_loadedAt:HH:mm} абалы боюнча.", $"Data as of {_loadedAt:HH:mm}.", $"Veriler {_loadedAt:HH:mm} itibarıyla.", $"Ma'lumotlar {_loadedAt:HH:mm} holatiga.");
         var ready = d.Snapshot is not null && d.Result is not null;
         foreach (var b in new[] { _excel, _csv, _pdf })
             b.IsEnabled = ready && d.Rows.Count > 0;
+        if (!ready && d.CogsUnknown)
+        {
+            // 2026-12-23 (аудит владельца №4, п. 5): нет себестоимости — валовая была бы равна выручке, надбавки — с выручки; расчёт блокируется с объяснением
+            _body.Children.Add(SoftText(T("Себестоимость проданного сервер не прислал (нет закупочных цен или права их видеть) — валовая прибыль неизвестна («—»). Зарплату от прибыли не считаем: иначе она шла бы с выручки. Заполните закупочные цены и нажмите «Обновить».",
+                "Сатылгандын өздүк наркын сервер жөнөткөн жок (сатып алуу баалары же аларды көрүү укугу жок) — дүң пайда белгисиз («—»). Пайдадан эмгек акыны эсептебейбиз: болбосо ал түшүмдөн эсептелмек. Сатып алуу бааларын толтуруп, «Жаңылоо» басыңыз.",
+                "The server did not send the cost of goods sold (no purchase prices or no right to see them) — gross profit is unknown (“—”). Profit-based pay is not calculated: otherwise it would come from revenue. Fill in purchase prices and press “Refresh”.",
+                "Sunucu satılanların maliyetini göndermedi (alış fiyatı veya görme yetkisi yok) — brüt kâr bilinmiyor («—»). Kârdan maaş hesaplanmıyor: aksi halde cirodan hesaplanırdı. Alış fiyatlarını doldurup «Yenile»ye basın.",
+                "Server sotilganlar tannarxini yubormadi (xarid narxlari yoki ularni ko'rish huquqi yo'q) — yalpi foyda noma'lum («—»). Foydadan ish haqi hisoblanmaydi: aks holda u tushumdan hisoblanardi. Xarid narxlarini to'ldirib, «Yangilash»ni bosing.")));
+            return;
+        }
+        if (ready && d.OpexUnknown)
+        {
+            // 2026-12-23 (аудит владельца №6, п. 5): нет ни расходов, ни операционной прибыли — чистая была бы равна валовой, надбавки «от чистой прибыли» — завышены
+            // 2026-12-23 (аудит владельца №7, п. 7): расчёт не обрывается — схемы «от маржи» посчитаны ниже, у схем «от чистой» — «—»
+            var block = SoftText(T("Расходы и операционную прибыль сервер не прислал — чистая прибыль неизвестна («—»). Схемы «от чистой прибыли» не считаем: иначе надбавки шли бы от валовой. Схемы «от маржи» считаются — переключите схему или нажмите «Обновить» позже.",
+                "Чыгымдарды жана операциялык пайданы сервер жөнөткөн жок — таза пайда белгисиз («—»). «Таза пайдадан» схемаларды эсептебейбиз: болбосо кошумча дүң пайдадан эсептелмек. «Маржадан» схемалар эсептелет — схеманы алмаштырыңыз же кийинчерээк «Жаңылоо» басыңыз.",
+                "The server did not send expenses or operating profit — net profit is unknown (“—”). “Of net profit” schemes are not calculated: otherwise the extra would come from gross profit. “Of margin” schemes are calculated — switch the scheme or press “Refresh” later.",
+                "Sunucu giderleri ve faaliyet kârını göndermedi — net kâr bilinmiyor («—»). «Net kârdan» şemaları hesaplanmıyor: aksi halde ek brüt kârdan hesaplanırdı. «Marjdan» şemaları hesaplanır — şemayı değiştirin veya daha sonra «Yenile»ye basın.",
+                "Server xarajatlar va operatsion foydani yubormadi — sof foyda noma'lum («—»). «Sof foydadan» sxemalar hisoblanmaydi: aks holda ustama yalpi foydadan hisoblanardi. «Marjadan» sxemalar hisoblanadi — sxemani almashtiring yoki keyinroq «Yangilash»ni bosing."));
+            block.Name = "ProfitPayOpexUnknown";
+            _body.Children.Add(block);
+        }
         if (!ready)
         {
             _body.Children.Add(SoftText(T("Отчёт «Прибыль» не получен — сервер не ответил или ещё не поддерживает этот отчёт. Зарплату от прибыли посчитать нельзя: цифры не придумываем.",
@@ -250,8 +295,8 @@ public sealed class ProfitPayWindow : Window
     private Control KeyValue(string key, string value, bool bold = false, bool loss = false)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 3) };
-        var a = new TextBlock { Text = key, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal };
-        var b = new TextBlock { Text = value, FontSize = 13.5, FontWeight = bold ? FontWeight.Bold : FontWeight.SemiBold, Margin = new Thickness(12, 0, 0, 0) };
+        var a = new ThemedText("NurFontBody") { Text = key, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal };
+        var b = new ThemedText("NurFontBody") { Text = value, FontWeight = bold ? FontWeight.Bold : FontWeight.SemiBold, Margin = new Thickness(12, 0, 0, 0) };
         b.FontFeatures = Tabular;
         Use(a, TextBlock.ForegroundProperty, "BrushText");
         Use(b, TextBlock.ForegroundProperty, loss ? "BrushDanger" : "BrushText");
@@ -279,8 +324,9 @@ public sealed class ProfitPayWindow : Window
             p.Children.Add(KeyValue("− " + t, M(a)));
         foreach (var (t, a) in res.ExpensesSkipped)
             p.Children.Add(KeyValue(t + " (" + T("не вычитается", "алынбайт", "not subtracted", "düşülmez", "ayirilmaydi") + ")", M(a)));
-        p.Children.Add(KeyValue(ProfitTerms.Net, M(res.NetProfit), bold: true, loss: res.NetProfit < 0));
-        if (res.NetProfit < 0 || res.Margin < 0)
+        // 2026-12-23 (аудит владельца №7, п. 7): чистая неизвестна — «—», а не валовая и не 0
+        p.Children.Add(KeyValue(ProfitTerms.Net, res.NetUnknown ? MoneyText.NotANumber : M(res.NetProfit), bold: true, loss: !res.NetUnknown && res.NetProfit < 0));
+        if ((!res.NetUnknown && res.NetProfit < 0) || res.Margin < 0)
             p.Children.Add(SoftText(T("Прибыль отрицательная — надбавка от прибыли за период равна 0, зарплата в минус не уходит.", "Пайда терс — мезгилдеги пайдадан кошумча 0, эмгек акы минуска кетпейт.", "Profit is negative — the profit-based extra is 0 for the period, pay never goes negative.", "Kâr negatif — dönem için kârdan ek 0, maaş eksiye düşmez.", "Foyda manfiy — davr uchun foydadan ustama 0, ish haqi manfiyga tushmaydi.")));
         p.Children.Add(Steps(res.ShopSteps));
         if (res.PoolAmount > 0 || d.Doc.Schemes.Values.Any(s => s.Active && s.Scope == ProfitPayScope.Pool))
@@ -311,7 +357,7 @@ public sealed class ProfitPayWindow : Window
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions(Cols), Margin = new Thickness(0, 0, 0, 4) };
         void H(string t, int c)
         {
-            var tb = new TextBlock { Text = t, FontSize = 12, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+            var tb = new ThemedText("NurFontMicro") { Text = t, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
             Use(tb, TextBlock.ForegroundProperty, "BrushTextSoft");
             Grid.SetColumn(tb, c);
             g.Children.Add(tb);
@@ -349,8 +395,9 @@ public sealed class ProfitPayWindow : Window
         }
         Cell(M(r.Server), 1);
         Cell(line is not null && scheme is { Active: true } ? M(line.BaseValue) : "—", 2, soft: true);
-        Cell(M(r.Profit), 3, bold: true);
-        Cell(M(r.Total), 4, bold: true);
+        // 2026-12-23 (аудит владельца №7, п. 7): надбавка «от чистой прибыли» неизвестна — «—» (причина — пометкой ниже)
+        Cell(r.ProfitUnknown ? MoneyText.NotANumber : M(r.Profit), 3, bold: true);
+        Cell(r.ProfitUnknown ? MoneyText.NotANumber : M(r.Total), 4, bold: true);
 
         var edit = Outline(T("Схема", "Схема", "Scheme", "Şema", "Sxema"));
         edit.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -379,7 +426,7 @@ public sealed class ProfitPayWindow : Window
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions(Cols), Margin = new Thickness(0, 10, 0, 0) };
         void C(string t, int c)
         {
-            var tb = new TextBlock { Text = t, FontSize = 14.5, FontWeight = FontWeight.Bold };
+            var tb = new ThemedText("NurFontLine") { Text = t, FontWeight = FontWeight.Bold };
             tb.FontFeatures = Tabular;
             Use(tb, TextBlock.ForegroundProperty, "BrushText");
             Grid.SetColumn(tb, c);
@@ -387,8 +434,10 @@ public sealed class ProfitPayWindow : Window
         }
         C(ReportLabels.Total, 0);
         C(M(rows.Sum(x => x.Server)), 1);
-        C(M(rows.Sum(x => x.Profit)), 3);
-        C(M(rows.Sum(x => x.Total)), 4);
+        // 2026-12-23 (аудит владельца №7, п. 7): есть строки с «—» — итог по известным и «+ —»
+        var tail = rows.Any(x => x.ProfitUnknown) ? " + " + MoneyText.NotANumber : "";
+        C(M(rows.Sum(x => x.Profit)) + tail, 3);
+        C(M(rows.Sum(x => x.Total)) + tail, 4);
         return g;
     }
 
@@ -428,6 +477,14 @@ public sealed class ProfitPayWindow : Window
     {
         if (_data?.Result is not { } res || _data.Rows.Count == 0)
             return;
+        // 2026-12-23: аудит владельца №3 — ведомость шла без права «Выгрузка отчётов» и без тарифа (как у остальных отчётов).
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
+        if (!TariffGate.CanUseAnalyticsExport)
+        {
+            _status.Text = TariffGate.AnalyticsExportLockedMessage;
+            return;
+        }
         var shop = ReportShopName.Current;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {

@@ -294,8 +294,9 @@ public sealed class OwnerReportsLoadingTests
     {
         var classes = await OwnerProductSales.LoadAbcClassesAsync(true, Today, Server(null), _ => new List<(string, string, double, double, DateTime)>
         {
-            ("a", "Главный", 10, 100, DateTime.UtcNow.AddDays(-3)),
-            ("b", "Мелкий", 1, 1, DateTime.UtcNow.AddDays(-3)),
+            // 2026-12-23: даты от зашитого Today, а не от «сейчас» — с 23.12 «сейчас − 3 дня» оказалось позже Today (19.12), и продажи выпадали из периода
+            ("a", "Главный", 10, 100, Today.AddDays(-3).AddHours(12).ToUniversalTime()),
+            ("b", "Мелкий", 1, 1, Today.AddDays(-3).AddHours(12).ToUniversalTime()),
         }, CancellationToken.None);
         classes["a"].Should().Be("A");
         classes.Should().ContainKey("b");

@@ -1,4 +1,4 @@
-<Window x:Class="NurMarketKassa.AvaloniaHost.Views.FinanceWindow"
+﻿<Window x:Class="NurMarketKassa.AvaloniaHost.Views.FinanceWindow"
 	xmlns="https://github.com/avaloniaui"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:local="using:NurMarketKassa.AvaloniaHost.Converters"
@@ -161,7 +161,7 @@
                 <Setter Property="Margin" Value="8,2" />
                 <Setter Property="CornerRadius" Value="{DynamicResource SettingsButtonRadius}" />
                 <Setter Property="Padding" Value="16,0" />
-                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontSize" Value="{DynamicResource NurFontBody}" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Template">
                     <Setter.Value>
@@ -212,8 +212,9 @@
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
         </Style>
+        <!-- 2026-12-24 (аудит владельца №12, п. 7): кегли стилей (кнопки меню 14, вкладки 13, значок смены 12) — ресурсы темы с теми же значениями -->
         <Style Selector="TabItem">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="Padding" Value="16,10"/>
@@ -244,7 +245,7 @@
         <Style Selector="Border.ShiftStatusBadge TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource BrushDanger}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
         </Style>
         <Style Selector="Border.ShiftStatusBadge.Open TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource BrushSuccess}"/> <!-- 2026-11-02 (В-22): был зашитый #8A6D00 -->
@@ -271,7 +272,9 @@
                         <!-- 4: время -->
                         <RowDefinition Height="Auto" />
                         <!-- 5: Popup (не используется) -->
-                        <RowDefinition Height="*" />
+                        <!-- 2026-12-23 (аудит владельца №5, п. 1): MinHeight строки — на 800×600 плитки и шапка оставляли вкладкам 124 px, «Повторить» и «Открыть Маркетплейс» уходили за край;
+                             теперь раздел прокручивается целиком (SectionFitHost), вкладкам всегда хватает места -->
+                        <RowDefinition Height="*" MinHeight="340" />
                         <!-- 6: TabControl (растянется) -->
                         <RowDefinition Height="Auto" />
                         <!-- 7: сообщение об ошибке -->
@@ -287,6 +290,8 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <!-- 2026-12-24 (аудит владельца №9, п. 6): размеры шрифта раздела — ресурсы темы (NurFontMicro/Small/Line/Amount = 12/13/15/18, вид тот же), а не числа;
+                             числами остались только значки ☰ и 🚧. -->
                         <Button x:Name="HamburgerButton" Grid.Column="0"
                         Content="☰" Width="44" Height="44" Padding="0"
                         Background="Transparent" BorderThickness="0"
@@ -305,7 +310,7 @@
                                Foreground="{DynamicResource BrushText}"
                                VerticalAlignment="Center" />
                             <Border x:Name="ClockBadge" Classes="TimeBadge" VerticalAlignment="Center">
-                                <TextBlock x:Name="CurrentTimeText" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"
+                                <TextBlock x:Name="CurrentTimeText" FontSize="{DynamicResource NurFontLine}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"
                                            FontFeatures="{DynamicResource TabularNumbers}" />
                             </Border>
                         </StackPanel>
@@ -340,20 +345,20 @@
                             <Border Classes="sec-segment">
                             <StackPanel Orientation="Horizontal" Spacing="2">
                                 <Button x:Name="SummaryPeriodDayButton" Content="{DynamicResource common.day}"
-                                        Classes="sec-seg active" MinHeight="44" Padding="12,4" FontSize="12"
+                                        Classes="sec-seg active" MinHeight="44" Padding="12,4" FontSize="{DynamicResource NurFontMicro}"
                                         Tag="0" Click="SummaryPeriod_Click"/>
                                 <Button x:Name="SummaryPeriodWeekButton" Content="{DynamicResource common.week}"
-                                        Classes="sec-seg" MinHeight="44" Padding="12,4" FontSize="12"
+                                        Classes="sec-seg" MinHeight="44" Padding="12,4" FontSize="{DynamicResource NurFontMicro}"
                                         Tag="1" Click="SummaryPeriod_Click"/>
                                 <Button x:Name="SummaryPeriodMonthButton" Content="{DynamicResource common.month}"
-                                        Classes="sec-seg" MinHeight="44" Padding="12,4" FontSize="12"
+                                        Classes="sec-seg" MinHeight="44" Padding="12,4" FontSize="{DynamicResource NurFontMicro}"
                                         Tag="2" Click="SummaryPeriod_Click"/>
                             </StackPanel>
                             </Border>
                             <!-- 2026-10-31: было горизонтальной StackPanel — строка «Сегодня: выручка…» шириной 1284–1490 пт выходила за правый край; теперь переносится по ширине. -->
                             <Grid ColumnDefinitions="Auto,*">
-                                <TextBlock Text="📊" FontSize="18" VerticalAlignment="Top" Margin="0,0,10,0"/>
-                                <TextBlock Grid.Column="1" x:Name="DailySummaryText" TextWrapping="Wrap" FontSize="13"
+                                <TextBlock Text="📊" FontSize="{DynamicResource NurFontAmount}" VerticalAlignment="Top" Margin="0,0,10,0"/>
+                                <TextBlock Grid.Column="1" x:Name="DailySummaryText" TextWrapping="Wrap" FontSize="{DynamicResource NurFontSmall}"
                                            Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
                             </Grid>
                         </StackPanel>
@@ -372,7 +377,9 @@
                                 <TextBlock x:Name="FinRevenueLabel" Classes="sec-kpi-label" Text="{DynamicResource common.revenue}" />
                                 <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="TotalSalesText" Classes="sec-kpi-value" /></Viewbox>
                                 <!-- 2026-12-05: погашенный долг внутри выручки; текст — в коде. -->
-                                <TextBlock x:Name="FinRevenueNote" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
+                                <TextBlock x:Name="FinRevenueNote" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
+                                <!-- 2026-12-24 (аудит владельца №12, п. 2): чеки касс без интернета, которые «Сводка» уже прибавила, а сервер ещё не знает; текст — в коде. -->
+                                <TextBlock x:Name="FinLanNote" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                         <Border Classes="sec-kpi" Tag="returns" Cursor="Hand" PointerPressed="Kpi_PointerPressed" ToolTip.Tip="{DynamicResource finance.kpiDetailsTip}">
@@ -380,7 +387,7 @@
                                 <TextBlock Classes="sec-kpi-label" Text="{DynamicResource sales.returns}" />
                                 <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="TotalRefundsText" Classes="sec-kpi-value" /></Viewbox>
                                 <!-- 2026-10-24 (приёмка, ПР-5): серая подпись под «Возвраты», текст — в коде через Tr.T -->
-                                <TextBlock x:Name="FinRefundsNote" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="FinRefundsNote" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                         <Border Classes="sec-kpi" Tag="cash" Cursor="Hand" PointerPressed="Kpi_PointerPressed" ToolTip.Tip="{DynamicResource finance.kpiDetailsTip}">
@@ -394,7 +401,7 @@
                                 <TextBlock Classes="sec-kpi-label" Text="{DynamicResource sales.nonCashShort}" />
                                 <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="NonCashText" Classes="sec-kpi-value" /></Viewbox>
                                 <!-- 2026-09-28: смешанная оплата отдельно, как на сайте (см. UpdateStats). -->
-                                <TextBlock x:Name="NonCashBreakdownText" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
+                                <TextBlock x:Name="NonCashBreakdownText" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                         <Border Classes="sec-kpi" Tag="avg" Cursor="Hand" PointerPressed="Kpi_PointerPressed" ToolTip.Tip="{DynamicResource finance.kpiDetailsTip}">
@@ -408,7 +415,7 @@
                                 <TextBlock x:Name="FinReceiptsLabel" Classes="sec-kpi-label" Text="{DynamicResource sales.receiptsCount}" />
                                 <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="ReceiptCountText" Classes="sec-kpi-value" /></Viewbox>
                                 <!-- 2026-11-07 (Б-C1): «+ в долг: N на S сом» — долговые чеки в плитку не входят (как на сайте), но в списке они есть. -->
-                                <TextBlock x:Name="FinReceiptsDebtNote" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
+                                <TextBlock x:Name="FinReceiptsDebtNote" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                     </ctl:KpiTileGrid>
@@ -525,13 +532,13 @@
                                             <ctl:KpiTileGrid MinTileWidth="200" Spacing="8">
                                                 <Border Classes="sec-kpi">
                                                     <StackPanel Spacing="4">
-                                                        <TextBlock Classes="sec-kpi-label" Text="{DynamicResource sales.netProfit}" />
+                                                        <TextBlock x:Name="NetProfitLabel" Classes="sec-kpi-label" Text="{DynamicResource sales.netProfit}" TextWrapping="Wrap" />
                                                         <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="NetProfitText" Classes="sec-kpi-value" /></Viewbox>
                                                     </StackPanel>
                                                 </Border>
                                                 <Border Classes="sec-kpi">
                                                     <StackPanel Spacing="4">
-                                                        <TextBlock Classes="sec-kpi-label" Text="{DynamicResource sales.marginPercent}" />
+                                                        <TextBlock x:Name="MarginPercentLabel" Classes="sec-kpi-label" Text="{DynamicResource sales.marginPercent}" TextWrapping="Wrap" />
                                                         <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="MarginPercentText" Classes="sec-kpi-value" /></Viewbox>
                                                     </StackPanel>
                                                 </Border>
@@ -543,7 +550,7 @@
                                                     <StackPanel Spacing="4">
                                                         <TextBlock Classes="sec-kpi-label" Text="{DynamicResource loc.owner.finance.expenses}" />
                                                         <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="ExpensesText" Classes="sec-kpi-value" Text="{DynamicResource loc.owner.zeroMoney}" /></Viewbox>
-                                                        <TextBlock x:Name="ExpensesBreakdownText" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" TextWrapping="Wrap" MaxWidth="260" HorizontalAlignment="Left" />
+                                                        <TextBlock x:Name="ExpensesBreakdownText" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" TextWrapping="Wrap" /> <!-- 2026-12-23: на всю ширину плитки — с MaxWidth и выравниванием влево перенос при округлении ширины терял строки -->
                                                     </StackPanel>
                                                 </Border>
 
@@ -551,10 +558,12 @@
                                                     <StackPanel Spacing="4">
                                                         <TextBlock Classes="sec-kpi-label" Text="{DynamicResource loc.owner.finance.profitAfterExpenses}" />
                                                         <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="ProfitAfterExpensesText" Classes="sec-kpi-value" Text="{DynamicResource loc.owner.zeroMoney}" /></Viewbox>
+                                                        <!-- 2026-12-23 (аудит владельца №3, п. 5): строка сверки «Валовая − Расходы» ≠ «Чистая» (разные отчёты сервера, долг) -->
+                                                        <TextBlock x:Name="NetReconcileText" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" TextWrapping="Wrap" IsVisible="False" />
                                                     </StackPanel>
                                                 </Border>
                                             </ctl:KpiTileGrid>
-                                            <TextBlock x:Name="ProfitHowText" FontSize="12" Margin="2,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+                                            <TextBlock x:Name="ProfitHowText" FontSize="{DynamicResource NurFontMicro}" Margin="2,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                                         </StackPanel>
 
                                         <!-- Блок "Инфографика" -->
@@ -562,7 +571,7 @@
                                             <!-- 2026-11-06 (В11, Д4-27): за день без продаж — одна плашка вверху вместо экрана пустых рамок; «Показать неделю» — одно нажатие. -->
                                             <Border x:Name="EmptyPeriodBar" Classes="KpiCard" IsVisible="False" Margin="0,0,0,12">
                                                 <Grid ColumnDefinitions="*,Auto">
-                                                    <TextBlock x:Name="EmptyPeriodText" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource BrushText}"/>
+                                                    <TextBlock x:Name="EmptyPeriodText" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="{DynamicResource NurFontSmall}" Foreground="{DynamicResource BrushText}"/>
                                                     <Button x:Name="EmptyPeriodWeekButton" Grid.Column="1" Classes="sec-outline" Margin="12,0,0,0" Click="EmptyPeriodWeek_Click"/>
                                                 </Grid>
                                             </Border>
@@ -570,7 +579,8 @@
                                             <Border Classes="KpiCard">
                                                 <StackPanel Spacing="10">
                                                     <Grid x:Name="PaymentSplitBar" Height="26"/>
-                                                    <StackPanel x:Name="PaymentLegend" Orientation="Horizontal" Spacing="20"/>
+                                                    <!-- 2026-12-23 (аудит владельца №3, адаптивность): легенда оплат переносится на узком окне (была горизонтальная полоса без переноса) -->
+                                                    <WrapPanel x:Name="PaymentLegend" Orientation="Horizontal"/>
                                                 </StackPanel>
                                             </Border>
                                             <TextBlock x:Name="PaymentPieTitle" Text="{DynamicResource finance.paymentMethodsPieTitle}" FontWeight="SemiBold" FontSize="{DynamicResource NurFontBody}" Margin="0,16,0,8" Foreground="{DynamicResource BrushText}"/>
@@ -590,7 +600,7 @@
                                             <!-- 2026-10-26: легенда «лучший день / самый слабый / сегодня» — в UpdateDailyRevenueChart -->
                                             <StackPanel x:Name="DailyRevenueLegend" Margin="2,0,0,0"/>
                                             <!-- 2026-10-24 (аудит, круг 8, С-4): подпись задаётся в UpdateCharts через Tr.T -->
-                                            <TextBlock x:Name="DailyRevenueNote" FontSize="12" Margin="2,4,0,0" Foreground="{DynamicResource BrushTextSoft}"/>
+                                            <TextBlock x:Name="DailyRevenueNote" FontSize="{DynamicResource NurFontMicro}" Margin="2,4,0,0" Foreground="{DynamicResource BrushTextSoft}"/>
 
                                             <TextBlock Text="{DynamicResource finance.revenueByHourTitle}" FontWeight="SemiBold" FontSize="{DynamicResource NurFontBody}" Margin="0,16,0,8" Foreground="{DynamicResource BrushText}"/>
                                             <Border Classes="KpiCard">
@@ -620,7 +630,7 @@
                                         <!-- Блок "Рекомендации по дням недели" -->
                                         <StackPanel Margin="8,0,8,16">
                                             <TextBlock Text="{DynamicResource finance.dayInsightsTitle}" FontWeight="SemiBold" FontSize="{DynamicResource NurFontBody}" Margin="0,0,0,4" Foreground="{DynamicResource BrushText}"/>
-                                            <TextBlock Text="{DynamicResource finance.dayInsightsSubtitle}" FontSize="12" Margin="0,0,0,8" Foreground="{DynamicResource BrushTextSoft}"/>
+                                            <TextBlock Text="{DynamicResource finance.dayInsightsSubtitle}" FontSize="{DynamicResource NurFontMicro}" Margin="0,0,0,8" Foreground="{DynamicResource BrushTextSoft}"/>
                                             <ItemsControl x:Name="DayInsightsList" ItemsSource="{Binding DayInsights}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
@@ -631,7 +641,7 @@
                                                                         Cursor="Hand" VerticalAlignment="Center"
                                                                         ToolTip.Tip="{DynamicResource finance.showFullInfoTooltip}"
                                                                         Tag="{ReflectionBinding}" Click="DayInsightIcon_Click"/>
-                                                                <TextBlock Text="{ReflectionBinding SummaryText}" FontSize="13"
+                                                                <TextBlock Text="{ReflectionBinding SummaryText}" FontSize="{DynamicResource NurFontSmall}"
                                                                            Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"
                                                                            TextWrapping="Wrap"/>
                                                             </StackPanel>
@@ -653,7 +663,7 @@
                                                 <DataGridTextColumn Header="{DynamicResource common.product}" Width="*" Binding="{ReflectionBinding ProductName}" />
                                                 <!-- 2026-10-19, этап О10: 120 → 160 — «98 000,00 сом» обрезалось. -->
                                                 <DataGridTextColumn Header="{DynamicResource common.revenue}" Width="160" Binding="{ReflectionBinding Revenue, Converter={x:Static conv:CurrencyAmountConverter.Instance}}" />
-                                                <DataGridTextColumn Header="{DynamicResource sales.colQty}" Width="80" Binding="{ReflectionBinding Quantity}" />
+                                                <DataGridTextColumn Header="{DynamicResource sales.colQty}" Width="100" Binding="{ReflectionBinding Quantity}" /> <!-- 2026-12-23: 80 — «Кол‑во»/«Miqdor» обрезались (заголовку нужно ~45 px на отступы и значок сортировки) -->
                                             </DataGrid.Columns>
                                         </DataGrid>
                                     </StackPanel>
@@ -671,7 +681,7 @@
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
                                     <!-- 2026-11-13 (Л-5): «Возвраты по причинам и кассирам» — сводка периода над таблицей (текст собирает код: UpdateRefundsReport). -->
-                                    <TextBlock x:Name="RefundsReportText" Grid.Row="0" Margin="4,0,4,8" TextWrapping="Wrap" FontSize="13"
+                                    <TextBlock x:Name="RefundsReportText" Grid.Row="0" Margin="4,0,4,8" TextWrapping="Wrap" FontSize="{DynamicResource NurFontSmall}"
                                                Foreground="{DynamicResource BrushTextSoft}" IsVisible="False"/>
                                     <DataGrid x:Name="RefundsGrid" Grid.Row="1"
                                         x:CompileBindings="False"
@@ -683,17 +693,18 @@
                                             <!-- 2026-10-18, доводка О4: ширины колонок — заголовки «Время», «Количество», «Причина» не обрезаются на 1024. -->
                                             <!-- 2026-10-20, аудит владельца («Время» у всех возвратов «—»): колонка даты была двусторонней — таблица
                                                  записывала «20.10» обратно в CreatedAt и стирала время (18:52 → 00:00). Только чтение. -->
-                                            <DataGridTextColumn Header="{DynamicResource common.date}" Width="80" Binding="{ReflectionBinding CreatedAt, StringFormat=dd.MM, Mode=OneWay}" />
-                                            <DataGridTextColumn Header="{DynamicResource common.time}" Width="108" Binding="{ReflectionBinding TimeDisplay}" />
+                                            <!-- 2026-12-24 (аудит владельца №12, п. 10): дата и время — одной колонкой («24.12 18:52»): на 1024 с меню таблица уходила в прокрутку вбок (80 + 108 px двух колонок). -->
+                                            <DataGridTextColumn Header="{DynamicResource common.date}" Width="104" Binding="{ReflectionBinding DateTimeDisplay}" />
                                             <!-- 2026-09-30: настоящие возвраты сервера — чек, вид (полный/частичный), точная сумма. -->
-                                            <DataGridTextColumn Header="{DynamicResource sales.colReceipt}" Width="80" Binding="{ReflectionBinding ReceiptNumber}" />
+                                            <DataGridTextColumn Header="{DynamicResource sales.colReceipt}" Width="100" Binding="{ReflectionBinding ReceiptNumber}" /> <!-- 2026-12-23: «Receipt»/«Fiş» не помещались в 80 -->
                                             <!-- 2026-10-20, аудит программы владельца: «Полный возвра», «Частичный возв» и причина обрезались —
                                                  «Тип» по ширине надписи, «Причина» шире (2*). -->
                                             <DataGridTextColumn Header="{DynamicResource common.type}" Width="Auto" MinWidth="140" Binding="{ReflectionBinding Kind}" />
-                                            <DataGridTextColumn Header="{DynamicResource common.product}" Width="3*" Binding="{ReflectionBinding ProductName}" />
+                                            <!-- 2026-12-24 (аудит владельца №12, п. 10): у «Товара» есть минимум — на 1024 с меню заголовок сжимался до 27 px; «Причина» уступает 20 px. -->
+                                            <DataGridTextColumn Header="{DynamicResource common.product}" Width="3*" MinWidth="100" Binding="{ReflectionBinding ProductName}" />
                                             <DataGridTextColumn Header="{DynamicResource common.quantity}" Width="Auto" MinWidth="90" Binding="{ReflectionBinding QuantityDisplay}" />
                                             <DataGridTextColumn Header="{DynamicResource common.amount}" Width="120" Binding="{ReflectionBinding AmountDisplay}" />
-                                            <DataGridTextColumn Header="{DynamicResource common.reason}" Width="2*" MinWidth="120" Binding="{ReflectionBinding DeletedBy}" />
+                                            <DataGridTextColumn Header="{DynamicResource common.reason}" Width="2*" MinWidth="100" Binding="{ReflectionBinding DeletedBy}" />
                                             <!-- 2026-11-14 (П0-1): «ККМ» — Пробит / Не пробит / Ошибка; колонка видна только при включённой фискализации (FinanceWindow.Fiscal.cs). -->
                                             <DataGridTextColumn Header="ККМ" Width="Auto" MinWidth="90" IsVisible="False" Binding="{ReflectionBinding FiscalText}" />
                                             <!-- 2026-11-11 (сервер Умара, pos_return_edit_24h): «Правка» — окно возвратов чека (Редактировать / Удалить / История); только при признаке сервера. -->
@@ -754,7 +765,7 @@
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock Text="🚧" FontSize="72" HorizontalAlignment="Center" />
                 <TextBlock Text="{DynamicResource finance.underConstruction}"
-                       FontSize="18" FontWeight="SemiBold"
+                       FontSize="{DynamicResource NurFontAmount}" FontWeight="SemiBold"
                        HorizontalAlignment="Center" Margin="0,12,0,16"/>
                 <Button Content="{DynamicResource finance.backArrowButton}"
                     Classes="sec-outline"
@@ -782,7 +793,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Text="{DynamicResource finance.shiftsOpenTab}" VerticalAlignment="Center"/>
                             <Border Background="{DynamicResource BrushAccent}" CornerRadius="{DynamicResource NurRadiusControl}" Padding="7,1" MinWidth="20">
-                                <TextBlock x:Name="ShiftsOpenCountText" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"
+                                <TextBlock x:Name="ShiftsOpenCountText" FontSize="{DynamicResource NurFontMicro}" FontWeight="Bold" HorizontalAlignment="Center"
                                            Foreground="{DynamicResource BrushAccentForeground}"/>
                             </Border>
                         </StackPanel>
@@ -793,7 +804,7 @@
                             <TextBlock Text="{DynamicResource finance.shiftsClosedTab}" VerticalAlignment="Center"/>
                             <Border Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                                     CornerRadius="{DynamicResource NurRadiusControl}" Padding="7,1" MinWidth="20">
-                                <TextBlock x:Name="ShiftsClosedCountText" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"
+                                <TextBlock x:Name="ShiftsClosedCountText" FontSize="{DynamicResource NurFontMicro}" FontWeight="Bold" HorizontalAlignment="Center"
                                            Foreground="{DynamicResource BrushText}"/>
                             </Border>
                         </StackPanel>
@@ -806,7 +817,7 @@
                         <TextBlock x:Name="ShiftsEmptyText" IsVisible="False"
                                    Text="{DynamicResource finance.shiftsEmpty}" FontSize="{DynamicResource NurFontBody}"
                                    Foreground="{DynamicResource BrushTextSoft}" Margin="24,56,24,0"
-                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"/>
+                                   TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"/> <!-- 2026-12-23: без HorizontalAlignment="Center" — текст по центру с переносом при округлении ширины терял строку (сенсорный 1024×640) -->
                         <ItemsControl x:Name="ShiftsList" x:CompileBindings="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -821,7 +832,7 @@
                                                 <StackPanel Grid.Column="0">
                                                     <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="{DynamicResource NurFontSubtitle}"
                                                                Foreground="{DynamicResource BrushText}"/>
-                                                    <TextBlock Text="{Binding OpenedDisplay}" FontSize="12"
+                                                    <TextBlock Text="{Binding OpenedDisplay}" FontSize="{DynamicResource NurFontMicro}"
                                                                Foreground="{DynamicResource BrushTextSoft}"/>
                                                 </StackPanel>
                                                 <Border Grid.Column="1" Classes="ShiftStatusBadge" Classes.Open="{Binding IsOpen}">
@@ -830,23 +841,23 @@
                                             </Grid>
                                             <Grid ColumnDefinitions="*,*,*">
                                                 <StackPanel Grid.Column="0">
-                                                    <TextBlock Text="{DynamicResource shift.revenueWithDebt}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+                                                    <TextBlock Text="{DynamicResource shift.revenueWithDebt}" FontSize="{DynamicResource NurFontMicro}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                                                     <TextBlock Text="{Binding RevenueText}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1">
-                                                    <TextBlock Text="{DynamicResource finance.salesCountLabel}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
+                                                    <TextBlock Text="{DynamicResource finance.salesCountLabel}" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}"/>
                                                     <TextBlock Text="{Binding SalesCountText}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2">
-                                                    <TextBlock Text="{DynamicResource finance.shiftsCashboxLabel}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
+                                                    <TextBlock Text="{DynamicResource finance.shiftsCashboxLabel}" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}"/>
                                                     <TextBlock Text="{Binding CashboxName}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"
                                                                TextWrapping="Wrap"/>
                                                 </StackPanel>
                                             </Grid>
-                                            <TextBlock Text="{Binding CashierLine}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
+                                            <TextBlock Text="{Binding CashierLine}" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}"/>
                                             <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
                                                 <TextBlock Grid.Column="0" Text="{DynamicResource finance.shiftsThisCashbox}"
-                                                           IsVisible="{Binding IsCurrentCashbox}" FontSize="12" FontStyle="Italic"
+                                                           IsVisible="{Binding IsCurrentCashbox}" FontSize="{DynamicResource NurFontMicro}" FontStyle="Italic"
                                                            Foreground="{DynamicResource BrushTextSoft}" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                                                     <Button Content="{DynamicResource finance.shiftCloseAction}" Classes="sec-outline"
@@ -881,7 +892,7 @@
                                     BorderThickness="1" CornerRadius="{DynamicResource NurRadiusCard}" Padding="16">
                                 <StackPanel x:Name="PopularProductsChart" Spacing="10"/>
                             </Border>
-                            <TextBlock Text="{DynamicResource finance.popularProductsPieTitle}" FontWeight="SemiBold" FontSize="13" Margin="0,8,0,0" Foreground="{DynamicResource BrushText}"/>
+                            <TextBlock Text="{DynamicResource finance.popularProductsPieTitle}" FontWeight="SemiBold" FontSize="{DynamicResource NurFontSmall}" Margin="0,8,0,0" Foreground="{DynamicResource BrushText}"/>
                             <Border Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushBorder}"
                                     BorderThickness="1" CornerRadius="{DynamicResource NurRadiusCard}" Padding="16">
                                 <StackPanel x:Name="PopularProductsPie" Spacing="10"/>
@@ -894,7 +905,7 @@
                                       ItemsSource="{Binding TopItems}" MaxHeight="320">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="{DynamicResource common.product}" Width="3*" Binding="{ReflectionBinding ProductName}"/>
-                                    <DataGridTextColumn Header="{DynamicResource sales.colQty}" Width="1*" Binding="{ReflectionBinding Quantity}"/>
+                                    <DataGridTextColumn Header="{DynamicResource sales.colQty}" Width="1*" Binding="{ReflectionBinding QuantityText}" SortMemberPath="Quantity"/>
                                     <DataGridTextColumn Header="{DynamicResource common.revenue}" Width="1*" Binding="{ReflectionBinding Revenue, Converter={x:Static conv:CurrencyAmountConverter.Instance}}"/>
                                 </DataGrid.Columns>
                             </DataGrid>
@@ -902,7 +913,7 @@
 
                         <StackPanel Spacing="8">
                             <TextBlock Text="{DynamicResource finance.unpopularProductsTitle}" FontWeight="Bold" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushText}"/>
-                            <TextBlock Text="{DynamicResource finance.unpopularProductsSubtitle}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
+                            <TextBlock Text="{DynamicResource finance.unpopularProductsSubtitle}" FontSize="{DynamicResource NurFontMicro}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/> <!-- 2026-12-23: переносится (на 800 px обрезалась) -->
                             <Border Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushBorder}"
                                     BorderThickness="1" CornerRadius="{DynamicResource NurRadiusCard}" Padding="16">
                                 <StackPanel x:Name="UnpopularProductsChart" Spacing="10"/>
@@ -916,21 +927,21 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="{DynamicResource common.product}" Width="3*" Binding="{ReflectionBinding ProductName}"/>
                                     <DataGridTextColumn Header="{DynamicResource csh.catalog.colStock}" Width="1*" Binding="{ReflectionBinding StockText}"/>
-                                    <DataGridTextColumn Header="{DynamicResource product.categoryLabel}" Width="1*" Binding="{ReflectionBinding CategoryName}"/>
+                                    <DataGridTextColumn Header="{DynamicResource product.categoryLabel}" Width="1*" MinWidth="124" Binding="{ReflectionBinding CategoryName}"/> <!-- 2026-12-23: на 768 px заголовку «Категория» оставалось 59 px (нужно 65 + отступы и значок сортировки) -->
                                 </DataGrid.Columns>
                             </DataGrid>
                         </StackPanel>
 
                         <StackPanel Spacing="8">
                             <TextBlock Text="{DynamicResource finance.allProductsTitle}" FontWeight="Bold" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushText}"/>
-                            <TextBlock Text="{DynamicResource finance.allProductsSubtitle}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
+                            <TextBlock Text="{DynamicResource finance.allProductsSubtitle}" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextSoft}"/>
 
                             <!-- 2026-10-19, этап О10: карточки «Товаров» — белые, как остальные (были на серой подложке BrushPanelSoft). -->
                             <Border Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushBorder}"
                                     BorderThickness="1" CornerRadius="{DynamicResource NurRadiusCard}" Padding="16">
                                 <StackPanel Spacing="8">
                                     <StackPanel x:Name="AllProductsStockPie" Spacing="10"/>
-                                    <TextBlock Text="{DynamicResource finance.allProductsPieNote}" FontSize="12"
+                                    <TextBlock Text="{DynamicResource finance.allProductsPieNote}" FontSize="{DynamicResource NurFontMicro}"
                                                Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 </StackPanel>
                             </Border>
@@ -950,7 +961,7 @@
                                     <DataGridTextColumn Header="{DynamicResource common.product}" Width="3*" Binding="{ReflectionBinding ProductName}"/>
                                     <DataGridTextColumn Header="{DynamicResource product.articleLabel}" Width="1*" Binding="{ReflectionBinding Article}"/>
                                     <DataGridTextColumn Header="{DynamicResource csh.catalog.colStock}" Width="1*" Binding="{ReflectionBinding StockText}"/>
-                                    <DataGridTextColumn Header="{DynamicResource product.categoryLabel}" Width="1*" Binding="{ReflectionBinding CategoryName}"/>
+                                    <DataGridTextColumn Header="{DynamicResource product.categoryLabel}" Width="1*" MinWidth="124" Binding="{ReflectionBinding CategoryName}"/> <!-- 2026-12-23: на 768 px заголовку «Категория» оставалось 59 px (нужно 65 + отступы и значок сортировки) -->
                                 </DataGrid.Columns>
                             </DataGrid>
                         </StackPanel>
@@ -981,12 +992,12 @@
                             <Border Width="30" Height="30" CornerRadius="15" ClipToBounds="True" Margin="0,0,10,0">
                                 <Image Source="avares://NurMarketKassa.Avalonia/Assets/app-logo.png" Stretch="Uniform" />
                             </Border>
-                            <TextBlock Text="NURCRM" FontSize="18" FontWeight="Bold"
+                            <TextBlock Text="NURCRM" FontSize="{DynamicResource NurFontAmount}" FontWeight="Bold"
                                    Foreground="{DynamicResource BrushText}" VerticalAlignment="Center" />
                         </StackPanel>
                         <!-- 2026-11-26 (дизайн и удобство): 32 → 40 px — закрыть меню пальцем. -->
                         <Button Content="✕" Width="44" Height="44" Padding="0"
-                            HorizontalAlignment="Right" FontSize="18"
+                            HorizontalAlignment="Right" FontSize="{DynamicResource NurFontAmount}"
                             Foreground="{DynamicResource BrushText}" Background="Transparent"
                             BorderThickness="0" Cursor="Hand"
                             Click="HamburgerMenuClose_Click" />

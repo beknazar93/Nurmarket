@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -181,12 +181,16 @@ public partial class OwnerShellWindow
         LogDebtsCardState("shown", "Сводка: долги показаны.");
         // 2026-10-18, ревью после живой проверки (п.1+6): сумма — ВСЕХ чеков (точная, где известна; иначе по продаже), никогда не
         // 0 из-за «уточняется». Не точная — «≈» и пояснение.
-        var total = debtors.Sum(d => d.Total);
+        // 2026-12-23 (аудит владельца №8, деньги п. 1): итог — decimal по копейкам; неполный охват «долга без продажи» — подписан («учтено N из M»).
+        var total = debtors.Sum(d => d.Amount);
         var checking = debtors.SelectMany(d => d.Sales).Count(s => s.Checking);
-        var approx = checking > 0;
+        var coverage = DebtsView.CoverageNote();
+        var approx = checking > 0 || coverage is not null;
         var note = !approx ? null
-            : _cardExact ? NurMarketKassa.AvaloniaHost.Services.DebtPaymentFlow.CheckingSuffix(checking).Trim()
-            : DebtsView.ApproxNote(); // 2026-10-20: «уточняю…», пока идёт фоновый точный расчёт
+            : checking == 0 ? coverage
+            : (_cardExact ? NurMarketKassa.AvaloniaHost.Services.DebtPaymentFlow.CheckingSuffix(checking).Trim()
+                : DebtsView.ApproxNote()) // 2026-10-20: «уточняю…», пока идёт фоновый точный расчёт
+              + (coverage is null ? "" : "\n" + coverage);
         var old = debtors.SelectMany(d => d.Sales).Where(s => DebtsView.AgeDays(s.At) > 30).Sum(s => s.Left);
         // 2026-10-18, этап О1: те же итоги — строкой «Долги клиентов» в «Требует внимания» (OwnerShellWindow.Attention.cs).
         _attnDebts = new AttentionDebts(total, debtors.Count, old, approx, note);
@@ -208,8 +212,8 @@ public partial class OwnerShellWindow
             return;
         _debtsCardSig = sig;
         DebtsHost.Children.Clear();
-        var sum = new TextBlock { Text = (approx ? "≈ " : "") + Money(total), FontSize = 30, FontWeight = FontWeight.SemiBold, Classes = { "num" } };
-        sum.Bind(TextBlock.ForegroundProperty, sum.GetResourceObservable("BrushText"));
+        // 2026-12-24 (аудит владельца №12, п. 7): размер — стиль соседних плиток KPI (kpiValue: на ПК 30, на телефоне 19), а не число в коде; отступ — прежний
+        var sum = new TextBlock { Text = (approx ? "≈ " : "") + Money(total), Margin = new Avalonia.Thickness(0), TextTrimming = TextTrimming.None, Classes = { "num", "kpiValue" } };
         DebtsHost.Children.Add(sum);
         if (note is not null)
             DebtsHost.Children.Add(Line(note));
@@ -218,7 +222,7 @@ public partial class OwnerShellWindow
         DebtsHost.Children.Add(Line(T5($"Чеков в долг: {debtors.Sum(d => d.Sales.Count)}", $"Карыз чектер: {debtors.Sum(d => d.Sales.Count)}",
             $"Receipts on credit: {debtors.Sum(d => d.Sales.Count)}", $"Veresiye fiş: {debtors.Sum(d => d.Sales.Count)}",
             $"Qarzga cheklar: {debtors.Sum(d => d.Sales.Count)}")));
-        if (old > 0.005)
+        if (old > 0.005m)
             DebtsHost.Children.Add(Line(T5($"Больше 30 дней: {Money(old)}", $"30 күндөн ашык: {Money(old)}", $"Over 30 days: {Money(old)}",
                 $"30 günden fazla: {Money(old)}", $"30 kundan ortiq: {Money(old)}"), bad: true));
         DebtsHost.Children.Add(new Border { Height = 6 });
@@ -228,11 +232,10 @@ public partial class OwnerShellWindow
             var who = new StackPanel { Spacing = 1 };
             var name = new ThemedText("NurFontBody") { Text = d.Name, TextTrimming = TextTrimming.CharacterEllipsis };
             name.Bind(TextBlock.ForegroundProperty, name.GetResourceObservable("BrushText"));
-            var since = new TextBlock
+            var since = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall")
             {
                 Text = T5($"с {d.Oldest:dd.MM} · {DebtsView.Days(d.Oldest)}", $"{d.Oldest:dd.MM} баштап · {DebtsView.Days(d.Oldest)}",
                     $"since {d.Oldest:dd.MM} · {DebtsView.Days(d.Oldest)}", $"{d.Oldest:dd.MM} tarihinden · {DebtsView.Days(d.Oldest)}", $"{d.Oldest:dd.MM} dan · {DebtsView.Days(d.Oldest)}"),
-                FontSize = 13,
             };
             since.Bind(TextBlock.ForegroundProperty, since.GetResourceObservable(DebtsView.AgeDays(d.Oldest) > 30 ? "BrushDanger" : "BrushTextSoft"));
             who.Children.Add(name);

@@ -199,15 +199,20 @@ namespace NurMarketKassa.AvaloniaHost.Views
         /// <summary>Сводка периода с сервера (возвраты, прибыль — как на сайте); null — нет связи.</summary>
         private ServerSalesSummary? _serverSummary;
 
+        /// <summary>2026-12-22 (повторный аудит 22.12, п. 3): цифр нет совсем — сервер недоступен, а своих продаж за период у этой программы нет (у владельца истории нет):
+        /// плитки «—» и «Повторить», а не «0,00 сом».</summary>
+        private bool _tilesUnknown;
+
+        /// <summary>2026-12-22 (п. 4): сколько чеков не загрузилось при запасном расчёте прибыли по строкам чеков (их прибыли нет — «≈» и пояснение).</summary>
+        private int _lastFailedReceipts;
+
         private void UpdateStats(List<SaleItem> sales, List<RefundItem> refunds)
         {
             decimal totalSales = sales.Sum(s => s.TotalAmount);
             decimal totalRefunds = refunds.Where(r => !r.IsVoided).Sum(r => Math.Abs(r.TotalAmount)); // 2026-11-11: без аннулированных
 
             decimal cashSales = sales
-                .Where(s =>
-                    (s.PaymentMethod?.ToUpper() == "CASH") ||
-                    (s.PaymentMethod?.ToLower().Contains("нал") ?? false))
+                .Where(s => NurMarketKassa.Core.Application.PaymentMethodCode.IsCash(s.PaymentMethod)) // 2026-12-22: по коду способа, «безнал» — не наличные
                 .Sum(s => s.TotalAmount);
 
             // 2026-09-23. Три расхождения, из-за которых цифры кассы не сходились ни с вебом,
@@ -221,19 +226,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
             //    считался уже с вычетом: две плитки в одной строке противоречили друг другу.
             // 3. «Чеков» считалось как продажи ПЛЮС записи журнала удалений, из-за чего средний
             //    чек делился на завышенное число.
-            var realReturns = 0m;
-            try
-            {
-                var events = ShiftEventsStore.TotalsBetween(
-                    _historyFrom.Date.ToUniversalTime(),
-                    _historyTo.Date.AddDays(1).ToUniversalTime());
-                if (events.TryGetValue(ShiftEventsStore.KindReturn, out var returned))
-                    realReturns = (decimal)returned;
-            }
-            catch (Exception ex)
-            {
-                PosLogger.Log($"Возвраты для показателей не прочитаны: {ex.Message}", "WARNING");
-            }
+            // 2026-12-23 (аудит владельца №7, п. 10 и оптимизация): журнал возвратов этой кассы (SQLite) нужен только без возвратов сервера — и берётся из кэша,
+            // который заполняется в фоне (LoadFromLocalHistoryAsync); раньше читался в потоке интерфейса при каждом из ~4 вызовов UpdateStats за загрузку
+            var realReturns = _serverSummary?.Returns is null ? LocalReturns() : 0m;
 
             // 2026-09-25: продажи в долг — не безналичные. Раньше «Безнал» считался как «всё, что не
             // наличные», и долг клиента попадал туда же.
@@ -265,23 +260,24 @@ namespace NurMarketKassa.AvaloniaHost.Views
             decimal avg = totalCount > 0 ? net / totalCount : 0m;
 
             // ── Базовые показатели ──
-            TotalSalesText.Text = $"{net:N2} {Som}";
+            TotalSalesText.Text = MoneyText.Som(net); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
             // 2026-12-05 (плитки 113,20 + 85,00 при выручке 228,20): разница — долг по чекам, уже погашенный; так и подписано, с суммой.
             var repaidDebt = _serverSummary?.RepaidDebtInRevenue ?? 0m;
             // 2026-12-05: без сводки сервера сумма — по чекам кассы, непогашенный долг внутри: подписи плиток и графика по дням говорят об этом.
             var openDebtInside = _serverSummary?.Revenue is null && sales.Any(s => PaymentMethodRows.MayBeOpenDebt(s.Status, s.PaymentMethod, s.Id));
             FinRevenueLabel.Text = PaymentMethodRows.RevenueLabel(repaidDebt, Tr.T("Выручка (без долга)", "Түшүм (карызсыз)", "Revenue (excl. credit)", "Ciro (veresiyesiz)", "Tushum (qarzsiz)"), openDebtInside);
             FinReceiptsLabel.Text = PaymentMethodRows.ReceiptsLabel(repaidDebt, Tr.T("Чеки (без долга)", "Чектер (карызсыз)", "Receipts (excl. credit)", "Fişler (veresiyesiz)", "Cheklar (qarzsiz)"), openDebtInside);
-            DailyRevenueNote.Text = openDebtInside
+            DailyRevenueNote.Text = _serverSummary is { Revenue: not null, ByDay.Count: > 0 } ? DailyFromServerNote(repaidDebt) // 2026-12-22: график по дням — из отчёта сервера
+                : openDebtInside
                 ? Tr.T("вместе с продажами в долг", "карызга сатуулар менен", "including sales on credit", "veresiye satışlar dahil", "qarzga sotuvlar bilan")
                 : Tr.T("без продаж в долг", "карызга сатуусуз", "excluding sales on credit", "veresiye satışlar hariç", "qarzga sotuvlarsiz");
             FinRevenueNote.Text = repaidDebt > 0m ? PaymentMethodRows.RepaidDebtNote(repaidDebt) : "";
             FinRevenueNote.IsVisible = repaidDebt > 0m;
-            TotalRefundsText.Text = $"{_serverSummary?.Returns ?? realReturns:N2} {Som}";
-            CashText.Text = $"{cashSales:N2} {Som}";
-            NonCashText.Text = $"{nonCash:N2} {Som}";
+            TotalRefundsText.Text = MoneyText.Som(_serverSummary?.Returns ?? (decimal)realReturns);
+            CashText.Text = MoneyText.Som(cashSales); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
+            NonCashText.Text = MoneyText.Som(nonCash); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
             ShowMixedPayments(NonCashBreakdownText, mixedSales);
-            AvgReceiptText.Text = $"{avg:N2} {Som}";
+            AvgReceiptText.Text = MoneyText.Som(avg); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
             ReceiptCountText.Text = totalCount.ToString();
 
             // ── Новые показатели ──
@@ -291,31 +287,61 @@ namespace NurMarketKassa.AvaloniaHost.Views
             // товара — теперь берётся реальная закупочная цена каждого проданного товара
             // (см. FetchSaleLineFactsAsync/_lastSaleLineFacts, покрывает тот же период sales, что
             // и эта сводка, так как обе выборки строятся из одного и того же списка sales).
-            decimal costOfGoods = _lastSaleLineFacts.Sum(f => f.Cost);
+            // 2026-12-22: себестоимость считает OwnerReportRules.FallbackProfit (ниже)
             // 2026-09-25, сверка с сайтом: прибыль = выручка − себестоимость, как «Валовая
             // прибыль» сайта и как в окне «Продажи». Раньше здесь вычиталось ещё totalRefunds —
             // журнал удалений строк ИЗ КОРЗИНЫ до оплаты; это не возвраты (см. п.1 выше), и
             // прибыль занижалась на сумму убранных из чека товаров. Настоящие возвраты — это
             // отменённые чеки, в выручку они и так не входят.
-            decimal netProfit = _serverSummary?.GrossProfit ?? totalSales - costOfGoods;
-            UpdateAnalyticsTiles(net, totalCount, avg, netProfit); // 2026-11-19: плитки раздела «Аналитика»
+            // 2026-12-22 (повторный аудит 22.12, п. 2 и 4): запасная прибыль (сводка сервера прибыль не дала) — по OwnerReportRules.FallbackProfit: себестоимость не известна
+            // ни у одной строки (нет права видеть закупку, вкладка «Товары» не ответила, чеки не скачались) — «—», а не «≈ 0,00» и не прибыль, равная выручке;
+            // выручка чеков без строк (незагруженных) в прибыль не входит. Без сервера и без продаж (у владельца нет своей истории) — «—», а не «0,00».
+            decimal? netProfit;
+            decimal? margin;
+            var approx = false;
+            NurMarketKassa.Services.OwnerReportRules.FallbackProfitResult fallback = null;
+            if (_serverSummary?.GrossProfit is { } serverGross)
+            {
+                netProfit = serverGross;
+                margin = _serverSummary.MarginPercent ?? (totalSales > 0 ? (decimal?)(serverGross / totalSales * 100) : null);
+            }
+            else if (_tilesUnknown)
+            {
+                netProfit = null;
+                margin = null;
+            }
+            else
+            {
+                fallback = NurMarketKassa.Services.OwnerReportRules.FallbackProfit(totalSales,
+                    _lastSaleLineFacts.Select(f => new NurMarketKassa.Services.OwnerReportRules.ProfitLine(f.Revenue, f.Cost, f.CostApprox, f.CostUnknown)), _lastFailedReceipts);
+                netProfit = fallback.Profit;
+                margin = fallback.MarginPercent;
+                approx = fallback.Approx && netProfit is not null;
+            }
+            var mark = approx ? "≈ " : "";
+            UpdateAnalyticsTiles(net, totalCount, avg, netProfit, approx); // 2026-11-19: плитки раздела «Аналитика»
             if (NetProfitText != null)
             {
-                NetProfitText.Text = $"{netProfit:N2} {Som}";
+                NetProfitText.Text = netProfit is { } np ? mark + MoneyText.Som(np) : _listPending && fallback != null ? "…" : "—";
                 MarkLoss(NetProfitText, netProfit < 0);
+                ToolTip.SetTip(NetProfitText, fallback is null ? null : FallbackProfitNote(fallback.UnknownRevenue, _lastFailedReceipts, fallback.MissingRevenue, netProfit is null));
             }
 
             if (MarginPercentText != null)
+                MarginPercentText.Text = margin is { } m ? $"{mark}{m:F1}%" : _listPending && fallback != null ? "…" : "—";
+
+            // 2026-12-22 (п. 3): без сервера и без своих продаж — шесть плиток «—», а не «0,00 сом»
+            if (_tilesUnknown)
             {
-                decimal margin = _serverSummary?.MarginPercent
-                    ?? (totalSales > 0 ? (netProfit / totalSales * 100) : 0);
-                MarginPercentText.Text = $"{margin:F1}%";
+                foreach (var t in new[] { TotalSalesText, TotalRefundsText, CashText, NonCashText, AvgReceiptText, ReceiptCountText })
+                    if (t != null)
+                        t.Text = "—";
             }
 
             // Расходы за период. 2026-10-20, живой аудит владельца (КРИТИЧНО): раньше — только изъятия из денежного ящика
             // этого компьютера (у программы владельца 0), и «Чистая прибыль» = валовой (+588 428 при −466 643 в «Прибыли и
             // деньгах»). Теперь — расходы NurCRM из того же отчёта сервера (pnl), см. FinanceWindow.ServerExpenses.cs.
-            ShowExpenses(netProfit);
+            ShowExpenses(netProfit, approx);
         }
 
         /// <summary>2026-10-18, ревью О3: прибыль в минусе (убыток) — красным (класс danger у sec-kpi-value), иначе цветом текста.</summary>
@@ -334,8 +360,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
             target.IsVisible = mixedSales > 0;
             target.Text = mixedSales > 0
-                ? Tr.T($"+ смешанная: {mixedSales:N2} сом", $"+ аралаш: {mixedSales:N2} сом", $"+ mixed: {mixedSales:N2} som",
-                    $"+ karışık: {mixedSales:N2} som", $"+ aralash: {mixedSales:N2} so'm")
+                ? Tr.T($"+ смешанная: {MoneyText.Som(mixedSales)}", $"+ аралаш: {MoneyText.Som(mixedSales)}", $"+ mixed: {MoneyText.Som(mixedSales)}",
+                    $"+ karışık: {MoneyText.Som(mixedSales)}", $"+ aralash: {MoneyText.Som(mixedSales)}")
                 : "";
             ToolTip.SetTip(target, Tr.T(
                 "Смешанная оплата (часть наличными, часть безналом) показана отдельно, как на сайте: сервер не хранит, какая часть чека была наличными.",
@@ -344,6 +370,33 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 "Karışık ödeme (bir kısmı nakit, bir kısmı nakitsiz) sitedeki gibi ayrı gösterilir: sunucu fişin ne kadarının nakit ödendiğini saklamaz.",
                 "Aralash to'lov (bir qismi naqd, bir qismi naqdsiz) saytdagidek alohida ko'rsatildi: server chekning qancha qismi naqd to'langanini saqlamaydi."));
         }
+
+        /// <summary>2026-12-23 (аудит владельца №7, п. 10): возвраты журнала этой кассы за период и внесения/изъятия ящика — прочитанные в фоне (ключ — период).</summary>
+        private (DateTime From, DateTime To, decimal Value)? _localReturnsCache;
+        private (DateTime From, DateTime To, (decimal Deposits, decimal Withdrawals) Value)? _cashOpsCache;
+
+        /// <summary>Возвраты журнала этой кассы (ShiftEventsStore) за [from; to] — чтение SQLite, звать из фона.</summary>
+        private static decimal ReadLocalReturns(DateTime from, DateTime to)
+        {
+            try
+            {
+                var events = ShiftEventsStore.TotalsBetween(from.Date.ToUniversalTime(), to.Date.AddDays(1).ToUniversalTime());
+                return events.TryGetValue(ShiftEventsStore.KindReturn, out var returned) ? (decimal)returned : 0m;
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Возвраты для показателей не прочитаны: {ex.Message}", "WARNING");
+                return 0m;
+            }
+        }
+
+        /// <summary>Возвраты журнала за текущий период: из фонового кэша; кэша для этого периода нет (редкий путь) — прочитать сейчас.</summary>
+        private decimal LocalReturns() =>
+            _localReturnsCache is { } c && c.From == _historyFrom && c.To == _historyTo ? c.Value : ReadLocalReturns(_historyFrom, _historyTo);
+
+        /// <summary>Внесения/изъятия ящика за показанный период: из фонового кэша, иначе — чтение сейчас.</summary>
+        private (decimal Deposits, decimal Withdrawals) CashOperationsShown() =>
+            _cashOpsCache is { } c && c.From == _displayFrom && c.To == _displayTo ? c.Value : CashOperationsForPeriod(_displayFrom, _displayTo);
 
         /// <summary>Внесения и изъятия из денежного ящика за период. Операции хранятся локально
         /// (сервер их не знает, см. ShiftCashOperationsStore), поэтому фильтруем по дате самой
@@ -524,18 +577,18 @@ namespace NurMarketKassa.AvaloniaHost.Views
             var sb = new System.Text.StringBuilder();
             // Выручка как на сайте и в плитках — без вычета удалений из корзины (это строки,
             // убранные до оплаты, а не возвраты); сравнение со вчера идёт по той же мерке.
-            sb.Append(Tr.T($"{periodLabel}: выручка {periodRevenue:N0} сом",
-                $"{periodLabel}: түшүм {periodRevenue:N0} сом",
-                $"{periodLabel}: revenue {periodRevenue:N0} som",
-                $"{periodLabel}: ciro {periodRevenue:N0} som",
-                $"{periodLabel}: tushum {periodRevenue:N0} so'm"));
+            sb.Append(Tr.T($"{periodLabel}: выручка {MoneyText.SomWhole(periodRevenue)}",
+                $"{periodLabel}: түшүм {MoneyText.SomWhole(periodRevenue)}",
+                $"{periodLabel}: revenue {MoneyText.SomWhole(periodRevenue)}",
+                $"{periodLabel}: ciro {MoneyText.SomWhole(periodRevenue)}",
+                $"{periodLabel}: tushum {MoneyText.SomWhole(periodRevenue)}"));
 
             if (prevPeriodRevenue is > 0)
             {
                 decimal changePercent = (periodRevenue - prevPeriodRevenue.Value) / prevPeriodRevenue.Value * 100;
                 var up = changePercent >= 0;
                 var pct = Math.Abs(changePercent).ToString("F0");
-                var prev = prevPeriodRevenue.Value.ToString("N0");
+                var prev = MoneyText.SomWhole(prevPeriodRevenue.Value).Replace(" " + MoneyText.Currency, ""); // 2026-12-23 (аудит владельца №5, дизайн): деньги — общим форматом MoneyText
                 sb.Append(Tr.T($", это на {pct}% {(up ? "больше" : "меньше")}, чем за {compareLabel} ({prev} сом)",
                     $", бул {compareLabel} ({prev} сом) караганда {pct}% {(up ? "көп" : "аз")}",
                     $", {(up ? "up" : "down")} {pct}% from {compareLabel} ({prev} som)",
@@ -545,17 +598,20 @@ namespace NurMarketKassa.AvaloniaHost.Views
             sb.Append('.');
 
             if (topProduct is not null)
-                sb.Append(Tr.T($" Лучше всего продавался «{topProduct.Name}» ({topProduct.Qty} шт).",
-                    $" Эң көп сатылганы — «{topProduct.Name}» ({topProduct.Qty} даана).",
-                    $" Best seller: “{topProduct.Name}” ({topProduct.Qty} pcs).",
-                    $" En çok satan: «{topProduct.Name}» ({topProduct.Qty} adet).",
-                    $" Eng ko'p sotilgani — «{topProduct.Name}» ({topProduct.Qty} dona)."));
+            {
+                var topUnit = UnitOf(topProduct.Name); // 2026-12-21: единица товара (кг/шт.), а не всегда «шт»
+                sb.Append(Tr.T($" Лучше всего продавался «{topProduct.Name}» ({NurMarketKassa.Services.MoneyText.Qty(topProduct.Qty)} {topUnit}).",
+                    $" Эң көп сатылганы — «{topProduct.Name}» ({NurMarketKassa.Services.MoneyText.Qty(topProduct.Qty)} {topUnit}).",
+                    $" Best seller: “{topProduct.Name}” ({NurMarketKassa.Services.MoneyText.Qty(topProduct.Qty)} {topUnit}).",
+                    $" En çok satan: «{topProduct.Name}» ({NurMarketKassa.Services.MoneyText.Qty(topProduct.Qty)} {topUnit}).",
+                    $" Eng ko'p sotilgani — «{topProduct.Name}» ({NurMarketKassa.Services.MoneyText.Qty(topProduct.Qty)} {topUnit})."));
+            }
 
-            sb.Append(Tr.T($" Чеков — {receiptCount}, средний чек — {avgCheck:N0} сом.",
-                $" Чектер — {receiptCount}, орточо чек — {avgCheck:N0} сом.",
-                $" Receipts: {receiptCount}, average receipt: {avgCheck:N0} som.",
-                $" Fiş sayısı: {receiptCount}, ortalama fiş: {avgCheck:N0} som.",
-                $" Cheklar — {receiptCount}, o'rtacha chek — {avgCheck:N0} so'm."));
+            sb.Append(Tr.T($" Чеков — {receiptCount}, средний чек — {MoneyText.SomWhole(avgCheck)}.",
+                $" Чектер — {receiptCount}, орточо чек — {MoneyText.SomWhole(avgCheck)}.",
+                $" Receipts: {receiptCount}, average receipt: {MoneyText.SomWhole(avgCheck)}.",
+                $" Fiş sayısı: {receiptCount}, ortalama fiş: {MoneyText.SomWhole(avgCheck)}.",
+                $" Cheklar — {receiptCount}, o'rtacha chek — {MoneyText.SomWhole(avgCheck)}."));
 
             if (busiestHour is not null)
                 sb.Append(Tr.T($" Самое активное время — {busiestHour.Hour}:00–{busiestHour.Hour + 1}:00.",
@@ -576,9 +632,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
         /// <summary>2026-11-06 (В11, Д4-27): за период без продаж — одна плашка вверху («За сегодня продаж нет · Показать неделю»), пустые графики ниже сворачиваются
         /// до строки (см. Update*Chart). Пока список чеков ещё грузится, плашки нет — «нет продаж» пока не известно.</summary>
-        private void UpdateEmptyPeriodBar(List<SaleItem> sales)
+        private void UpdateEmptyPeriodBar(int salesCount)
         {
-            var show = sales.Count == 0 && !_listPending;
+            var show = salesCount == 0 && !_listPending;
             EmptyPeriodBar.IsVisible = show;
             if (!show)
                 return;
@@ -601,9 +657,54 @@ namespace NurMarketKassa.AvaloniaHost.Views
             QuickDate_Click(week, new RoutedEventArgs());
         }
 
-        private void UpdateCharts(List<SaleItem> sales)
+        /// <summary>2026-12-24 (аудит владельца №12, п. 8): что нужно графикам — уже сгруппировано: продажи без долга, сжатые до «день + час + способ оплаты»
+        /// (сумма), дни (сумма и число чеков), продано в долг. Считается без интерфейса — для большого списка (до 50 000 чеков) в фоне.</summary>
+        internal sealed record ChartInput(int SalesCount, List<SaleItem> Compact, List<(DateTime Date, decimal Total, int Count)> Days, decimal DebtOutside)
         {
-            UpdateEmptyPeriodBar(sales);
+            internal static ChartInput Build(List<SaleItem> sales)
+            {
+                static bool IsDebt(string method) => string.Equals(method?.Trim(), "debt", StringComparison.OrdinalIgnoreCase);
+                var debtOutside = 0m;
+                var buckets = new Dictionary<(DateTime Day, int Hour, string Method), decimal>();
+                var days = new Dictionary<DateTime, (decimal Total, int Count)>();
+                foreach (var s in sales)
+                {
+                    if (IsDebt(s.PaymentMethod))
+                    {
+                        debtOutside += s.TotalAmount;
+                        continue;
+                    }
+                    var key = (s.CreatedAt.Date, s.CreatedAt.Hour, s.PaymentMethod ?? "");
+                    buckets[key] = buckets.GetValueOrDefault(key) + s.TotalAmount;
+                    var d = days.GetValueOrDefault(s.CreatedAt.Date);
+                    days[s.CreatedAt.Date] = (d.Total + s.TotalAmount, d.Count + 1);
+                }
+                var compact = buckets.Select(kv => new SaleItem { CreatedAt = kv.Key.Day.AddHours(kv.Key.Hour), PaymentMethod = kv.Key.Method, TotalAmount = kv.Value }).ToList();
+                return new ChartInput(sales.Count, compact, days.OrderBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value.Total, kv.Value.Count)).ToList(), debtOutside);
+            }
+        }
+
+        /// <summary>2026-12-24 (аудит владельца №12, п. 8): с какого числа чеков группировка — в фоне (меньше — быстрее на месте, без переключения потоков).</summary>
+        private const int BackgroundGroupingFrom = 2000;
+        private int _chartsVersion;
+        private int _historyVersion;
+
+        /// <summary>2026-12-24 (аудит владельца №12, п. 8): группировки «Финансов» по списку до 50 000 чеков шли в потоке интерфейса (десятки–сотни мс на «Месяце»).
+        /// Теперь — в фоне; интерфейс только рисует готовое. Пока считалось, пришёл новый список — старый результат не рисуется.</summary>
+        private async Task UpdateChartsAsync(List<SaleItem> sales)
+        {
+            var version = ++_chartsVersion;
+            var input = sales.Count >= BackgroundGroupingFrom
+                ? await Task.Run(() => ChartInput.Build(sales)).ConfigureAwait(true)
+                : ChartInput.Build(sales);
+            if (version != _chartsVersion)
+                return;
+            UpdateCharts(input);
+        }
+
+        private void UpdateCharts(ChartInput input)
+        {
+            UpdateEmptyPeriodBar(input.SalesCount);
             // 2026-09-29, стресс-тест: список обрезан (см. _salesListTruncated) — оплаты и выручка по
             // дням берутся из сводки сервера (как плитки), иначе графики молча показывали бы только
             // последние 50 000 чеков. По часам и число продаж по дням сервер не отдаёт — они по
@@ -612,10 +713,12 @@ namespace NurMarketKassa.AvaloniaHost.Views
             // чеков полоса строилась по списку: наличные 1 818 967 против 1 819 353, «долг 672» среди способов, сумма
             // 1 979 868 ≠ выручке 1 979 195). Теперь способы оплаты всегда из сводки сервера, как «Сводка» (charts.payment_methods
             // того же отчёта), продажи в долг — не способ оплаты: отдельной строкой «в долг, не входит в выручку».
-            var payments = PaymentsForCharts(sales, out var debtOutside);
+            var payments = PaymentsForCharts(input);
+            var debtOutside = input.DebtOutside;
             // 2026-10-24 (аудит, круг 8, С-4): столбики по дням/часам и тренды — без продаж в долг (как плитка «Выручка»
             // и полоса способов оплаты); раньше «Сегодня» показывало 29 вместо 15 (долг входил в столбик).
-            var revenueSales = sales.Where(s => !string.Equals(s.PaymentMethod?.Trim(), "debt", StringComparison.OrdinalIgnoreCase)).ToList();
+            // 2026-12-24 (аудит владельца №12, п. 8): уже без долга и сжато до «день + час + способ» (ChartInput)
+            var revenueSales = input.Compact;
             if ((_salesListTruncated || _listPending) && _serverSummary is { Revenue: not null } summary)
             {
                 var byDay = summary.ByDay
@@ -625,23 +728,37 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 UpdateDailyRevenueChart(byDay);
                 UpdateHourlyRevenueChart(revenueSales);
                 UpdatePaymentSplitPie(payments);
-                UpdateRevenueTrendCharts(revenueSales);
+                UpdateRevenueTrendCharts(input.Days);
                 return;
             }
 
             UpdatePaymentSplitChart(payments, debtOutside);
-            UpdateDailyRevenueChart(revenueSales);
+            // 2026-12-22 (аудит 22.12, п. 4 топа): «Выручка по дням» — из того же отчёта сервера, что плитка «Выручка» (с погашенным долгом, как у сервера), а не по чекам
+            // без способа «debt»: иначе сумма столбиков расходилась с плиткой. Сервер по дням не прислал — по чекам, как раньше (подпись DailyRevenueNote — «без продаж в долг»).
+            if (_serverSummary is { Revenue: not null, ByDay.Count: > 0 } server)
+            {
+                UpdateDailyRevenueChart(server.ByDay.Select(d => new SaleItem { CreatedAt = d.Day, TotalAmount = d.Revenue }).ToList());
+                DailyRevenueNote.Text = DailyFromServerNote(server.RepaidDebtInRevenue);
+            }
+            else
+                UpdateDailyRevenueChart(revenueSales);
             UpdateHourlyRevenueChart(revenueSales);
             UpdatePaymentSplitPie(payments);
-            UpdateRevenueTrendCharts(revenueSales);
+            UpdateRevenueTrendCharts(input.Days);
         }
+
+        /// <summary>2026-12-22: подпись графика «Выручка по дням», когда он из отчёта сервера — сходится с плиткой «Выручка».</summary>
+        internal static string DailyFromServerNote(decimal repaidDebt) => repaidDebt > 0m
+            ? Tr.T("как плитка «Выручка»: по данным сервера, с погашенным долгом", "«Түшүм» плиткасындай: сервердин маалыматы боюнча, төлөнгөн карыз менен",
+                "same as the “Revenue” tile: server data, including repaid credit", "«Ciro» kutucuğu gibi: sunucu verisi, ödenen veresiye dahil", "«Tushum» plitkasi kabi: server ma'lumoti, to'langan qarz bilan")
+            : Tr.T("как плитка «Выручка»: по данным сервера, без продаж в долг", "«Түшүм» плиткасындай: сервердин маалыматы боюнча, карызга сатуусуз",
+                "same as the “Revenue” tile: server data, excluding sales on credit", "«Ciro» kutucuğu gibi: sunucu verisi, veresiye satışlar hariç", "«Tushum» plitkasi kabi: server ma'lumoti, qarzga sotuvlarsiz");
 
         /// <summary>2026-10-20: суммы по способам оплаты для полосы и круговой — из сводки сервера (как «Сводка»), без продаж
         /// в долг; без сервера — по загруженным чекам, тоже без долга. debtOutside — продано в долг за период (по чекам).</summary>
-        private List<SaleItem> PaymentsForCharts(List<SaleItem> sales, out decimal debtOutside)
+        private List<SaleItem> PaymentsForCharts(ChartInput input)
         {
             static bool IsDebt(string method) => string.Equals(method?.Trim(), "debt", StringComparison.OrdinalIgnoreCase);
-            debtOutside = sales.Where(s => IsDebt(s.PaymentMethod)).Sum(s => s.TotalAmount);
             if (_serverSummary is { Revenue: not null } summary && summary.PaymentTotals.Count > 0)
             {
                 return summary.PaymentTotals
@@ -650,7 +767,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     .ToList();
             }
 
-            return sales.Where(s => !IsDebt(s.PaymentMethod)).ToList();
+            return input.Compact; // 2026-12-24 (аудит владельца №12, п. 8): уже без долга (ChartInput)
         }
 
         private void UpdatePaymentSplitPie(List<SaleItem> sales)
@@ -671,13 +788,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
         /// <summary>Линейная (тренд), с областями (накопительно) и комбинированная (выручка +
         /// кол-во продаж) диаграммы по дням — на тех же дневных данных, что уже строит
         /// UpdateDailyRevenueChart, просто ещё двумя способами показа.</summary>
-        private void UpdateRevenueTrendCharts(List<SaleItem> sales)
+        private void UpdateRevenueTrendCharts(List<(DateTime Date, decimal Total, int Count)> byDay)
         {
-            var byDay = sales
-                .GroupBy(s => s.CreatedAt.Date)
-                .Select(g => new { Date = g.Key, Total = g.Sum(s => s.TotalAmount), Count = g.Count() })
-                .OrderBy(x => x.Date)
-                .ToList();
+            // 2026-12-24 (аудит владельца №12, п. 8): дни уже сгруппированы в фоне (ChartInput.Days)
 
             // 2026-10-19, этап О10 (аудит: «за «Сегодня» графики-тренды из одной точки — пустые без подсказки»): тренд из одного
             // дня не построить — вместо пустых графиков подсказка выбрать неделю или месяц.
@@ -726,12 +839,24 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
         /// <summary>Подписи валюты и единиц на экране — на языке интерфейса.</summary>
         /// <summary>2026-10-22 (аудит 1.17.59, П-З): подписи сумм на графиках — целые без копеек, дробные с копейками (было округление до целых: 756 против 755,50 в «Продажах»).</summary>
-        private static string AmtText(decimal v) => v == Math.Round(v) ? v.ToString("N0") : v.ToString("N2");
-        private static string AmtText(double v) => v == Math.Round(v) ? v.ToString("N0") : v.ToString("N2");
+        // 2026-12-23 (аудит владельца №5, дизайн): деньги — общим форматом MoneyText (без валюты: её дописывает вызывающий)
+        private static string AmtText(decimal v) => v == decimal.Truncate(v) ? MoneyText.Count((long)v) : MoneyText.Amount(v); // 2026-12-24 (аудит владельца №12, п. 3): проверка «целое ли» — без округления
+        // 2026-12-24 (аудит владельца №9, п. 10): вариант AmtText(double) убран — подписи сумм графиков только из decimal (высота столбца в double — отдельно)
 
         private static string Som => Tr.T("сом", "сом", "som", "som", "so'm");
         private static string Pcs => Tr.T("шт.", "даана", "pcs", "adet", "dona");
         private static string Kg => Tr.T("кг", "кг", "kg", "kg", "kg");
+
+        /// <summary>2026-12-21 (проверка 2): единица количества товара по названию из каталога кассы — весовой «кг», иначе «шт.» (раньше всегда «шт»: 0,4 кг писалось «0,4 шт»). Товара нет в каталоге — «шт.».</summary>
+        private static string UnitOf(string? productName)
+        {
+            if (string.IsNullOrWhiteSpace(productName))
+                return Pcs;
+            foreach (var p in CatalogCacheService.Products)
+                if (p.MustWeigh && string.Equals(p.Title, productName, StringComparison.OrdinalIgnoreCase))
+                    return Kg;
+            return Pcs;
+        }
 
         // 2026-11-13 (Д-5): internal — те же названия способов оплаты берут «Продажи» (была вторая копия со словом «Перевод»).
         internal static string NormalizePaymentMethodLabel(string method)
@@ -748,7 +873,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 "debt" => Tr.T("Долг", "Карыз", "Debt", "Borç", "Qarz"),
                 // 2026-10-06: обмен и предоплата — сервер пишет «offset»; было «Offset» по-английски.
                 "offset" => Tr.T("Зачёт", "Эсепке алуу", "Offset", "Mahsup", "Hisobga olish"),
-                _ when key.Contains("нал") => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
+                _ when NurMarketKassa.Core.Application.PaymentMethodCode.IsCash(key) => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
                 _ => char.ToUpperInvariant(method![0]) + method[1..],
             };
         }
@@ -773,10 +898,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
             {
                 // 2026-11-06 (В11, Д4-27): серая полоса-заглушка убрана — остаётся одна строка «Нет данных».
                 PaymentSplitBar.IsVisible = false;
-                PaymentLegend.Children.Add(new TextBlock
+                PaymentLegend.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontMicro")
                 {
                     Text = Tr.T("Нет данных за выбранный период", "Тандалган мезгил боюнча маалымат жок", "No data for the selected period", "Seçilen dönem için veri yok", "Tanlangan davr uchun ma'lumot yo'q"),
-                    FontSize = 12,
                     Foreground = ThemeInk.Soft,
                 });
                 return;
@@ -796,18 +920,18 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 {
                     Background = Brush.Parse(color),
                     CornerRadius = new CornerRadius(isFirst ? 6 : 0, isLast ? 6 : 0, isLast ? 6 : 0, isFirst ? 6 : 0),
-                    [ToolTip.TipProperty] = $"{entry.Label}: {entry.Total:N2} {Som} ({entry.Total / total * 100:N0}%)",
+                    [ToolTip.TipProperty] = $"{entry.Label}: {MoneyText.Som(entry.Total)} ({MoneyText.Percent(entry.Total / total * 100)})", // 2026-12-24 (аудит владельца №12, п. 10): процент по правилу языка
                 };
+                NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.TapShowsTip(segment); // 2026-12-24 (аудит владельца №11, п. 5): сумма и доля способа оплаты — и касанием (сенсор)
                 Grid.SetColumn(segment, i);
                 PaymentSplitBar.Children.Add(segment);
 
                 var pct = entry.Total / total * 100;
-                var legendItem = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                var legendItem = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 20, 4) }; // 2026-12-23: отступ вместо Spacing — легенда теперь WrapPanel
                 legendItem.Children.Add(new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(2), Background = Brush.Parse(color) });
-                legendItem.Children.Add(new TextBlock
+                legendItem.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontMicro")
                 {
-                    Text = $"{entry.Label}: {AmtText(entry.Total)} {Som} ({pct:N1}%)",
-                    FontSize = 12,
+                    Text = $"{entry.Label}: {AmtText(entry.Total)} {Som} ({MoneyText.Percent(pct, 1)})", // 2026-12-24 (аудит владельца №12, п. 10): процент по правилу языка
                     Foreground = ThemeInk.Soft,
                 });
                 PaymentLegend.Children.Add(legendItem);
@@ -816,14 +940,13 @@ namespace NurMarketKassa.AvaloniaHost.Views
             // 2026-10-20: аудит владельца — продажа в долг не оплачена и в выручку не входит; сумма способов выше = выручке.
             if (debtOutside > 0m)
             {
-                PaymentLegend.Children.Add(new TextBlock
+                PaymentLegend.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontMicro")
                 {
-                    Text = Tr.T($"Ещё в долг: {debtOutside:N0} сом — в выручку не входит, пока клиент не оплатит",
-                        $"Дагы карызга: {debtOutside:N0} сом — кардар төлөмөйүнчө түшүмгө кирбейт",
-                        $"Also on credit: {debtOutside:N0} som — not in revenue until the customer pays",
-                        $"Ayrıca veresiye: {debtOutside:N0} som — müşteri ödeyene kadar ciroya dahil değil",
-                        $"Yana qarzga: {debtOutside:N0} so'm — mijoz to'lamaguncha tushumga kirmaydi"),
-                    FontSize = 12,
+                    Text = Tr.T($"Ещё в долг: {MoneyText.SomWhole(debtOutside)} — в выручку не входит, пока клиент не оплатит",
+                        $"Дагы карызга: {MoneyText.SomWhole(debtOutside)} — кардар төлөмөйүнчө түшүмгө кирбейт",
+                        $"Also on credit: {MoneyText.SomWhole(debtOutside)} — not in revenue until the customer pays",
+                        $"Ayrıca veresiye: {MoneyText.SomWhole(debtOutside)} — müşteri ödeyene kadar ciroya dahil değil",
+                        $"Yana qarzga: {MoneyText.SomWhole(debtOutside)} — mijoz to'lamaguncha tushumga kirmaydi"),
                     Foreground = ThemeInk.Soft,
                     TextWrapping = TextWrapping.Wrap,
                 });
@@ -841,10 +964,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
             if (sales.Count == 0)
             {
-                HourlyRevenueBars.Children.Add(new TextBlock
+                HourlyRevenueBars.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontMicro")
                 {
                     Text = Tr.T("Нет данных за выбранный период", "Тандалган мезгил боюнча маалымат жок", "No data for the selected period", "Seçilen dönem için veri yok", "Tanlangan davr uchun ma'lumot yo'q"),
-                    FontSize = 12,
                     Foreground = ThemeInk.Soft,
                     VerticalAlignment = VerticalAlignment.Bottom,
                     Margin = new Thickness(4, 0, 0, 8),
@@ -876,16 +998,16 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     Width = barWidth,
                     Height = barHeight,
                     // 2026-10-19, этап О10: столбцы — цветом текста темы, как «Выручка за 7 дней» на Сводке (были синие и оранжевые).
-                    Background = value > 0 ? (this.FindResource("BrushText") as IBrush ?? Brush.Parse("#3B82F6")) : Brushes.LightGray,
+                    Background = value > 0 ? ThemeInk.Brush("BrushText", ThemeInk.Soft) : ThemeInk.Brush("BrushBorder", ThemeInk.Soft), // 2026-12-23 (аудит владельца №6, дизайн): цвета — из темы, без зашитых
                     CornerRadius = new CornerRadius(3, 3, 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Center,
-                    [ToolTip.TipProperty] = $"{hour:00}:00 — {value:N2} {Som}",
+                    [ToolTip.TipProperty] = $"{hour:00}:00 — {MoneyText.Som(value)}",
                 };
+                NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.TapShowsTip(hourBar); // 2026-12-24 (аудит владельца №11, п. 5): сумма часа — и касанием
                 column.Children.Add(value > 0 ? BarChartRenderer.StyleSeriesBar(hourBar, this, bestHours.Contains(hour), worstHours.Contains(hour), false) : hourBar);
-                column.Children.Add(new TextBlock
+                column.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontMicro")
                 {
                     Text = $"{hour:00}",
-                    FontSize = 12,
                     Foreground = ThemeInk.Soft,
                     HorizontalAlignment = HorizontalAlignment.Center,
                 });
@@ -915,10 +1037,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
             DailyRevenueBars.Height = byDay.Count == 0 ? double.NaN : 150; // 2026-11-06 (В11, Д4-27): пустой график — одна строка, а не рамка 150 px
             if (byDay.Count == 0)
             {
-                DailyRevenueBars.Children.Add(new TextBlock
+                DailyRevenueBars.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontMicro")
                 {
                     Text = Tr.T("Нет данных за выбранный период", "Тандалган мезгил боюнча маалымат жок", "No data for the selected period", "Seçilen dönem için veri yok", "Tanlangan davr uchun ma'lumot yo'q"),
-                    FontSize = 12,
                     Foreground = ThemeInk.Soft,
                     VerticalAlignment = VerticalAlignment.Bottom,
                     Margin = new Thickness(4, 0, 0, 8),
@@ -946,10 +1067,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     VerticalAlignment = VerticalAlignment.Bottom,
                     Spacing = 4,
                 };
-                column.Children.Add(new TextBlock
+                column.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontMicro")
                 {
-                    Text = day.Total > 0 ? $"{day.Total:N0}" : "",
-                    FontSize = 12,
+                    Text = day.Total > 0 ? MoneyText.Whole(day.Total) : "", // 2026-12-24 (аудит владельца №12, п. 3): целые сомы «от нуля», как подсказка и «Сводка» (было к чётному)
                     Foreground = ThemeInk.Soft,
                     HorizontalAlignment = HorizontalAlignment.Center,
                 });
@@ -957,16 +1077,16 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 {
                     Width = barWidth,
                     Height = barHeight,
-                    Background = this.FindResource("BrushText") as IBrush ?? Brush.Parse("#F59E0B"), // 2026-10-19, этап О10: как на Сводке
+                    Background = ThemeInk.Brush("BrushText", ThemeInk.Soft), // 2026-10-19, этап О10: как на Сводке; 2026-12-23: без зашитого запасного цвета
                     CornerRadius = new CornerRadius(4, 4, 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Center,
-                    [ToolTip.TipProperty] = $"{day.Date:dd.MM.yyyy}: {day.Total:N2} {Som}",
+                    [ToolTip.TipProperty] = $"{day.Date:dd.MM.yyyy}: {MoneyText.Som(day.Total)}",
                 };
+                NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.TapShowsTip(dayBar); // 2026-12-24 (аудит владельца №11, п. 5): сумма дня — и касанием
                 column.Children.Add(BarChartRenderer.StyleSeriesBar(dayBar, this, bestDays.Contains(dayIndex), worstDays.Contains(dayIndex), isToday));
-                column.Children.Add(new TextBlock
+                column.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontMicro")
                 {
                     Text = day.Date.ToString("dd.MM"),
-                    FontSize = 12,
                     Foreground = ThemeInk.Soft,
                     HorizontalAlignment = HorizontalAlignment.Center,
                 });
@@ -980,12 +1100,25 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 DailyRevenueLegend.Children.Add(dayLegend);
         }
 
-        private void UpdateHistory(List<SaleItem> sales, List<RefundItem> refunds)
+        /// <summary>2026-12-24 (аудит владельца №12, п. 8): строки «Истории» (до 50 000 чеков + возвраты) собираются и сортируются в фоне, интерфейс только заполняет список.</summary>
+        private async Task UpdateHistoryAsync(List<SaleItem> sales, List<RefundItem> refunds)
         {
+            var version = ++_historyVersion;
+            var rows = sales.Count + refunds.Count >= BackgroundGroupingFrom
+                ? await Task.Run(() => BuildHistoryRows(sales, refunds)).ConfigureAwait(true)
+                : BuildHistoryRows(sales, refunds);
+            if (version != _historyVersion)
+                return;
             // 2026-09-29: одна перерисовка на весь список (см. UpdateCollections); выход из
             // DeferRefresh сам обновляет представление, отдельный Refresh больше не нужен.
             using var batch = HistoryView.DeferRefresh();
             _history.Clear();
+            foreach (var row in rows)
+                _history.Add(row);
+        }
+
+        private static List<HistoryItem> BuildHistoryRows(List<SaleItem> sales, List<RefundItem> refunds)
+        {
             // 2026-10-20, доработка аудита владельца: продажи и возвраты — одной лентой по времени (новые сверху). Раньше
             // возвраты добавлялись в конец списка, после всех продаж периода, и их не было видно рядом с их временем.
             var rows = new List<HistoryItem>();
@@ -1009,13 +1142,14 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     Id = string.IsNullOrEmpty(r.SaleId) ? r.Id : r.SaleId,
                     CreatedAt = r.CreatedAt,
                     Type = string.IsNullOrEmpty(r.Kind) ? Tr.T("Возврат", "Кайтаруу", "Return", "İade", "Qaytarish") : r.Kind,
-                    ReceiptNumber = string.IsNullOrEmpty(r.ReceiptNumber) ? r.ProductName : $"{r.ReceiptNumber} · {r.ProductName}",
+                    // 2026-12-24 (аудит владельца №9, п. 10): причина / «кто удалил» — в колонке чека (широкая), а не в колонке «Оплата»: там ей не место
+                    ReceiptNumber = (string.IsNullOrEmpty(r.ReceiptNumber) ? r.ProductName : $"{r.ReceiptNumber} · {r.ProductName}")
+                        + (string.IsNullOrWhiteSpace(r.DeletedBy) || r.DeletedBy == "—" ? "" : " · " + r.DeletedBy),
                     TotalAmount = -Math.Abs(r.TotalAmount),
-                    PaymentMethod = string.IsNullOrWhiteSpace(r.DeletedBy) ? "—" : r.DeletedBy
+                    PaymentMethod = "—"
                 });
             }
-            foreach (var row in rows.OrderByDescending(x => x.CreatedAt))
-                _history.Add(row);
+            return rows.OrderByDescending(x => x.CreatedAt).ToList();
         }
 
         // Детали чека (popup)
@@ -1059,8 +1193,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     {
                         items.Add($"• {CartDisplayHelper.ItemName(line)} — " +
                                   $"{CartDisplayHelper.LineQuantity(line)} × " +
-                                  $"{CartDisplayHelper.UnitPrice(line):N2} = " +
-                                  $"{CartDisplayHelper.LineTotal(line):N2}");
+                                  $"{MoneyText.Amount(CartDisplayHelper.UnitPrice(line))} = " +
+                                  $"{MoneyText.SomFromText(CartDisplayHelper.LineTotal(line))}"); // 2026-12-23 (аудит владельца №5, дизайн): деньги — общим форматом MoneyText
                     }
                 }
                 catch
@@ -1076,7 +1210,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                                 CartDisplayHelper.LineTotal(line), NumberStyles.Number, CultureInfo.InvariantCulture, out var lt)
                                 ? lt
                                 : 0;
-                            items.Add($"• {name} — {qty} × {price:N2} = {total:N2}");
+                            items.Add($"• {name} — {qty} × {MoneyText.Amount(price)} = {MoneyText.Amount(total)}");
                         }
                     }
                 }
@@ -1124,6 +1258,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private void Kpi_PointerPressed(object? sender, PointerPressedEventArgs e)
         {
             if (sender is not Border { Tag: string tile })
+                return;
+            // 2026-12-24 (аудит владельца №12, п. 6): касание серой строки-пояснения под суммой показывает пояснение (HintButton.TapShowsTip), а не открывает список чеков
+            if (e.Source is TextBlock note && (ReferenceEquals(note, NonCashBreakdownText) || ReferenceEquals(note, FinLanNote)))
                 return;
             // 2026-10-05, владелец (телефон): «зависла в продажах — нажатие на подробнее». Окно открывалось
             // синхронно прямо из нажатия пальца; на Android ожидание окна — вложенный цикл, и пока обработчик
@@ -1346,43 +1483,11 @@ namespace NurMarketKassa.AvaloniaHost.Views
             await LoadDataAsync(from, to);
         }
 
-        // Работа с кассовой историей
-        private static List<CashSessionEntry> LoadCashHistoryFromDisk()
-        {
-            try
-            {
-                // 2026-10-29 (аварийный аудит, п. 7): битый файл — из копии .bak (AtomicFile), а не молча «пусто».
-                var text = AtomicFile.ReadAllText(CashHistoryFilePath);
-                if (text is not null)
-                    return JsonSerializer.Deserialize<List<CashSessionEntry>>(text)
-                           ?? new List<CashSessionEntry>();
-            }
-            catch (Exception ex)
-            {
-                PosLogger.Log($"Cash history load failed: {ex.GetType().Name}", "WARNING");
-            }
-            return new List<CashSessionEntry>();
-        }
-
-        private static void SaveCashHistoryToDisk(IEnumerable<CashSessionEntry> entries)
-        {
-            try
-            {
-                var dir = Path.GetDirectoryName(CashHistoryFilePath);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                    Directory.CreateDirectory(dir);
-                AtomicFile.WriteAllText(CashHistoryFilePath, JsonSerializer.Serialize(entries, new JsonSerializerOptions { WriteIndented = false })); // 2026-10-29: атомарно, с копией .bak
-            }
-            catch (Exception ex)
-            {
-                PosLogger.Log($"Cash history save failed: {ex.GetType().Name}", "WARNING");
-            }
-        }
-
         private async void Refresh_Click(object sender, RoutedEventArgs e)
         {
             // 2026-09-29: «Обновить» — всегда свежие цифры сервера, мимо короткого кэша отчётов.
             NurMarketKassa.Services.Api.SalesApiService.InvalidateReportCache();
+            NurMarketKassa.Services.CategoryAnalyticsData.InvalidateCache(); // 2026-12-22: и отчёт «По категориям»
             _seasonalityLoaded = false;
             await LoadDataAsync(_historyFrom, _historyTo, forceRefresh: true);
         }
@@ -1433,6 +1538,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
             /// удаления позиции из корзины на практике не бывает, так что это безопасный признак
             /// "время неизвестно", а не настоящая полночь.</summary>
             public string TimeDisplay => CreatedAt.TimeOfDay == TimeSpan.Zero ? "—" : CreatedAt.ToString("HH:mm");
+            /// <summary>2026-12-24 (аудит владельца №12, п. 10): дата и время одной колонкой таблицы «Возвраты» («24.12 18:52»; время неизвестно — только дата).</summary>
+            public string DateTimeDisplay => CreatedAt.ToString("dd.MM", System.Globalization.CultureInfo.InvariantCulture)
+                + (CreatedAt.TimeOfDay == TimeSpan.Zero ? "" : " " + CreatedAt.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
             public string ReceiptNumber { get; set; } = "";
             public decimal TotalAmount { get; set; }
             /// <summary>2026-09-30: возврат с сервера — сумма точная, есть чек и вид (полный/частичный).
@@ -1440,7 +1548,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             public bool IsExact { get; set; }
             public string SaleId { get; set; } = "";
             public string Kind { get; set; } = "";
-            public string AmountDisplay => (IsExact ? "" : "≈") + TotalAmount.ToString("N2", CultureInfo.CurrentCulture) + " " + NurMarketKassa.Services.MoneyText.Currency; // 2026-11-01 (Д2-04): валюта на языке интерфейса
+            public string AmountDisplay => (IsExact ? "" : "≈") + NurMarketKassa.Services.MoneyText.Som(TotalAmount); // 2026-11-01 (Д2-04): валюта на языке интерфейса
             public string Reason { get; set; } = "";
             /// <summary>2026-11-13 (Л-5): кассир, оформивший возврат (как его отдаёт сервер) — сводка «по кассирам».</summary>
             public string Cashier { get; set; } = "";

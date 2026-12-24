@@ -37,27 +37,8 @@ public partial class OwnerShellWindow
         _yesterdayLoading = true;
         try
         {
-            var list = new List<(TimeSpan At, double Total)>();
-            for (var page = 1; page <= 20; page++)
-            {
-                var batch = await App.SalesApi.PosSalesListAsync(page, 500, null, ct, day, day.AddDays(1)).ConfigureAwait(true);
-                foreach (var s in batch)
-                {
-                    if (s.TryGetProperty("status", out var st) && string.Equals(st.GetString(), "canceled", StringComparison.OrdinalIgnoreCase))
-                        continue;
-                    if (!s.TryGetProperty("created_at", out var at) || at.ValueKind != JsonValueKind.String
-                        || !DateTimeOffset.TryParse(at.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var created)
-                        || created.LocalDateTime.Date != day)
-                        continue;
-                    var total = s.TryGetProperty("total", out var t)
-                                && double.TryParse(t.ValueKind == JsonValueKind.String ? t.GetString() : t.GetRawText(), NumberStyles.Any, CultureInfo.InvariantCulture, out var v)
-                        ? v
-                        : 0;
-                    list.Add((created.LocalDateTime.TimeOfDay, total));
-                }
-                if (batch.Count < 500)
-                    break;
-            }
+            // 2026-12-24 (аудит владельца №12, п. 8): страницы (до 20 × 500 чеков) качаются и разбираются в фоне; в поток интерфейса — только готовый список
+            var list = await Task.Run(() => ReadYesterdaySalesAsync(day, ct), ct).ConfigureAwait(true);
             _yesterdaySales = list;
             _yesterdayLoadedFor = day;
             PosLogger.Log($"Owner app: «к вчера на это время» — вчерашних чеков {list.Count}.", "UI");
@@ -73,5 +54,30 @@ public partial class OwnerShellWindow
         {
             _yesterdayLoading = false;
         }
+    }
+
+    /// <summary>2026-12-24 (аудит владельца №12, п. 8): вчерашние чеки (время по часам ПК и сумма) — без потока интерфейса.</summary>
+    private static async Task<List<(TimeSpan At, double Total)>> ReadYesterdaySalesAsync(DateTime day, CancellationToken ct)
+    {
+        var list = new List<(TimeSpan At, double Total)>();
+        for (var page = 1; page <= 20; page++)
+        {
+            var batch = await App.SalesApi.PosSalesListAsync(page, 500, null, ct, day, day.AddDays(1)).ConfigureAwait(false);
+            foreach (var s in batch)
+            {
+                if (s.TryGetProperty("status", out var st) && string.Equals(st.GetString(), "canceled", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!s.TryGetProperty("created_at", out var at) || at.ValueKind != JsonValueKind.String
+                    || !DateTimeOffset.TryParse(at.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var created)
+                    || created.LocalDateTime.Date != day)
+                    continue;
+                // 2026-12-24 (аудит владельца №9, п. 1): общий разбор денег (NumberStyles.Any превращал «450,5» в 4505); здесь нужна только доля — double
+                var total = (double)OwnerJsonMoney.Num(s, "total");
+                list.Add((created.LocalDateTime.TimeOfDay, total));
+            }
+            if (batch.Count < 500)
+                break;
+        }
+        return list;
     }
 }

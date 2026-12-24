@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using NurMarketKassa.Services;
@@ -13,20 +13,21 @@ namespace NurMarketKassa.AvaloniaHost.Services;
 public static class OwnerPeriodStats
 {
     /// <summary>Итоги периода (дни включительно). Revenue/Checks/AvgCheck/Profit — как карточки «Сводки».</summary>
-    public sealed record Period(string Key, string Label, DateTime From, DateTime To, double Revenue, double Checks, double AvgCheck, double Profit, double Margin);
+    /// <remarks>2026-12-24 (аудит владельца №9, п. 3): деньги (выручка, средний чек, прибыль) — decimal, как в «Сводке» (OwnerJsonMoney); число чеков и маржа — double.</remarks>
+    public sealed record Period(string Key, string Label, DateTime From, DateTime To, decimal Revenue, double Checks, decimal AvgCheck, decimal Profit, double Margin);
 
     /// <summary>Готовое сравнение: текущий и прошлый период, изменение выручки и прибыли в процентах (null — прошлого нет или он 0).</summary>
     public sealed record Comparison(string Key, string Title, Period Current, Period Previous)
     {
-        public double? RevenueDeltaPercent => Delta(Current.Revenue, Previous.Revenue);
-        public double? ProfitDeltaPercent => Delta(Current.Profit, Previous.Profit);
+        public double? RevenueDeltaPercent => Delta((double)Current.Revenue, (double)Previous.Revenue);
+        public double? ProfitDeltaPercent => Delta((double)Current.Profit, (double)Previous.Profit);
         public double? ChecksDeltaPercent => Delta(Current.Checks, Previous.Checks);
 
         private static double? Delta(double cur, double prev) => prev > 0.005 ? (cur - prev) / prev * 100 : null;
     }
 
     public sealed record Snapshot(DateTime BuiltAtLocal, IReadOnlyList<Period> Periods, IReadOnlyList<Comparison> Comparisons,
-        IReadOnlyDictionary<DateTime, double> Daily, IReadOnlyList<string> Missing)
+        IReadOnlyDictionary<DateTime, decimal> Daily, IReadOnlyList<string> Missing)
     {
         public Period? Get(string key) => Periods.FirstOrDefault(p => p.Key == key);
 
@@ -56,7 +57,12 @@ public static class OwnerPeriodStats
     private static Snapshot? _cached;
     private static DateTime _cachedAtUtc = DateTime.MinValue;
 
-    public static string Money(double v) => Math.Round(v).ToString("N0", Ru) + " сом";
+    public static string Money(double v) => Money(OwnerJsonMoney.FromDouble(v));
+
+    /// <summary>2026-12-24 (аудит владельца №9, п. 3): сумма без копеек — так же, как «Сводка» (decimal, Math.Round), без «-0».
+    /// 2026-12-24 (независимый аудит владельца №10, п. 5 и 8): общий формат MoneyText.SomWhole — валюта на языке интерфейса («som», «so'm»), а не всегда « сом» и ru-RU.
+    /// 2026-12-24 (аудит владельца №11, п. 2): правило округления теперь одно и у «Сводки» (MoneyText.Whole, от нуля) — «как в „Сводке“» снова верно.</summary>
+    public static string Money(decimal v) => MoneyText.SomWhole(v);
 
     public static string Pct(double? v) => v is not { } d ? "сравнить не с чем (в прошлом периоде продаж не было)"
         : Math.Abs(d) < 0.5 ? "без изменений" : (d > 0 ? "▲ +" : "▼ −") + Math.Abs(d).ToString("0.#", Ru) + " %";
@@ -130,18 +136,18 @@ public static class OwnerPeriodStats
             foreach (var s in specs)
             {
                 if (byKey.TryGetValue(s.Key, out var rep) && rep is { } report && report.TryGetProperty("cards", out var cards))
-                    periods.Add(new Period(s.Key, s.Label, s.From, s.To, Num(cards, "revenue"), Num(cards, "transactions"), Num(cards, "avg_check"),
-                        Num(cards, "gross_profit"), Num(cards, "margin_percent")));
+                    periods.Add(new Period(s.Key, s.Label, s.From, s.To, OwnerJsonMoney.Num(cards, "revenue"), Num(cards, "transactions"), OwnerJsonMoney.Num(cards, "avg_check"),
+                        OwnerJsonMoney.Num(cards, "gross_profit"), Num(cards, "margin_percent")));
                 else
                     missing.Add(s.Label);
             }
-            var dailyMap = new Dictionary<DateTime, double>();
+            var dailyMap = new Dictionary<DateTime, decimal>();
             if (byKey.TryGetValue("daily", out var dr) && dr is { } dayReport && dayReport.TryGetProperty("charts", out var charts)
                 && charts.TryGetProperty("sales_dynamics", out var dyn) && dyn.ValueKind == JsonValueKind.Array)
             {
                 foreach (var point in dyn.EnumerateArray())
                     if (point.TryGetProperty("date", out var dEl) && DateTime.TryParseExact(dEl.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
-                        dailyMap[day.Date] = Num(point, "value");
+                        dailyMap[day.Date] = OwnerJsonMoney.Num(point, "value");
                 for (var d = today.AddDays(-13); d <= today; d = d.AddDays(1))
                     dailyMap.TryAdd(d, 0);
             }
@@ -170,12 +176,6 @@ public static class OwnerPeriodStats
         }
     }
 
-    private static double Num(JsonElement e, string name)
-    {
-        if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var v))
-            return 0;
-        if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d))
-            return d;
-        return v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? s : 0;
-    }
+    // 2026-12-24 (аудит владельца №12, п. 9): общий разборщик денег OwnerJsonMoney (запятая — не разделитель: «450,5» не станет 4505)
+    private static double Num(JsonElement e, string name) => (double)OwnerJsonMoney.Num(e, name);
 }

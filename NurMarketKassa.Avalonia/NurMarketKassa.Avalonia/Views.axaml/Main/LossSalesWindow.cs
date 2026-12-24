@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 using Avalonia;
@@ -27,7 +27,7 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
     private readonly StackPanel _periods = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
     // 2026-10-19, этап О10: третья плитка «Товаров в убыток» — ширина под три плитки (было 640 на две, справа пусто).
     private readonly KpiTileGrid _totals = new() { MinTileWidth = 200, MaxWidth = 960, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), IsVisible = false };
-    private readonly TextBlock _summary = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _summary = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _list = new() { Spacing = 10 };
     private readonly TextBlock _hint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12) };
     private string _period = "month";
@@ -148,9 +148,24 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
         if (gen != _renderGen)
             return;
         if (server != null)
+        {
             RenderServer(server);
-        else
-            RenderLocal(from, serverFailed);
+            return;
+        }
+        // 2026-12-24 (аудит владельца №11, п. 8): журнал кассы (файл) читается в фоне, а не в потоке интерфейса
+        List<LossSaleRecord> records;
+        try
+        {
+            records = await Task.Run(() => LossSalesStore.ReadAll().Where(r => r.At >= from).ToList()).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Продажи в убыток: журнал кассы не прочитан ({ex.Message}).", "WARNING");
+            records = new List<LossSaleRecord>();
+        }
+        if (gen != _renderGen)
+            return;
+        RenderLocal(serverFailed, records);
     }
 
     private static async Task<List<ServerLossSale>?> LoadServerAsync(DateTimeOffset from)
@@ -177,8 +192,8 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
 
         static string Str(JsonElement e, string name) =>
             e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number ? v.ToString() : "";
-        static double Num(JsonElement e, string name) =>
-            double.TryParse(Str(e, name), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : 0;
+        // 2026-12-24 (аудит владельца №12, п. 9): общий разборщик денег OwnerJsonMoney (запятая — не разделитель: «450,5» не станет 4505)
+        static double Num(JsonElement e, string name) => (double)NurMarketKassa.Services.OwnerJsonMoney.Num(e, name);
 
         // 2026-12-05: кассир может прийти служебным номером — для показа и Excel берём имя
         await StaffNames.EnsureAsync(sales.EnumerateArray().Select(x => (string?)Str(x, "cashier")).ToList()).ConfigureAwait(false);
@@ -203,6 +218,9 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
 
     /// <summary>2026-11-02 (аудит №2, В-07): строки показанного списка — для Excel (одна строка = одна позиция чека в убыток).</summary>
     private List<object?[]> _exportRows = new();
+    /// <summary>2026-12-23 (аудит владельца №4, п. 10): пометка выгрузки (сервер не ответил — «НЕПОЛНО», только журнал кассы).</summary>
+    private string? _exportNote;
+    private const int MaxCards = 300;
 
     public SectionTable? BuildExportTable() => _exportRows.Count == 0 ? null : new SectionTable(
         Tr.T("Продажи в убыток", "Зыян менен сатуулар", "Sales at a loss", "Zararına satışlar", "Zarariga sotuvlar"), _periodLabel.Text,
@@ -214,10 +232,11 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
             new XlColumn(Tr.T("Закупка, сом", "Сатып алуу, сом", "Cost, som", "Maliyet, som", "Xarid, so'm"), XlKind.Money),
             new XlColumn(Tr.T("Продано за, сом", "Сатылган баа, сом", "Sold for, som", "Satış, som", "Sotilgan, so'm"), XlKind.Money),
             new XlColumn(Tr.T("Убыток, сом", "Зыян, сом", "Loss, som", "Zarar, som", "Zarar, so'm"), XlKind.Money, XlTotal.Sum),
-        ], _exportRows);
+        ], _exportRows) { Note = _exportNote };
 
     private void RenderServer(List<ServerLossSale> records)
     {
+        _exportNote = null;
         _exportRows = records.SelectMany(r => r.Lines.Select(l => new object?[]
         {
             r.At.LocalDateTime, string.Join(" · ", new[] { r.Number.Length > 0 ? "№" + r.Number : "", r.Cashier, r.Branch }.Where(x => !string.IsNullOrWhiteSpace(x))),
@@ -232,15 +251,49 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
         var total = records.Sum(r => r.Loss);
         ShowTotals(records.Count, total);
         ShowByProduct(records.SelectMany(r => r.Lines.Select(l => (l.Title, l.Loss))));
-        foreach (var r in records.Take(300))
+        AddShownFirstNote(records.Count);
+        AddCardsPaged(records.Take(MaxCards).Select(r => (Action)(() =>
         {
             var who = string.Join(" · ", new[] { r.Number.Length > 0 ? "№" + r.Number : "", r.Cashier, r.Branch }.Where(x => !string.IsNullOrWhiteSpace(x)));
             AddCard(r.At.LocalDateTime.ToString("dd.MM.yyyy HH:mm", Ru) + (who.Length > 0 ? " · " + who : ""), r.Loss,
                 r.Lines.Select(l => (l.Title + (l.Wholesale ? Tr.T(" (опт)", " (дүң)", " (wholesale)", " (toptan)", " (ulgurji)") : ""), l.Quantity, "", l.Cost, l.Net, l.Loss)));
-        }
+        })).ToList());
     }
 
-    private void RenderLocal(DateTimeOffset from, bool serverFailed = false)
+    /// <summary>2026-12-23 (аудит владельца №5, быстродействие): карточки чеков — страницами по <see cref="PageCards"/>: сразу строится первая страница,
+    /// остальные — кнопкой «Показать ещё» (раньше до 300 карточек строились разом в потоке интерфейса).</summary>
+    internal const int PageCards = 50;
+
+    private void AddCardsPaged(IReadOnlyList<Action> cards, int start = 0)
+    {
+        var end = Math.Min(cards.Count, start + PageCards);
+        for (var i = start; i < end; i++)
+            cards[i]();
+        if (end >= cards.Count)
+            return;
+        var left = cards.Count - end;
+        var more = UiKit.Ghost(this, Tr.T($"Показать ещё (осталось {left})", $"Дагы көрсөтүү ({left} калды)", $"Show more ({left} left)", $"Daha fazla göster ({left} kaldı)", $"Yana ko'rsatish ({left} qoldi)"));
+        more.Name = "LossSalesMore";
+        more.HorizontalAlignment = HorizontalAlignment.Left;
+        more.Click += (_, _) =>
+        {
+            _list.Children.Remove(more);
+            AddCardsPaged(cards, end);
+        };
+        _list.Children.Add(more);
+    }
+
+    /// <summary>2026-12-23 (аудит владельца №4, п. 10): чеков больше, чем карточек, — «показаны первые N из M» над списком.</summary>
+    private void AddShownFirstNote(int total)
+    {
+        if (OwnerReportRules.ShownFirstNote(total, MaxCards) is not { } text)
+            return;
+        var note = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold, Name = "LossSalesShownFirst" };
+        Use(note, TextBlock.ForegroundProperty, "BrushWarning");
+        _list.Children.Add(note);
+    }
+
+    private void RenderLocal(bool serverFailed, List<LossSaleRecord> records)
     {
         _hint.Text = Tr.T("Чеки, где из-за скидки товар продан дешевле закупочной цены. Записывает касса этого компьютера при оплате.",
             "Арзандатуудан улам товар сатып алуу баасынан арзан сатылган чектер. Бул компьютердеги касса төлөөдө жазат.",
@@ -248,8 +301,8 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
             "İndirim yüzünden ürünün alış fiyatının altında satıldığı fişler. Bu bilgisayardaki kasa ödeme sırasında kaydeder.",
             "Chegirma tufayli mahsulot xarid narxidan arzon sotilgan cheklar. Bu kompyuterdagi kassa to'lovda yozadi.");
         _list.Children.Clear();
-        var records = LossSalesStore.ReadAll().Where(r => r.At >= from).ToList();
         _exportRows = records.SelectMany(r => r.Lines.Select(l => new object?[] { r.At.LocalDateTime, r.Cashier, l.Title, l.Quantity, l.UnitCost * l.Quantity, l.Net, l.Loss })).ToList();
+        _exportNote = serverFailed ? OwnerReportRules.LocalJournalIncompleteNote : null; // 2026-12-23 (аудит владельца №4, п. 10): сбой сервера — выгрузка с пометкой «НЕПОЛНО»
         var total = records.Sum(r => r.Loss);
         ShowTotals(records.Count, total, showEmpty: !serverFailed);
         if (serverFailed)
@@ -261,9 +314,10 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
         }
         ShowByProduct(records.SelectMany(r => r.Lines.Select(l => (l.Title, l.Loss))));
 
-        foreach (var r in records.Take(300))
+        AddShownFirstNote(records.Count);
+        AddCardsPaged(records.Take(MaxCards).Select(r => (Action)(() =>
             AddCard(r.At.LocalDateTime.ToString("dd.MM.yyyy HH:mm", Ru) + (string.IsNullOrWhiteSpace(r.Cashier) ? "" : " · " + r.Cashier), r.Loss,
-                r.Lines.Select(l => (l.Title, l.Quantity, l.Unit, l.UnitCost * l.Quantity, l.Net, l.Loss)));
+                r.Lines.Select(l => (l.Title, l.Quantity, l.Unit, l.UnitCost * l.Quantity, l.Net, l.Loss))))).ToList()); // 2026-12-23 (аудит владельца №5): страницами
     }
 
     /// <summary>2026-10-18, этап О3: итог периода — плитками (число чеков и убыток всего, убыток — красным); нет чеков —
@@ -307,20 +361,20 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
         Use(card, Border.BorderBrushProperty, "BrushBorder");
         Use(card, Border.CornerRadiusProperty, "SettingsCardRadius");
         var body = new StackPanel { Spacing = 6 };
-        var title = new TextBlock { Text = Tr.T("Чаще всего в убыток", "Көбүнчө зыян менен", "Most often at a loss", "En sık zararına", "Ko'pincha zarariga"), FontSize = 15, FontWeight = FontWeight.Bold };
+        var title = new ThemedText("NurFontBody") { Text = Tr.T("Чаще всего в убыток", "Көбүнчө зыян менен", "Most often at a loss", "En sık zararına", "Ko'pincha zarariga"), FontWeight = FontWeight.Bold };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         body.Children.Add(title);
         foreach (var p in byProduct.Take(5))
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), MinHeight = 28 };
-            var name = new TextBlock
+            var name = new ThemedText("NurFontBody") // 2026-12-23 (аудит владельца №4): размеры шрифта — из темы
             {
                 // 2026-10-20, аудит программы владельца: «2 раз» — падеж по числу (1 раз / 2–4 раза / 5 раз).
                 Text = p.Title + "  ·  " + Tr.T($"{p.Times} {TimesRu(p.Times)}", $"{p.Times} жолу", p.Times == 1 ? "once" : $"{p.Times} times", $"{p.Times} kez", $"{p.Times} marta"),
-                FontSize = 13.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
             };
             Use(name, TextBlock.ForegroundProperty, "BrushText");
-            var sum = new TextBlock { Text = "−" + Money(p.Loss), FontSize = 13.5, FontWeight = FontWeight.SemiBold, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var sum = new ThemedText("NurFontBody") { Text = "−" + Money(p.Loss), FontWeight = FontWeight.SemiBold, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             Use(sum, TextBlock.ForegroundProperty, "BrushDanger");
             Grid.SetColumn(sum, 1);
             row.Children.Add(name);
@@ -352,7 +406,7 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var when = new ThemedText("NurFontBody") { Text = headText, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Use(when, TextBlock.ForegroundProperty, "BrushText");
-        var loss = new TextBlock { Text = "−" + Money(lossTotal), FontSize = 15, FontWeight = FontWeight.Bold, Margin = new Thickness(12, 0, 0, 0) };
+        var loss = new ThemedText("NurFontBody") { Text = "−" + Money(lossTotal), FontWeight = FontWeight.Bold, Margin = new Thickness(12, 0, 0, 0) };
         Use(loss, TextBlock.ForegroundProperty, "BrushDanger");
         Grid.SetColumn(loss, 1);
         head.Children.Add(when);
@@ -361,15 +415,15 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
         foreach (var l in lines)
         {
             var unit = string.IsNullOrWhiteSpace(l.Unit) ? "" : " " + l.Unit;
-            var line = new TextBlock
+            var line = new ThemedText("NurFontCaption") // 2026-12-23 (аудит владельца №4): шрифт из темы, количество — MoneyText.Qty
             {
                 Text = Tr.T(
-                    $"• {l.Title}: {l.Quantity:0.###}{unit} · закупка {Money(l.Cost)} · продано за {Money(l.Net)} · убыток {Money(l.Loss)}",
-                    $"• {l.Title}: {l.Quantity:0.###}{unit} · сатып алуу {Money(l.Cost)} · сатылды {Money(l.Net)} · зыян {Money(l.Loss)}",
-                    $"• {l.Title}: {l.Quantity:0.###}{unit} · cost {Money(l.Cost)} · sold for {Money(l.Net)} · loss {Money(l.Loss)}",
-                    $"• {l.Title}: {l.Quantity:0.###}{unit} · alış {Money(l.Cost)} · satış {Money(l.Net)} · zarar {Money(l.Loss)}",
-                    $"• {l.Title}: {l.Quantity:0.###}{unit} · xarid {Money(l.Cost)} · sotildi {Money(l.Net)} · zarar {Money(l.Loss)}"),
-                FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                    $"• {l.Title}: {MoneyText.Qty(l.Quantity)}{unit} · закупка {Money(l.Cost)} · продано за {Money(l.Net)} · убыток {Money(l.Loss)}",
+                    $"• {l.Title}: {MoneyText.Qty(l.Quantity)}{unit} · сатып алуу {Money(l.Cost)} · сатылды {Money(l.Net)} · зыян {Money(l.Loss)}",
+                    $"• {l.Title}: {MoneyText.Qty(l.Quantity)}{unit} · cost {Money(l.Cost)} · sold for {Money(l.Net)} · loss {Money(l.Loss)}",
+                    $"• {l.Title}: {MoneyText.Qty(l.Quantity)}{unit} · alış {Money(l.Cost)} · satış {Money(l.Net)} · zarar {Money(l.Loss)}",
+                    $"• {l.Title}: {MoneyText.Qty(l.Quantity)}{unit} · xarid {Money(l.Cost)} · sotildi {Money(l.Net)} · zarar {Money(l.Loss)}"),
+                TextWrapping = TextWrapping.Wrap,
             };
             Use(line, TextBlock.ForegroundProperty, "BrushTextSoft");
             body.Children.Add(line);
@@ -382,7 +436,7 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
     private static string TimesRu(long n) =>
         n % 10 is >= 2 and <= 4 && n % 100 is < 12 or > 14 ? "раза" : "раз";
 
-    private static string Money(double v) => v.ToString("N2", Ru) + " " + Tr.T("сом", "сом", "som", "som", "so'm");
+    private static string Money(double v) => MoneyText.Som(v); // 2026-12-23 (аудит владельца №5, дизайн): деньги — общим форматом MoneyText
 
     private void Use(AvaloniaObject target, AvaloniaProperty property, string key) =>
         target.Bind(property, (target is Control own ? own : this).GetResourceObservable(key));

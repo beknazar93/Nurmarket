@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.Models.Pos;
@@ -35,7 +36,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
     private readonly TextBox _search = new() { MinHeight = 40 };
     private readonly ComboBox _category = new() { MinHeight = 40, Width = 240 };
     private readonly Button _export = new() { MinHeight = 40, Padding = new Thickness(16, 0) };
-    private readonly TextBlock _status = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new ThemedText("NurFontMicro") { TextWrapping = TextWrapping.Wrap };
     private readonly KpiTileGrid _tiles = new() { MinTileWidth = 170, Spacing = 8 };
     private readonly StackPanel _categoryBars = new() { Spacing = 10 };
     private readonly DataGrid _categoryGrid = MakeGrid(320);
@@ -100,7 +101,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
 
     private static TextBlock Heading()
     {
-        var t = new TextBlock { FontWeight = FontWeight.Bold, FontSize = 14 };
+        var t = new ThemedText("NurFontBody") { FontWeight = FontWeight.Bold };
         t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushText"));
         return t;
     }
@@ -164,8 +165,8 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         public string Name { get; init; } = "";
         public int Positions { get; init; }
         public double Units { get; init; }
-        public double Value { get; init; }
-        public double Purchase { get; init; }
+        public decimal Value { get; init; } // 2026-12-22: деньги — decimal, как в StockAnalytics
+        public decimal Purchase { get; init; }
         public int Low { get; init; }
         public int Out { get; init; }
         public double Share { get; init; }
@@ -182,14 +183,16 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         public string Category { get; init; } = "";
         public double Quantity { get; init; }
         public double Min { get; init; }
-        public double Price { get; init; }
-        public double Value { get; init; }
-        public double Purchase { get; init; }
+        public decimal Price { get; init; } // 2026-12-22: деньги — decimal, как в StockAnalytics
+        public decimal Value { get; init; }
+        public decimal Purchase { get; init; }
+        /// <summary>2026-12-23 (аудит владельца №4): у товара есть закупка — иначе «—», а не «0,00 сом».</summary>
+        public bool PurchaseKnown { get; init; }
         public string StockText { get; init; } = "";
         public string MinText => MoneyText.Qty(Min);
-        public string PriceText => MoneyText.PriceSom(Price);
+        public string PriceText => MoneyText.PriceSom((double)Price);
         public string ValueText => MoneyText.Som(Value);
-        public string PurchaseText => MoneyText.Som(Purchase);
+        public string PurchaseText => PurchaseKnown ? MoneyText.Som(Purchase) : "—";
     }
 
     private static ProductRowVm ToVm(StockProductRow r) => new()
@@ -201,7 +204,9 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         Price = r.SalePrice,
         Value = r.SaleValue,
         Purchase = r.PurchaseValue ?? 0,
-        StockText = MoneyText.Qty(r.Quantity) + (r.Unit.Length > 0 ? " " + r.Unit : ""),
+        PurchaseKnown = r.PurchaseValue is not null && (r.PurchasePrice is > 0m || r.Quantity <= 0), // 2026-12-23 (аудит владельца №4): нет закупки — «—»
+        // 2026-12-21 (баг «5.75 шт»): товар «поштучно из упаковки» — остаток в упаковках, пишем «5 уп. + 3 шт»; Quantity (сортировка, суммы) не меняется.
+        StockText = PackStockText.Applies(r.PackSize) ? PackStockText.Format(r.Quantity, r.PackSize) : MoneyText.Qty(r.Quantity) + (r.Unit.Length > 0 ? " " + r.Unit : ""),
     };
 
     // ------------------------------------------------------------------ расчёт и показ
@@ -218,7 +223,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
     private void ApplyTexts()
     {
         _search.Watermark = Tr.T("Поиск товара…", "Товарды издөө…", "Search a product…", "Ürün ara…", "Mahsulot qidirish…");
-        _export.Content = "📊 " + Tr.T("Excel", "Excel", "Excel", "Excel", "Excel");
+        _export.Content = Tr.T("Excel", "Excel", "Excel", "Excel", "Excel"); // 2026-12-23 (аудит владельца №4, дизайн): без эмодзи
         Avalonia.Automation.AutomationProperties.SetName(_export, Tr.T("Выгрузить аналитику склада в Excel", "Кампанын аналитикасын Excel'ге чыгаруу", "Export stock analytics to Excel", "Depo analizini Excel'e aktar", "Ombor tahlilini Excel'ga yuklash"));
         Avalonia.Automation.AutomationProperties.SetName(_search, _search.Watermark);
         Avalonia.Automation.AutomationProperties.SetName(_category, Tr.T("Категория", "Категория", "Category", "Kategori", "Kategoriya"));
@@ -277,11 +282,12 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         _tiles.Children.Add(Tile(Tr.T("Всего товаров (позиций)", "Бардык товарлар (позициялар)", "Products (items) in total", "Toplam ürün (kalem)", "Jami mahsulotlar (pozitsiyalar)"), MoneyText.Count(r.Positions)));
         _tiles.Children.Add(Tile(Tr.T("Единиц на складе", "Кампадагы бирдиктер", "Units in stock", "Stoktaki adet", "Ombordagi birliklar"), MoneyText.Weight(r.Units, "#,0.###"))); // 2026-11-27: с разрядами, как «Единиц на складе» в «Склад → Товары»
         if (r.PurchaseValue is { } buy)
-            _tiles.Children.Add(Tile(Tr.T("Стоимость по закупке", "Сатып алуу баасы боюнча", "Value at purchase price", "Alış fiyatıyla değer", "Xarid narxidagi qiymat"), MoneyText.Som(buy)));
+            _tiles.Children.Add(Tile(Tr.T("Стоимость по закупке", "Сатып алуу баасы боюнча", "Value at purchase price", "Alış fiyatıyla değer", "Xarid narxidagi qiymat"), MoneyText.Som(buy),
+                r.NoPurchase > 0 ? Tr.T($"без {MoneyText.Count(r.NoPurchase)} товаров без закупки", $"сатып алуусу жок {MoneyText.Count(r.NoPurchase)} товарсыз", $"excluding {MoneyText.Count(r.NoPurchase)} products without a purchase price", $"alış fiyatı olmayan {MoneyText.Count(r.NoPurchase)} ürün hariç", $"xaridsiz {MoneyText.Count(r.NoPurchase)} ta mahsulotsiz") : null)); // 2026-12-23 (аудит владельца №4): число товаров без закупки — на экране
         _tiles.Children.Add(Tile(Tr.T("Стоимость по продаже", "Сатуу баасы боюнча", "Value at sale price", "Satış fiyatıyla değer", "Sotuv narxidagi qiymat"), MoneyText.Som(r.SaleValue)));
         if (r.Markup is { } markup)
             _tiles.Children.Add(Tile(Tr.T("Потенциальная наценка", "Мүмкүн болгон кошумча баа", "Potential markup", "Potansiyel kâr marjı", "Potensial ustama"), MoneyText.Som(markup),
-                r.MarkupPercent is { } pct ? "+" + MoneyText.Weight(pct, "0.#") + " % " + Tr.T("к закупке", "сатып алууга карата", "on cost", "maliyete göre", "xaridga nisbatan") : null));
+                r.MarkupPercent is { } pct ? (pct > 0 ? "+" : "") + MoneyText.Weight(pct, "0.#") + " % " + Tr.T("к закупке", "сатып алууга карата", "on cost", "maliyete göre", "xaridga nisbatan") : null)); // 2026-12-23 (аудит владельца №4): знак один, без «+-5 %»
         _tiles.Children.Add(Tile(Tr.T("Нет в наличии", "Калдыкта жок", "Out of stock", "Stokta yok", "Mavjud emas"), MoneyText.Count(r.OutOfStock)));
         _tiles.Children.Add(Tile(Tr.T("Заканчивается", "Түгөнүп баратат", "Running low", "Tükenmek üzere", "Tugab bormoqda"), MoneyText.Count(r.Low),
             Tr.T("не выше минимума карточки", "карточканын минимумунан жогору эмес", "at or below the card minimum", "kart minimumunda veya altında", "karta minimumidan oshmaydi")));
@@ -306,7 +312,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         _categoriesTitle.Text = Tr.T("По категориям", "Категориялар боюнча", "By category", "Kategorilere göre", "Kategoriyalar bo'yicha") + $" ({r.Categories.Count})";
         _categoryBars.Children.Clear();
         BarChartRenderer.Render(_categoryBars, r.Categories.Where(c => c.SaleValue > 0).Take(10)
-            .Select(c => (c.Name, c.SaleValue, MoneyText.Som(c.SaleValue) + " · " + MoneyText.Weight(c.Share, "0.#") + " %")).ToList());
+            .Select(c => (c.Name, (double)c.SaleValue, MoneyText.Som(c.SaleValue) + " · " + MoneyText.Weight(c.Share, "0.#") + " %")).ToList());
 
         _categoryGrid.Columns.Clear();
         _categoryGrid.Columns.Add(Col(Tr.T("Категория", "Категория", "Category", "Kategori", "Kategoriya"), nameof(CategoryRowVm.Name), minWidth: 160, width: "2*"));
@@ -337,7 +343,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
 
         // ---- самые дорогие остатки
         _topTitle.Text = Tr.T($"Топ-{StockAnalytics.TopCount} по стоимости остатка", $"Калдыктын наркы боюнча топ-{StockAnalytics.TopCount}", $"Top {StockAnalytics.TopCount} by stock value", $"Stok değerine göre ilk {StockAnalytics.TopCount}", $"Qoldiq qiymati bo'yicha top-{StockAnalytics.TopCount}");
-        BarChartRenderer.Render(_topBars, r.TopByValue.Take(10).Select(x => (x.Title, x.SaleValue, MoneyText.Som(x.SaleValue))).ToList());
+        BarChartRenderer.Render(_topBars, r.TopByValue.Take(10).Select(x => (x.Title, (double)x.SaleValue, MoneyText.Som(x.SaleValue))).ToList());
         FillProductGrid(_topGrid, r.TopByValue, withMin: false, withValue: true, r.ShowPurchase);
     }
 
@@ -377,9 +383,9 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         _categoryProductsGrid.IsVisible = true;
     }
 
-    private static Border Tile(string label, string value, string? hint = null)
+    internal static Border Tile(string label, string value, string? hint = null) // 2026-12-21: internal — плитки той же формы использует карточка «Стоимость остатков» (StockValueCardView)
     {
-        var l = new TextBlock { Text = label };
+        var l = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap }; // 2026-12-21: длинная подпись («По цене продажи (с наценкой)») переносится, а не обрезается
         l.Classes.Add("sec-kpi-label");
         var v = new TextBlock { Text = value };
         v.Classes.Add("sec-kpi-value");
@@ -390,7 +396,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         stack.Children.Add(fit);
         if (!string.IsNullOrEmpty(hint))
         {
-            var h = new TextBlock { Text = hint, FontSize = 12, TextWrapping = TextWrapping.Wrap };
+            var h = new ThemedText("NurFontMicro") { Text = hint, TextWrapping = TextWrapping.Wrap };
             h.Bind(TextBlock.ForegroundProperty, h.GetResourceObservable("BrushTextSoft"));
             stack.Children.Add(h);
         }
@@ -417,6 +423,9 @@ public sealed class WarehouseStockAnalyticsView : UserControl
             SetStatus(TariffGate.AnalyticsExportLockedMessage);
             return;
         }
+        // 2026-12-22 (повторный аудит 22.12): право сотрудника «Выгрузка отчётов», как у остальных выгрузок
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(TopLevel.GetTopLevel(this) as Window, FuncRights.ExportReports))
+            return;
 
         var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
         if (storage is null)

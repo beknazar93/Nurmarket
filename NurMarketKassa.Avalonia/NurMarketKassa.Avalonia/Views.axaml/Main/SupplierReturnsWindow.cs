@@ -438,8 +438,8 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
     internal static string Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number ? v.ToString() : "";
 
-    internal static double Num(JsonElement e, string name) =>
-        double.TryParse(Str(e, name), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : 0;
+    // 2026-12-24 (аудит владельца №12, п. 9): общий разборщик денег OwnerJsonMoney (запятая — не разделитель: «450,5» не станет 4505)
+    internal static double Num(JsonElement e, string name) => (double)NurMarketKassa.Services.OwnerJsonMoney.Num(e, name);
 
     private void Use(AvaloniaObject target, AvaloniaProperty property, string key) =>
         target.Bind(property, (target is Control own ? own : this).GetResourceObservable(key));
@@ -465,6 +465,8 @@ public sealed class SupplierReturnDialog : Window
         public TextBox Qty = null!;
         /// <summary>2026-11-20: штрихкод товара строки (из каталога; пусто — у товара кода нет) — колонка «Штрихкод» и поиск по скану.</summary>
         public string Barcode = "";
+        /// <summary>2026-12-24 (баг от Умара, аудит владельца №12): дробь до 3 знаков разрешена — весовой по карточке или единица кг, г, л, мл, м, м², м³, пог.м (SupplierReturnQty).</summary>
+        public bool Fraction;
     }
 
     private readonly NurMarketApiClient _api;
@@ -500,7 +502,8 @@ public sealed class SupplierReturnDialog : Window
     private List<(string Id, string Name)> _cashboxes = new();
     private bool _byReceipt = true;
     private string _reason = "defect";
-    private readonly PendingIdempotencyKey _pendingKey = new(); // 2026-10-30: ключ повтора возврата
+    // 2026-12-23 (аудит №3 кассы, п. 4): ключ повтора возврата — на диске (SupplierReturnKeyStore), а не в поле окна: переживает перезапуск кассы.
+    private string? _pendingSignature;
     private string _compensation = "cash";
     // 2026-11-26 (владелец: «после возврата поставщику долг не минусуется»): сервер уменьшает долг только при «зачесть в долг» (debt_offset), а по умолчанию стояли «деньги в кассу».
     // Теперь после выбора поставщика читаем его долг (kpis): есть долг — зачёт по умолчанию (пока кассир сам не выбрал вид), под выбором — подсказка по долгу, после оформления — «было → стало».
@@ -653,7 +656,7 @@ public sealed class SupplierReturnDialog : Window
             if (row is null || row.Max <= 0)
                 missing.Add(p.Name);
             else
-                row.Qty.Text = Math.Min(p.Qty, row.Max).ToString("0.###", CultureInfo.InvariantCulture);
+                row.Qty.Text = Math.Min(p.Qty, row.Max).ToString("0.###", CultureInfo.CurrentCulture); // 2026-12-24 (аудит владельца №12): «1,25», а не «1.25» — как пишет человек (разбор понимает оба)
         }
         if (missing.Count > 0)
             _lines.Children.Insert(0, Hint(T($"У этого поставщика нет на складе: {string.Join(", ", missing)}. Выберите другого поставщика или оформите возврат на сайте.",
@@ -1075,8 +1078,10 @@ public sealed class SupplierReturnDialog : Window
         info.Children.Add(meta);
         info.Children.Add(codeText);
         row.Children.Add(info);
+        // 2026-12-24 (баг от Умара, аудит владельца №12): весовой товар (карточка is_weight) и единицы кг, г, л, мл, м, м², м³, пог.м — дробь до 3 знаков (подсказка «0,000»), остальные — целые
+        var fraction = SupplierReturnQty.AllowsFraction(unit, SupplierReturnQty.CardIsWeight(productId));
         // 2026-11-12 (UX): число — по центру высоты поля (было прижато к верхнему краю), поле — по центру строки с длинным названием, отступ от текста 12
-        var qty = new TextBox { Width = 110, MinHeight = 44, Watermark = "0", IsEnabled = max > 0, HorizontalContentAlignment = HorizontalAlignment.Right,
+        var qty = new TextBox { Width = 110, MinHeight = 44, Watermark = fraction ? "0,000" : "0", IsEnabled = max > 0, HorizontalContentAlignment = HorizontalAlignment.Right,
             VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         qty.TextChanged += (_, _) => UpdateTotal();
         // 2026-11-06 (В12, ДС-3): имя поля количества — товар (иначе диктор читает просто «0»).
@@ -1084,7 +1089,7 @@ public sealed class SupplierReturnDialog : Window
         Grid.SetColumn(qty, 1);
         row.Children.Add(qty);
         _lines.Children.Add(row);
-        _rows.Add(new Line { ProductId = productId, Name = name, Unit = unitText, Price = price, Max = max, ReceiptItemId = receiptItemId, Qty = qty, Barcode = code });
+        _rows.Add(new Line { ProductId = productId, Name = name, Unit = unitText, Price = price, Max = max, ReceiptItemId = receiptItemId, Qty = qty, Barcode = code, Fraction = fraction });
         if (_scanBox is not null)
             _scanBox.IsVisible = true; // 2026-11-20: есть строки возврата — поле скана видно
     }
@@ -1150,15 +1155,14 @@ public sealed class SupplierReturnDialog : Window
         var items = new List<Dictionary<string, object?>>();
         foreach (var r in _rows)
         {
-            var qty = ParseQty(r.Qty.Text);
+            // 2026-12-24 (баг от Умара, аудит владельца №12): количество — decimal (1,250 — не 1,2499999); дробь до 3 знаков только у весовых и кг/г/л/мл/м/м²/м³/пог.м
+            var qty = SupplierReturnQty.Parse(r.Qty.Text) ?? 0m;
             // 2026-11-12 (правка до проведения): «0» в строке = «эту строку не возвращаем» (как пустое поле), а не ошибка, мешавшая оформить остальные строки
             if (qty == 0 && (string.IsNullOrWhiteSpace(r.Qty.Text) || SupplierReturnEdit.ParseNumber(r.Qty.Text) == 0))
                 continue;
             var piece = r.Unit is "шт" or "шт." or "даана" or "pcs" or "adet" or "dona" or ""; // 2026-11-12: «шт.» с точкой — тоже штучный (как SupplierReturnEditLine.IsPiece)
-            string? problem = qty <= 0 ? T("укажите количество больше 0", "0дөн көп санды жазыңыз", "enter a quantity above 0", "0'dan büyük adet girin", "0 dan katta miqdor kiriting")
-                : piece && Math.Abs(qty - Math.Round(qty)) > 0.0001 ? T("для штучного товара — целое число", "даана товар үчүн — бүтүн сан", "a whole number for piece goods", "adetli ürün için tam sayı", "donali mahsulot uchun — butun son")
-                : qty > r.Max + 0.0001 ? T($"нельзя вернуть больше {r.Max:0.###}", $"{r.Max:0.###} ашык кайтарууга болбойт", $"cannot return more than {r.Max:0.###}", $"{r.Max:0.###} fazlası iade edilemez", $"{r.Max:0.###} dan ko'p qaytarib bo'lmaydi")
-                : null;
+            // максимум — «можно вернуть» строки прихода (returnable_qty) как есть, без округления до целого
+            var problem = SupplierReturnQty.Problem(qty, (decimal)r.Max, r.Fraction, piece, r.Unit);
             if (problem is not null)
             {
                 ShowError($"«{r.Name}»: {problem}.");
@@ -1167,7 +1171,7 @@ public sealed class SupplierReturnDialog : Window
             var item = new Dictionary<string, object?>
             {
                 ["product_id"] = r.ProductId,
-                ["qty"] = qty.ToString("0.###", CultureInfo.InvariantCulture),
+                ["qty"] = SupplierReturnQty.Format(qty, r.Fraction), // 2026-12-24 (аудит владельца №12): «1.250» — точка и 3 знака; штучные — «2»
                 ["purchase_price"] = r.Price.ToString("0.####", CultureInfo.InvariantCulture),
             };
             if (r.ReceiptItemId is { Length: > 0 } rid)
@@ -1210,16 +1214,18 @@ public sealed class SupplierReturnDialog : Window
         _save.IsEnabled = false;
         try
         {
+            _pendingSignature = null; // 2026-12-23: подпись — только этой попытки
             // 2026-11-26: долг «до» — свежий (пока открыто окно, его могли оплатить); не прочитался — берём показанный
             var debtBefore = await ReadSupplierDebtAsync(supplierId, 8).ConfigureAwait(true) ?? _supplierDebt;
             // 2026-10-30 (ТЗ 3.3-6): возврат уходит с ключом повтора (Idempotency-Key). Тот же состав при повторе после обрыва — тот же ключ,
             // сервер не проведёт возврат второй раз; новый состав — новый ключ.
             var signature = supplierId + "|" + string.Join(";", items.Select(i => i["product_id"] + ":" + i["qty"] + ":" + i["purchase_price"]).OrderBy(x => x, StringComparer.Ordinal))
                 + "|" + body["reason"] + "|" + body["compensation"] + "|" + (body.TryGetValue("receipt_id", out var rid) ? rid : "");
-            var key = _pendingKey.Get(signature);
+            _pendingSignature = signature;
+            var key = SupplierReturnKeyStore.Get(signature); // 2026-12-23 (п. 4): ключ на диске до отправки
             var posted = await new SupplierApiService(_api).PostReturnDetailedAsync(supplierId, body, key, CancellationToken.None).ConfigureAwait(true);
             var newId = posted.Id;
-            _pendingKey.OnSuccess();
+            SupplierReturnKeyStore.OnSuccess(signature);
             PosLogger.Log($"Возврат поставщику оформлен: {items.Count} строк(и), {_reason}, {_compensation}.", "INFO");
             _shell.EndBusy();
             ShowSaved(supplierId, newId, items.Count);
@@ -1227,7 +1233,8 @@ public sealed class SupplierReturnDialog : Window
         }
         catch (Exception ex)
         {
-            _pendingKey.OnError(ex);
+            if (_pendingSignature is { } sig)
+                SupplierReturnKeyStore.OnError(sig, ex); // исход неизвестен — ключ остаётся на диске до выяснения
             _shell.EndBusy();
             _save.IsEnabled = true;
             ShowError(T("Не оформлено: ", "Тариздөлгөн жок: ", "Not saved: ", "Kaydedilmedi: ", "Rasmiylashtirilmadi: ") + ServerTelegramBotApi.DescribeFields(ex));

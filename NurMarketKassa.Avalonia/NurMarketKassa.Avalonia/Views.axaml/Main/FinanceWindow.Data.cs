@@ -71,7 +71,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 .Select(p => new UnpopularProductRow
                 {
                     ProductName = p.Title,
-                    StockText = p.Quantity.ToString("0.###"),
+                    StockText = PackStockText.TryFormat(p.Quantity, p.PieceOption) ?? p.Quantity.ToString("0.###"), // 2026-12-21 (баг «5.75 шт»): остаток «поштучно из упаковки» — «5 уп. + 3 шт»
                     CategoryName = string.IsNullOrWhiteSpace(p.Category) ? "—" : p.Category!,
                 })
                 .ToList();
@@ -79,15 +79,15 @@ namespace NurMarketKassa.AvaloniaHost.Views
             // 2026-10-26, владелец: «РАЗНЫЕ ЦВЕТА в диаграммах» — полосы товаров снова разноцветные (было одним цветом с 2026-10-19, О10):
             // цвет товара — по хэшу названия (ChartPalette), не по порядку, тот же на всех экранах и в мобилке.
             BarChartRenderer.Render(PopularProductsChart, TopItems
-                .Select(t => (t.ProductName, (double)t.Revenue, $"{t.Revenue:N0} {Som}"))
+                .Select(t => (t.ProductName, (double)t.Revenue, $"{MoneyText.SomWhole(t.Revenue)}"))
                 .ToList());
             BarChartRenderer.RenderPie(PopularProductsPie, TopItems
                 .Take(10)
-                .Select(t => (t.ProductName, (double)t.Revenue, $"{t.Revenue:N0} {Som}"))
+                .Select(t => (t.ProductName, (double)t.Revenue, $"{MoneyText.SomWhole(t.Revenue)}"))
                 .ToList());
             BarChartRenderer.Render(UnpopularProductsChart, unpopular
                 .Take(10)
-                .Select(p => (p.Title, p.Quantity, $"{p.Quantity:N0} {Pcs}"))
+                .Select(p => (p.Title, p.Quantity, PackStockText.TryFormat(p.Quantity, p.PieceOption) ?? $"{p.Quantity:N0} {Pcs}")) // 2026-12-21: подпись столбца — упаковки и штуки, не «6 шт»
                 .ToList());
 
             RefreshAllProductsSection();
@@ -95,10 +95,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
         /// <summary>
         /// "Все товары": весь каталог (не только проданное/непроданное за период) — доля каждого
-        /// товара от общего количества/веса на складе показана круговой диаграммой. Товары с
-        /// весовым и штучным учётом складываются напрямую (см. примечание под диаграммой,
-        /// finance.allProductsPieNote) — это тот же упрощённый подход, что уже используется для
-        /// "Непопулярные товары" (Quantity без учёта единиц измерения).
+        /// товара в стоимости остатков (по цене продажи, в сомах) показана круговой диаграммой.
+        /// 2026-12-23 (аудит владельца №6, п. 7): раньше доли были по количеству и кг складывались со штуками.
         /// </summary>
         private void RefreshAllProductsSection()
         {
@@ -108,27 +106,19 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 {
                     ProductName = p.Title,
                     Article = string.IsNullOrWhiteSpace(p.Article) ? "—" : p.Article!,
-                    StockText = $"{p.Quantity:0.###} {(p.MustWeigh ? Kg : Pcs)}",
+                    StockText = (p.MustWeigh ? null : PackStockText.TryFormat(p.Quantity, p.PieceOption)) ?? $"{p.Quantity:0.###} {(p.MustWeigh ? Kg : Pcs)}", // 2026-12-21 (баг «5.75 шт»): «5 уп. + 3 шт»
                     CategoryName = string.IsNullOrWhiteSpace(p.Category) ? "—" : p.Category!,
                 })
                 .ToList();
 
             ApplyAllProductsFilter();
 
+            // 2026-12-23 (аудит владельца №6, п. 7): доли — по стоимости остатка в сомах (кг и шт не смешиваются), вес — «0,4 кг», у «Остальных» — единицы
             const int topSlices = 9;
-            var byStock = CatalogCacheService.Products
-                .Where(p => p.Quantity > 0)
-                .OrderByDescending(p => p.Quantity)
-                .ToList();
-
-            var pieItems = byStock
-                .Take(topSlices)
-                .Select(p => (p.Title, p.Quantity, $"{p.Quantity:N0} {(p.MustWeigh ? Kg : Pcs)}"))
-                .ToList();
-
-            var othersQty = byStock.Skip(topSlices).Sum(p => p.Quantity);
-            if (othersQty > 0)
-                pieItems.Add((Tr.T("Остальные товары", "Башка товарлар", "Other products", "Diğer ürünler", "Boshqa mahsulotlar"), othersQty, $"{othersQty:N0}"));
+            var pie = NurMarketKassa.Services.StockValuePie.Build(
+                CatalogCacheService.Products.Where(p => !p.IsService).Select(p => new NurMarketKassa.Services.StockValuePie.Item(p.Title, p.Quantity, p.MustWeigh, LocalCartService.ParsePrice(p.PriceLine ?? ""))),
+                topSlices, Kg, Pcs, Tr.T("Остальные товары", "Башка товарлар", "Other products", "Diğer ürünler", "Boshqa mahsulotlar"));
+            var pieItems = pie.Slices.Select(s => (s.Label, s.Value, s.Caption)).ToList();
 
             BarChartRenderer.RenderPie(AllProductsStockPie, pieItems, diameter: 200);
         }
@@ -305,11 +295,19 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }
         }
 
-        private void LoadFromLocalHistory(DateTime from, DateTime to, CancellationToken token)
+        private async Task LoadFromLocalHistoryAsync(DateTime from, DateTime to, CancellationToken token)
         {
             var fromUtc = from.Date.ToUniversalTime();
             var toUtc = to.Date.AddDays(1).ToUniversalTime();
-            var lines = SoldLineItemsStore.LoadWithPriceSince(fromUtc, toUtc);
+            // 2026-12-23 (аудит владельца №7, п. 10): чтение SQLite (строки продаж, возвраты журнала, внесения/изъятия ящика) — в фоне, а не в потоке интерфейса
+            var (returnsFrom, returnsTo) = (_historyFrom, _historyTo);
+            var (opsFrom, opsTo) = (_displayFrom, _displayTo);
+            var (lines, localReturns, cashOps) = await Task.Run(() => (
+                SoldLineItemsStore.LoadWithPriceSince(fromUtc, toUtc),
+                ReadLocalReturns(returnsFrom, returnsTo),
+                CashOperationsForPeriod(opsFrom, opsTo)), token).ConfigureAwait(true);
+            _localReturnsCache = (returnsFrom, returnsTo, localReturns);
+            _cashOpsCache = (opsFrom, opsTo, cashOps);
 
             var sales = lines
                 .GroupBy(l => l.SoldAt)
@@ -319,7 +317,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     Id = "local-" + g.Key.Ticks.ToString(CultureInfo.InvariantCulture),
                     CreatedAt = g.Key.ToLocalTime(),
                     ReceiptNumber = "№" + (index + 1).ToString(CultureInfo.InvariantCulture),
-                    TotalAmount = (decimal)g.Sum(x => x.Quantity * x.UnitPrice),
+                    // 2026-12-24 (аудит владельца №12, п. 9): строка — в decimal и до копеек «от нуля», сумма чека — сложением decimal (было произведение и сумма в double)
+                    TotalAmount = g.Sum(x => Math.Round(OwnerJsonMoney.FromDouble(x.Quantity) * OwnerJsonMoney.FromDouble(x.UnitPrice), 2, MidpointRounding.AwayFromZero)),
                     PaymentMethod = "",
                 })
                 .ToList();
@@ -329,12 +328,18 @@ namespace NurMarketKassa.AvaloniaHost.Views
             var noRefunds = new List<RefundItem>();
             UpdateCollections(sales, noRefunds);
             _serverSummary = null;
+            // 2026-12-22 (повторный аудит 22.12, п. 3): своих продаж за период нет (у владельца истории кассы нет) — плитки «—», а не «0,00»;
+            // строки чеков прошлой загрузки к локальным данным не относятся — запасная прибыль по ним не считается
+            _tilesUnknown = sales.Count == 0;
+            _lastSaleLineFacts = new List<SaleLineFact>();
+            _lastFailedReceipts = 0;
+            _listPending = false;
             _serverExpenses = null; // 2026-10-20: без сервера — расходы по изъятиям кассы, как раньше
             _expensesPending = false;
             SalesTileRules.Show(FinReceiptsDebtNote, sales.Select(s => (s.Status, s.TotalAmount))); // 2026-11-07 (Б-C1)
             UpdateStats(sales, noRefunds);
-            UpdateCharts(sales);
-            UpdateHistory(sales, noRefunds);
+            // 2026-12-24 (аудит владельца №12, п. 8): группировки графиков и «Истории» — в фоне (большой список), обе сразу
+            await Task.WhenAll(UpdateChartsAsync(sales), UpdateHistoryAsync(sales, noRefunds)).ConfigureAwait(true);
 
             RefreshAbc();
             // 2026-10-18: «Продажи и финансы» — «Чеки» тоже по данным кассы (FinanceWindow.Merged.cs).
@@ -391,18 +396,50 @@ namespace NurMarketKassa.AvaloniaHost.Views
             {
                 _staleWhileHidden = true;
                 _liveCts?.Cancel();
+                _liveScheduled = false;
                 return;
             }
+            // 2026-12-22 (аудит программы владельца 22.12, «Быстродействие», топ-5): раньше КАЖДЫЙ сигнал (пульс продаж — раз в 5 с) отменял идущую загрузку и качал
+            // список чеков периода заново — у бойкого магазина «Чеки» на «Месяце» не успевали догрузиться. Теперь: пересчёт уже назначен или идёт — только пометка
+            // «будет ещё раз»; между живыми пересчётами не меньше LiveReloadInterval (30 с); идущую загрузку (в том числе начатую человеком) не отменяем — ждём её конца.
+            if (_liveScheduled || _liveRunning)
+            {
+                _livePendingAgain = true;
+                return;
+            }
+            ScheduleLiveReload();
+        }
+
+        private bool _liveScheduled;
+        private bool _liveRunning;
+        private bool _livePendingAgain;
+        private DateTime _lastLiveReloadUtc = DateTime.MinValue;
+
+        /// <summary>2026-12-22: не чаще одного живого пересчёта за это время.</summary>
+        internal static readonly TimeSpan LiveReloadInterval = TimeSpan.FromSeconds(30);
+
+        /// <summary>2026-12-22: сколько ждать перед живым пересчётом: не меньше 1,2 с (сигналы одной продажи сливаются) и не раньше, чем через <see cref="LiveReloadInterval"/> после прошлого.</summary>
+        public static TimeSpan LiveReloadDelay(DateTime lastUtc, DateTime nowUtc)
+        {
+            var min = TimeSpan.FromMilliseconds(1200);
+            var rest = LiveReloadInterval - (nowUtc - lastUtc);
+            return rest > min ? rest : min;
+        }
+
+        private void ScheduleLiveReload()
+        {
             _liveCts?.Cancel();
             _liveCts?.Dispose();
             var cts = new System.Threading.CancellationTokenSource();
             _liveCts = cts;
+            _liveScheduled = true;
+            var wait = LiveReloadDelay(_lastLiveReloadUtc, DateTime.UtcNow);
 
             _ = System.Threading.Tasks.Task.Run(async () =>
             {
                 try
                 {
-                    await System.Threading.Tasks.Task.Delay(1200, cts.Token).ConfigureAwait(false);
+                    await System.Threading.Tasks.Task.Delay(wait, cts.Token).ConfigureAwait(false);
                     // 2026-09-28: список чеков периода не перекачивался (окно то же) — история и
                     // графики не видели новую продажу. Для коротких периодов по сегодня (до недели —
                     // одна-две страницы) перекачиваем; плитки и так берутся со сводки сервера заново.
@@ -410,20 +447,68 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     // иначе «Чеки» и «Скидки» на «Месяце» не видели новую продажу.
                     await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
                     {
+                        if (!ReferenceEquals(cts, _liveCts) || cts.IsCancellationRequested)
+                            return;
+                        _liveScheduled = false;
                         if (!IsVisible) { _staleWhileHidden = true; return; } // 2026-11-05 (Л4-12): спрятали, пока ждали
-                        await LoadDataAsync(_historyFrom, _historyTo,
-                        forceRefresh: _historyTo.Date >= ServerClock.Today && (_mergedSales != null || (_historyTo.Date - _historyFrom.Date).Days < 7));
+                        if (IsLoading)
+                        {
+                            // 2026-12-22: идёт загрузка (смена периода, «Обновить») — не отменяем её, пересчёт позже
+                            ScheduleLiveReload();
+                            return;
+                        }
+                        _liveRunning = true;
+                        _livePendingAgain = false;
+                        try
+                        {
+                            await LoadDataAsync(_historyFrom, _historyTo,
+                            forceRefresh: _historyTo.Date >= ServerClock.Today && (_mergedSales != null || (_historyTo.Date - _historyFrom.Date).Days < 7));
+                        }
+                        finally
+                        {
+                            _liveRunning = false;
+                            _lastLiveReloadUtc = DateTime.UtcNow;
+                            if (_livePendingAgain && IsVisible)
+                            {
+                                _livePendingAgain = false;
+                                ScheduleLiveReload();
+                            }
+                        }
                     });
                 }
                 catch (System.OperationCanceledException)
                 {
-                    // Пришёл следующий сигнал — этот пересчёт уже не нужен.
+                    // Окно закрыто или спрятано — этот пересчёт уже не нужен.
                 }
                 catch (System.Exception ex)
                 {
                     PosLogger.Log($"Живое обновление не выполнено: {ex.Message}", "WARNING");
                 }
             });
+        }
+
+        /// <summary>2026-12-24 (аудит владельца №12, п. 2): «Финансы» берут только сервер, а «Сводка» прибавляет чеки касс без интернета со «≈» — за один период выручка
+        /// расходилась без объяснения. Теперь под «Выручкой» — «+ ещё не на сервере: N чек. касс ≈ X сом» (журнал касс читается в фоне; в итоги не прибавляется).</summary>
+        private async Task ApplyLanNotOnServerAsync(DateTime from, DateTime to, CancellationToken token)
+        {
+            try
+            {
+                var sinceUtc = from.Date.AddDays(-1).ToUniversalTime();
+                var add = await Task.Run(() => OwnerReportRules.LanNotOnServer(NurMarketKassa.Services.Lan.LanJournal.ReadPeerSales(sinceUtc), from, to), token).ConfigureAwait(true);
+                if (token.IsCancellationRequested || FinLanNote == null)
+                    return;
+                var note = OwnerReportRules.LanNotOnServerNote(add);
+                FinLanNote.Text = note ?? "";
+                FinLanNote.IsVisible = note != null;
+                ToolTip.SetTip(FinLanNote, note is null ? null : OwnerReportRules.LanNotOnServerTip());
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Финансы: чеки касс по сети не прочитаны: {ex.Message}", "LAN");
+            }
         }
 
         private async Task LoadDataAsync(DateTime from, DateTime to, bool forceRefresh = false)
@@ -440,16 +525,19 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 IsLoading = true;
                 ErrorMessage = null;
                 _loadFailed = false;
+                _tilesUnknown = false;
 
                 // 06.12.2026: оплаты долгов наличными / безналом за период — и при пропавшем сервере (тогда журнал этой кассы); в «Продажах и финансах» блока нет.
                 if (!_isOwnerSection || _isAnalyticsSection)
                     _ = ApplyDebtRepaymentsAsync(from, to, token);
+                // 2026-12-24 (аудит владельца №12, п. 2): чеки касс без интернета — плашка под «Выручкой» (их прибавляет только «Сводка»)
+                ApplyLanNotOnServerAsync(from, to, token).FireAndForget("FINANCE_LAN_NOTE");
 
                 // 2026-09-29: сервер не отвечает (ServerOutageMonitor) — сразу данные кассы с пометкой
                 // времени, без ожидания таймаутов каждого запроса и без ошибок.
                 if (ServerOutageMonitor.IsOutage)
                 {
-                    LoadFromLocalHistory(from, to, token);
+                    await LoadFromLocalHistoryAsync(from, to, token).ConfigureAwait(true); // 2026-12-23 (аудит №7, п. 10): SQLite в фоне
                     return;
                 }
 
@@ -470,6 +558,15 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 // показала бы нули за «прошлый месяц».
                 _displayFrom = from.Date;
                 _displayTo = to.Date;
+                // 2026-12-22 (повторный аудит 22.12): другой период — строки чеков прошлого периода для прибыли не годятся, а цифры плиток прошлого периода
+                // не висят под новым названием до ответа сервера («…»)
+                if (_factsPeriod != (from.Date, to.Date))
+                {
+                    _factsPeriod = (from.Date, to.Date);
+                    _lastSaleLineFacts = new List<SaleLineFact>();
+                    _lastFailedReceipts = 0;
+                    BlankTilesWhileLoading();
+                }
                 // 2026-10-20, аудит программы владельца: смены уже загружены — пересчитать под новый период.
                 if (_isOwnerSection && _shiftsLoaded)
                     ApplyShiftsFilter();
@@ -509,6 +606,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 // Плитки — сразу, как только ответила сводка сайта (доли секунды), не дожидаясь списка.
                 _serverSummary = await summaryTask;
                 token.ThrowIfCancellationRequested();
+                _listPending = true; // 2026-12-22: строки ещё грузятся — неизвестная пока прибыль показывается «…», а не «—»
                 // 2026-10-20: расходы приходят сами по себе — плитки выручки их не ждут (до ответа — «…»).
                 _serverExpenses = null;
                 _expensesPending = true;
@@ -530,7 +628,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 // историю и график по часам.
                 _listPending = true;
                 if (_serverSummary?.Revenue != null)
-                    UpdateCharts(new List<SaleItem>());
+                    await UpdateChartsAsync(new List<SaleItem>()).ConfigureAwait(true); // пустой список — без фона
                 List<SaleLineFact> serverFacts = null;
                 if (wantProducts)
                 {
@@ -544,6 +642,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     if (serverFacts != null)
                     {
                         _lastSaleLineFacts = serverFacts;
+                        _lastFailedReceipts = 0;
                         UpdateTopItems(serverFacts);
                         _ = LoadDayInsightsAsync(from, to, serverFacts);
                         if (_serverSummary?.Revenue != null)
@@ -599,10 +698,11 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 // Выручка, чеки, оплаты, возвраты и прибыль — цифры сайта (см. ServerSalesSummary,
                 // получена выше); null — считаем сами по списку.
                 SalesTileRules.Show(FinReceiptsDebtNote, sales.Select(s => (s.Status, s.TotalAmount))); // 2026-11-07 (Б-C1): «+ в долг: N на S сом»
+                _listPending = false; // 2026-12-22: до UpdateStats — прибыль считается уже окончательно («—», если неизвестна)
                 UpdateStats(revenueSales, refunds);
-                _listPending = false;
-                UpdateCharts(revenueSales);
-                UpdateHistory(sales, refunds);
+                // 2026-12-24 (аудит владельца №12, п. 8): группировки графиков и «Истории» (до 50 000 чеков) — в фоне, обе сразу; интерфейс только рисует готовое
+                await Task.WhenAll(UpdateChartsAsync(revenueSales), UpdateHistoryAsync(sales, refunds)).ConfigureAwait(true);
+                token.ThrowIfCancellationRequested();
                 // Топ товаров и рекомендации нужны только вкладкам «Аналитика» и «Товары». В
                 // «Финансах» программы владельца их нет (они в разделе «Аналитика», 2026-09-27).
                 if (wantProducts)
@@ -618,7 +718,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                         // на КАЖДЫЙ чек (за год — десятки тысяч) шёл бы часами и сам вызывал бы 429.
                         // Топ остаётся пустым до следующего «Обновить».
                         PosLogger.Log($"Финансы: топ товаров не построен — вкладка «Товары» не ответила, а чеков {revenueSales.Count}.", "WARNING");
-                        _lastSaleLineFacts = new List<SaleLineFact>();
+                        _lastSaleLineFacts = new List<SaleLineFact>(); // 2026-12-22 (п. 4): строк нет — прибыль «—» (OwnerReportRules.FallbackProfit), а не равная выручке
+                        _lastFailedReceipts = 0;
                         UpdateTopItems(_lastSaleLineFacts);
                         DayInsights.Clear();
                     }
@@ -634,13 +735,23 @@ namespace NurMarketKassa.AvaloniaHost.Views
             {
                 PosLogger.Log("Finance refresh canceled.", "DEBUG");
             }
+            catch (Exception ex) when (_serverSummary?.Revenue != null && !token.IsCancellationRequested)
+            {
+                // 2026-12-22 (повторный аудит 22.12, п. 3): сводка сервера пришла, а упал список чеков (сбой одной страницы) — верные плитки сервера
+                // НЕ подменяются локальной историей (у владельца её нет — были нули и «Сервер недоступен»); пишем, что не загрузился только список.
+                PosLogger.Log($"Финансы: список чеков не загрузился ({ex.Message}) — плитки остаются по сводке сервера.", "FINANCE");
+                _listPending = false;
+                _loadFailed = true;
+                UpdateStats(new List<SaleItem>(), new List<RefundItem>());
+                ErrorMessage = ListFailedNotice;
+            }
             catch (Exception ex)
             {
                 // Сервера нет — показываем то, что касса знает сама (см. LoadFromLocalHistory).
                 // Магазин без интернета работать не перестаёт, и свои цифры владелец должен
                 // видеть в любой момент, а не упираться в пустой экран с красной строкой.
                 PosLogger.Log($"Финансы: сервер недоступен ({ex.Message}) — показываю локальные данные.", "FINANCE");
-                LoadFromLocalHistory(from, to, token);
+                await LoadFromLocalHistoryAsync(from, to, token).ConfigureAwait(true); // 2026-12-23 (аудит №7, п. 10): SQLite в фоне
             }
             finally
             {
@@ -655,13 +766,16 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }
         }
 
-        /// <summary>2026-09-29: не больше стольких чеков грузим по одному, когда сервер не дал вкладку «Товары».</summary>
-        private const int MaxPerReceiptFallback = 2000;
+        /// <summary>2026-09-29: не больше стольких чеков грузим по одному, когда сервер не дал вкладку «Товары».
+        /// 2026-12-24 (независимый аудит владельца №10, п. 2): 2000 → 300 — при сбое сервера лавина запросов состава чеков шла именно тогда, когда сервер и так плохо отвечает;
+        /// больше 300 чеков — топ пустой, прибыль «—» (как и раньше сверх предела).</summary>
+        internal const int MaxPerReceiptFallback = 300;
 
         private async Task LoadTopItemsAsync(List<SaleItem> sales, CancellationToken token)
         {
             var facts = await FetchSaleLineFactsAsync(sales, token);
             _lastSaleLineFacts = facts;
+            _lastFailedReceipts = _factsFailedCount; // 2026-12-22 (п. 4): незагруженные чеки — в пояснение к прибыли
             UpdateTopItems(facts);
             UpdateDayOfWeekInsights(facts);
         }
@@ -678,8 +792,13 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 var figures = await AnalyticsReportData.ServerFigures.FetchAsync(App.SalesApi, from, to, full: false, token)
                     .ConfigureAwait(false);
                 return figures?.Products
-                    .Select(p => new SaleLineFact(factDate, p.Name, (decimal)p.Revenue,
-                        (int)Math.Round(p.Quantity, MidpointRounding.AwayFromZero), (decimal)(p.PurchasePrice * p.Quantity)))
+                    // 2026-12-20 (ответ Умара): purchase_price во вкладке — ТЕКУЩАЯ цена карточки, прибыль по ней не считаем: берём cogs сервера; нет его (старый сервер) — запасной вариант с «≈»
+                    .Select(p =>
+                    {
+                        var fallback = p.Cogs is null ? FallbackCost(p) : null;
+                        return new SaleLineFact(factDate, p.Name, (decimal)p.Revenue,
+                            FinanceQuantity.FromServer(p.Quantity), p.Cogs is { } cg ? (decimal)cg : fallback ?? 0m, p.Cogs is null, CostUnknown: p.Cogs is null && fallback is null && p.Revenue > 0);
+                    })
                     .ToList();
             }
             catch (OperationCanceledException)
@@ -691,6 +810,15 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 PosLogger.Log($"Товары периода с сервера не получены: {ex.Message}", "WARNING");
                 return null;
             }
+        }
+
+        /// <summary>2026-12-22 (приёмка Fable Н-21): запасная себестоимость товара без cogs — «количество × закупка карточки»; у товара «поштучно из упаковки»
+        /// закупка за пачку, поэтому единица количества определяется по цене (SaleLineCost.CatalogQtyCost). Не определить — 0 и строка с «≈» (CostApprox), как раньше без закупки.</summary>
+        // 2026-12-22 (аудит 22.12): не определить — null («неизвестно»), а не 0
+        private static decimal? FallbackCost(AnalyticsReportData.ServerFigures.Product p)
+        {
+            var card = string.IsNullOrEmpty(p.ProductId) ? null : LocalProductRepository.Instance.TryGetTileBySku(p.ProductId);
+            return p.PurchasePrice > 0 ? SaleLineCost.CatalogQtyCost(p.Quantity, (decimal)p.Revenue, (decimal)p.PurchasePrice, card) : null;
         }
 
         /// <summary>Товары сайта по дням — для рекомендаций по дням недели. Прошедшие дни не
@@ -763,12 +891,15 @@ namespace NurMarketKassa.AvaloniaHost.Views
         /// жизни окна: раньше одни и те же чеки скачивались дважды за один проход загрузки
         /// (LoadTopItemsAsync и следом RefreshSummaryPanelAsync), и заново — при каждом
         /// переключении периода.</summary>
-        /// Concurrent, а не обычный Dictionary: FetchOneAsync выполняется до 8 задач одновременно.
-        /// Сейчас их продолжения возвращаются на UI-поток и доступ фактически сериализован, но
-        /// полагаться на это нельзя — достаточно одного ConfigureAwait(false) в этом файле, чтобы
-        /// получить порчу словаря (ровно такая же гонка на общем списке каталога ломала «Склад»).
+        /// Concurrent, а не обычный Dictionary: FetchOneAsync выполняется до 8 задач одновременно, и их продолжения
+        /// идут в фоновых потоках (ConfigureAwait(false)) — запись в словарь параллельная.
+        /// 2026-12-24 (аудит владельца №12, п. 10): кэш ограничен <see cref="SaleLineFactsCacheMax"/> чеками — раздел, открытый весь день
+        /// при листании периодов, больше не копит тысячи чеков; переполнился — очищается целиком (чеки перескачаются при нужде).
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<SaleLineFact>> _saleLineFactsCache =
             new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>2026-12-24 (аудит владельца №12, п. 10): предел кэша состава чеков (запасной путь грузит не больше MaxPerReceiptFallback чеков за раз).</summary>
+        internal const int SaleLineFactsCacheMax = 5000;
 
         private async Task<List<SaleLineFact>> FetchSaleLineFactsAsync(List<SaleItem> sales, CancellationToken token)
         {
@@ -777,24 +908,32 @@ namespace NurMarketKassa.AvaloniaHost.Views
             // Один снимок каталога на весь проход вместо линейного поиска по списку товаров для
             // КАЖДОЙ строки КАЖДОГО чека: на кассе с 15 000 товаров и 550 чеками это было около
             // 25 млн сравнений строк, причём в продолжениях, выполняющихся на UI-потоке.
-            var catalogById = new Dictionary<string, CatalogProductTileVm>(StringComparer.OrdinalIgnoreCase);
-            foreach (var product in CatalogCacheService.Products)
+            // 2026-12-24 (аудит №10, п. 2): снимок списка — в потоке интерфейса (каталог меняется там же), словарь до 15 000 товаров — в фоне
+            var products = CatalogCacheService.Products.ToList();
+            var catalogById = await Task.Run(() =>
             {
-                if (!string.IsNullOrEmpty(product.Id))
-                    catalogById[product.Id] = product;
-            }
+                var d = new Dictionary<string, CatalogProductTileVm>(StringComparer.OrdinalIgnoreCase);
+                foreach (var product in products)
+                {
+                    if (!string.IsNullOrEmpty(product.Id))
+                        d[product.Id] = product;
+                }
+                return d;
+            }, token);
 
+            var failed = 0; // 2026-12-22 (п. 4): чеки, состав которых не загрузился
             async Task<List<SaleLineFact>> FetchOneAsync(SaleItem sale)
             {
                 if (!string.IsNullOrEmpty(sale.Id)
                     && _saleLineFactsCache.TryGetValue(sale.Id, out var cached))
                     return cached;
 
-                await gate.WaitAsync(token);
+                // 2026-12-24 (аудит №10, п. 2): ConfigureAwait(false) — разбор JSON состава чека не в потоке интерфейса; общие данные — ConcurrentDictionary и Interlocked
+                await gate.WaitAsync(token).ConfigureAwait(false);
                 try
                 {
                     token.ThrowIfCancellationRequested();
-                    var json = await SaleDetailCache.GetWithRetryAsync(sale.Id, token);
+                    var json = await SaleDetailCache.GetWithRetryAsync(sale.Id, token).ConfigureAwait(false);
                     var lineFacts = new List<SaleLineFact>();
                     // парсим элементы чека
                     if (json.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
@@ -820,19 +959,27 @@ namespace NurMarketKassa.AvaloniaHost.Views
                             CatalogProductTileVm? tile = null;
                             if (!string.IsNullOrEmpty(productId))
                                 catalogById.TryGetValue(productId, out tile);
-                            decimal cost = tile is { PurchasePrice: > 0 } ? (decimal)tile.PurchasePrice * qty : 0m;
-                            lineFacts.Add(new SaleLineFact(sale.CreatedAt, name, revenue, (int)qty, cost));
+                            // 2026-12-20 (баг владельца): себестоимость — из самого чека (партии allocations, затем cost_price): приход новой партии по другой цене
+                            // старые продажи не пересчитывает. Закупка каталога (текущая) — только запасной вариант, строка уходит в журнал.
+                            var lineCost = SaleLineCost.Resolve(line, qty, tile is { PurchasePrice: > 0 } ? (decimal)tile.PurchasePrice : 0m, tile?.PieceOption); // 2026-12-22 (В-2): штуки из пачки — закупка пачки / штук в пачке
+                            decimal cost = lineCost.Cost;
+                            lineFacts.Add(new SaleLineFact(sale.CreatedAt, name, revenue, qty, cost, lineCost.Approximate, CostUnknown: lineCost.Source == SaleLineCostSource.Unknown && qty > 0m));
                         }
                     }
 
                     if (!string.IsNullOrEmpty(sale.Id))
+                    {
+                        if (_saleLineFactsCache.Count >= SaleLineFactsCacheMax)
+                            _saleLineFactsCache.Clear(); // 2026-12-24 (аудит владельца №12, п. 10): предел кэша
                         _saleLineFactsCache[sale.Id] = lineFacts;
+                    }
 
                     return lineFacts;
                 }
                 catch (Exception ex)
                 {
                     PosLogger.Log($"Finance receipt aggregation skipped ({sale.Id}): {SaleDetailCache.Describe(ex)}", "WARNING");
+                    Interlocked.Increment(ref failed);
                     return new List<SaleLineFact>();
                 }
                 finally
@@ -841,9 +988,14 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 }
             }
 
-            var perSale = await Task.WhenAll(sales.Select(FetchOneAsync));
+            var perSale = await Task.Run(() => Task.WhenAll(sales.Select(FetchOneAsync)), token); // 2026-12-24 (аудит №10, п. 2): запуск тоже в фоне
             token.ThrowIfCancellationRequested();
-            return perSale.SelectMany(f => f).ToList();
+            _factsFailedCount = failed;
+            var all = perSale.SelectMany(f => f).ToList();
+            // 2026-12-20: одна сводная запись на загрузку (не на каждую строку)
+            if (ServerStock.BatchesOn && all.Count(f => f.CostApprox) is > 0 and var approxLines)
+                PosLogger.Log($"Финансы: {approxLines} из {all.Count} строк чеков — себестоимость по текущей закупке каталога или не определена (в чеке нет партий).", "DEBUG");
+            return all;
         }
 
         private void UpdateTopItems(List<SaleLineFact> facts)
@@ -894,6 +1046,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     DayName = name,
                     ProductName = best.Name,
                     Quantity = best.Qty,
+                    Unit = UnitOf(best.Name), // 2026-12-21: кг/шт.
                     Revenue = best.Revenue,
                 });
             }
@@ -937,11 +1090,13 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
             lines.Add("");
             var dayLower = insight.DayName.ToLowerInvariant();
-            lines.Add(Tr.T($"Продажи ({dayLower}): {insight.Quantity} шт. на {insight.Revenue:N2} сом",
-                $"Сатуулар ({dayLower}): {insight.Quantity} даана, {insight.Revenue:N2} сом",
-                $"Sales ({insight.DayName}): {insight.Quantity} pcs for {insight.Revenue:N2} som",
-                $"Satışlar ({dayLower}): {insight.Quantity} adet, {insight.Revenue:N2} som",
-                $"Sotuvlar ({dayLower}): {insight.Quantity} dona, {insight.Revenue:N2} so'm"));
+            // 2026-12-21 (проверка 2): единица товара (кг/шт.) вместо «шт» для всех
+            var insightQty = NurMarketKassa.Services.MoneyText.Qty(insight.Quantity) + " " + insight.Unit;
+            lines.Add(Tr.T($"Продажи ({dayLower}): {insightQty} на {MoneyText.Som(insight.Revenue)}",
+                $"Сатуулар ({dayLower}): {insightQty}, {MoneyText.Som(insight.Revenue)}",
+                $"Sales ({insight.DayName}): {insightQty} for {MoneyText.Som(insight.Revenue)}",
+                $"Satışlar ({dayLower}): {insightQty}, {MoneyText.Som(insight.Revenue)}",
+                $"Sotuvlar ({dayLower}): {insightQty}, {MoneyText.Som(insight.Revenue)}"));
 
             PosDialogs.Info(this, string.Join("\n", lines), Tr.T("Информация о товаре", "Товар жөнүндө маалымат", "Product information", "Ürün bilgisi", "Mahsulot haqida ma'lumot"));
         }
@@ -977,6 +1132,32 @@ namespace NurMarketKassa.AvaloniaHost.Views
         /// <summary>2026-09-29: список чеков текущей загрузки ещё качается — графики оплат и выручки
         /// по дням пока по сводке сервера (см. LoadDataAsync, UpdateCharts).</summary>
         private bool _listPending;
+
+        /// <summary>2026-12-22 (повторный аудит 22.12, п. 3): сводка сервера есть, а список чеков не загрузился — плитки верные, не хватает только списка.</summary>
+        internal static string ListFailedNotice => Tr.T(
+            "Список чеков не загрузился (сбой сервера) — плитки, оплаты и прибыль показаны по сводке сервера. Нажмите «Обновить».",
+            "Чектердин тизмеси жүктөлгөн жок (сервердин катасы) — плиткалар, төлөмдөр жана пайда сервердин жыйынтыгы боюнча көрсөтүлдү. «Жаңыртуу» басыңыз.",
+            "The receipt list did not load (server error) — the tiles, payments and profit are from the server summary. Press “Refresh”.",
+            "Fiş listesi yüklenmedi (sunucu hatası) — kutucuklar, ödemeler ve kâr sunucu özetinden. «Yenile»ye basın.",
+            "Cheklar ro'yxati yuklanmadi (server xatosi) — plitkalar, to'lovlar va foyda server xulosasi bo'yicha. «Yangilash»ni bosing.");
+
+        /// <summary>2026-12-22: период, к которому относятся строки чеков _lastSaleLineFacts; сколько чеков не загрузилось при последнем построчном сборе.</summary>
+        private (DateTime From, DateTime To) _factsPeriod;
+        private int _factsFailedCount;
+
+        /// <summary>2026-12-22 (повторный аудит 22.12): сменили период — до ответа сервера плитки «…», а не цифры прошлого периода.</summary>
+        private void BlankTilesWhileLoading()
+        {
+            foreach (var t in new[] { TotalSalesText, TotalRefundsText, CashText, NonCashText, AvgReceiptText, ReceiptCountText, NetProfitText, MarginPercentText })
+            {
+                if (t == null)
+                    continue;
+                t.Text = "…";
+                t.Classes.Set("danger", false);
+            }
+            if (_anRevenue != null)
+                _anRevenue.Text = _anChecks.Text = _anAvg.Text = _anProfit.Text = "…";
+        }
 
         private static string ListTruncatedNotice => Tr.T(
             "Период очень большой: список чеков, график по часам и графики динамики — по последним 50 000 чекам. Плитки (выручка, чеки, оплаты, прибыль), разбивка по оплатам, выручка по дням и ABC — полные, с сервера.",
@@ -1060,13 +1241,14 @@ namespace NurMarketKassa.AvaloniaHost.Views
             DateTime to,
             CancellationToken token)
         {
+            // 2026-12-22 (повторный аудит 22.12, п. 10): разбор страницы (до 500 чеков) — в фоне, а не в потоке интерфейса; дальше метод окно не трогает
             var raw = await App.SalesApi.PosSalesListAsync(
                 page,
                 pageSize,
                 null,
                 token,
                 dateFrom: from.Date,
-                dateToExclusive: to.Date.AddDays(1));
+                dateToExclusive: to.Date.AddDays(1)).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
 
             var result = new List<SaleItem>(raw.Count);

@@ -20,12 +20,28 @@ public static class ProfitPayCalculator
 {
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
 
-    public static string M(decimal v) => v.ToString("N2", Ru) + " " + Tr.T("сом", "сом", "som", "som", "so'm");
+    /// <summary>2026-12-23 (аудит владельца №7, дизайн): деньги — общим форматом программы (MoneyText.Som), а не свой ru-RU «N2».</summary>
+    public static string M(decimal v) => MoneyText.Som(v);
+
+    /// <summary>2026-12-23 (аудит владельца №7, п. 7): пояснение «чистая прибыль неизвестна».</summary>
+    public static string NetUnknownNote => Tr.T("Чистая прибыль неизвестна: сервер не прислал расходы и операционную прибыль — от чистой прибыли не начислено («—»).",
+        "Таза пайда белгисиз: сервер чыгымдарды жана операциялык пайданы жөнөткөн жок — таза пайдадан эсептелген жок («—»).",
+        "Net profit is unknown: the server sent no expenses or operating profit — nothing accrued from net profit (“—”).",
+        "Net kâr bilinmiyor: sunucu giderleri ve faaliyet kârını göndermedi — net kârdan tahakkuk yok («—»).",
+        "Sof foyda noma'lum: server xarajatlar va operatsion foydani yubormadi — sof foydadan hisoblanmadi («—»).");
 
     private static string P(decimal v) => v.ToString("0.##", Ru) + " %";
 
     public static decimal RoundMoney(decimal v, ProfitPayRounding mode) =>
         mode == ProfitPayRounding.Som ? Math.Round(v, 0, MidpointRounding.AwayFromZero) : Math.Round(v, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>2026-12-23 (аудит владельца №6, п. 5): есть ли активная схема «от чистой прибыли» (своя/магазина или пул с базой «чистая прибыль»).</summary>
+    public static bool UsesNetProfit(ProfitPayShopSettings shop, IEnumerable<ProfitPayScheme> schemes)
+    {
+        var active = schemes.Where(s => s.Active).ToList();
+        return active.Any(s => s.Scope != ProfitPayScope.Pool && s.Rule.Base == ProfitPayBase.NetProfit)
+            || (active.Any(s => s.Scope == ProfitPayScope.Pool) && shop.Pool.Base == ProfitPayBase.NetProfit);
+    }
 
     /// <summary>Расчёт по всем сотрудникам с активной схемой.</summary>
     public static ProfitPayResult Compute(ProfitPayShopSettings shop, IReadOnlyList<ProfitPayScheme> schemes, ProfitPayFigures f, IReadOnlyList<ProfitPayEmployee> employees)
@@ -53,35 +69,55 @@ public static class ProfitPayCalculator
             res.ShopSteps.Add(Tr.T("Скидки и бонусы вне выручки", "Түшүмгө кирбеген арзандатуу жана бонустар", "Discounts and bonuses outside revenue", "Ciro dışındaki indirim ve bonuslar", "Tushumga kirmagan chegirma va bonuslar") + " −" + M(discounts));
         res.ShopSteps.Add(Tr.T("Чистая маржа магазина", "Дүкөндүн таза маржасы", "Shop net margin", "Mağazanın net marjı", "Do'konning sof marjasi") + " = " + M(res.Margin));
 
-        decimal allLines = f.Expenses.Values.Sum();
-        var netAll = f.ServerNet ?? (f.Gross - allLines);
-        var net = netAll - returns - discounts;
-        foreach (var key in new[] { "salaries", "rent", "taxes", "utilities", "other" })
+        // 2026-12-23 (аудит владельца №7, п. 7): расходы и операционная прибыль неизвестны — чистая прибыль «—»: схемы «от чистой» не начисляются, «от маржи» считаются
+        res.NetUnknown = f.NetUnknown;
+        if (f.NetUnknown)
+            res.ShopSteps.Add(NetUnknownNote);
+        else
         {
-            var amount = f.Expenses.TryGetValue(key, out var a) ? a : 0m;
-            if (amount <= 0)
-                continue;
-            var title = ProfitReport.ExpenseTitle(key);
-            if (shop.Subtracts(key))
-                res.ExpensesSubtracted.Add((title, amount));
-            else
+            decimal allLines = f.Expenses.Values.Sum();
+            var netAll = f.ServerNet ?? (f.Gross - allLines);
+            var net = netAll - returns - discounts;
+            foreach (var key in new[] { "salaries", "rent", "taxes", "utilities", "other" })
             {
-                res.ExpensesSkipped.Add((title, amount));
-                net += amount; // отключённая статья не уменьшает прибыль
+                var amount = f.Expenses.TryGetValue(key, out var a) ? a : 0m;
+                if (amount <= 0)
+                    continue; // 2026-12-23: «Прочие» меньше нуля — поправка к статьям «по названию» (уже внутри чистой сервера), отдельно не вычитается и не возвращается
+                var title = ProfitReport.ExpenseTitle(key);
+                if (shop.Subtracts(key))
+                    res.ExpensesSubtracted.Add((title, amount));
+                else
+                {
+                    res.ExpensesSkipped.Add((title, amount));
+                    net += amount; // отключённая статья не уменьшает прибыль
+                }
             }
+            // 2026-12-23 (аудит владельца №4, п. 5): отключённые статьи возвращаются не больше, чем сервер всего вычел (Σ строк = «Расходы всего»):
+            // статья «по названию» больше серверной — иначе чистая выходила выше валовой, а надбавки завышались.
+            var skippedSum = res.ExpensesSkipped.Sum(x => x.Amount);
+            if (skippedSum > 0 && skippedSum > Math.Max(0m, allLines))
+            {
+                var over = skippedSum - Math.Max(0m, allLines);
+                net -= over;
+                res.ShopSteps.Add(Tr.T($"Отключённые статьи больше расходов, которые вычел сервер, — вернули не больше {M(Math.Max(0m, allLines))}.",
+                    $"Өчүрүлгөн беренелер сервер алган чыгымдардан көп — {M(Math.Max(0m, allLines))} ашык кайтарылган жок.",
+                    $"The disabled items exceed the expenses the server subtracted — no more than {M(Math.Max(0m, allLines))} was added back.",
+                    $"Devre dışı kalemler sunucunun düştüğü giderlerden fazla — en çok {M(Math.Max(0m, allLines))} geri eklendi.",
+                    $"O'chirilgan moddalar server ayirgan xarajatlardan ko'p — {M(Math.Max(0m, allLines))} dan ortiq qaytarilmadi."));
+            }
+            if (shop.SubtractSupplierCash && f.SupplierCash > 0)
+            {
+                var title = Tr.T("Закупки из кассы", "Кассадан сатып алуулар", "Purchases from the till", "Kasadan alımlar", "Kassadan xaridlar");
+                res.ExpensesSubtracted.Add((title, f.SupplierCash));
+                net -= f.SupplierCash;
+            }
+            res.NetProfit = net;
+            res.ShopSteps.Add(Tr.T("Чистая прибыль магазина", "Дүкөндүн таза пайдасы", "Shop net profit", "Mağazanın net kârı", "Do'konning sof foyda") + " = " + M(netAll)
+                + (returns > 0 || discounts > 0 ? " − " + M(returns + discounts) : "")
+                + (res.ExpensesSkipped.Count > 0 ? " + " + M(res.ExpensesSkipped.Sum(x => x.Amount)) + " (" + Tr.T("не вычитаются", "алынбайт", "not subtracted", "düşülmez", "ayirilmaydi") + ": " + string.Join(", ", res.ExpensesSkipped.Select(x => x.Title)) + ")" : "")
+                + (shop.SubtractSupplierCash && f.SupplierCash > 0 ? " − " + M(f.SupplierCash) : "")
+                + " = " + M(net));
         }
-        if (shop.SubtractSupplierCash && f.SupplierCash > 0)
-        {
-            var title = Tr.T("Закупки из кассы", "Кассадан сатып алуулар", "Purchases from the till", "Kasadan alımlar", "Kassadan xaridlar");
-            res.ExpensesSubtracted.Add((title, f.SupplierCash));
-            net -= f.SupplierCash;
-        }
-        res.NetProfit = net;
-        res.ShopSteps.Add(Tr.T("Чистая прибыль магазина", "Дүкөндүн таза пайдасы", "Shop net profit", "Mağazanın net kârı", "Do'konning sof foyda") + " = " + M(netAll)
-            + (returns > 0 || discounts > 0 ? " − " + M(returns + discounts) : "")
-            + (res.ExpensesSkipped.Count > 0 ? " + " + M(res.ExpensesSkipped.Sum(x => x.Amount)) + " (" + Tr.T("не вычитаются", "алынбайт", "not subtracted", "düşülmez", "ayirilmaydi") + ": " + string.Join(", ", res.ExpensesSkipped.Select(x => x.Title)) + ")" : "")
-            + (shop.SubtractSupplierCash && f.SupplierCash > 0 ? " − " + M(f.SupplierCash) : "")
-            + " = " + M(net));
 
         var active = schemes.Where(s => s.Active).ToList();
         var byId = employees.ToDictionary(e => e.UserId, e => e, StringComparer.OrdinalIgnoreCase);
@@ -92,6 +128,15 @@ public static class ProfitPayCalculator
             byId.TryGetValue(s.UserId, out var emp);
             var name = emp?.Name is { Length: > 0 } n ? n : s.Name;
             var line = new ProfitPayLine { UserId = s.UserId, Name = name, Base = s.Rule.Base, Scope = s.Scope };
+            if (res.NetUnknown && s.Rule.Base == ProfitPayBase.NetProfit)
+            {
+                // 2026-12-23 (аудит владельца №7, п. 7): база неизвестна — «—», а не 0 и не от валовой
+                line.Unknown = true;
+                line.Note = NetUnknownNote;
+                line.Steps.Add(NetUnknownNote);
+                res.Lines.Add(line);
+                continue;
+            }
             var shopBase = s.Rule.Base == ProfitPayBase.Margin ? res.Margin : res.NetProfit;
             var baseName = BaseName(s.Rule.Base);
             decimal baseValue;
@@ -139,6 +184,18 @@ public static class ProfitPayCalculator
     private static void ComputePool(ProfitPayShopSettings shop, List<ProfitPayScheme> pool, ProfitPayResult res, Dictionary<string, ProfitPayEmployee> byId)
     {
         var rule = shop.Pool;
+        if (res.NetUnknown && rule.Base == ProfitPayBase.NetProfit)
+        {
+            // 2026-12-23 (аудит владельца №7, п. 7): пул «от чистой прибыли» при неизвестной чистой — не распределяется, у участников «—»
+            foreach (var s in pool)
+            {
+                byId.TryGetValue(s.UserId, out var e);
+                var line = new ProfitPayLine { UserId = s.UserId, Name = e?.Name is { Length: > 0 } nm ? nm : s.Name, Base = rule.Base, Scope = ProfitPayScope.Pool, Unknown = true, Note = NetUnknownNote };
+                line.Steps.Add(NetUnknownNote);
+                res.Lines.Add(line);
+            }
+            return;
+        }
         var baseName = BaseName(rule.Base);
         var shopBase = rule.Base == ProfitPayBase.Margin ? res.Margin : res.NetProfit;
         var (poolRaw, poolNote, poolSteps) = ApplyRule(rule, shopBase);

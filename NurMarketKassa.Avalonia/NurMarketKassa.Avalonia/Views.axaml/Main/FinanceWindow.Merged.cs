@@ -197,13 +197,15 @@ namespace NurMarketKassa.AvaloniaHost.Views
         }).ToList();
 
         /// <summary>Нет связи с сервером — «Чеки» по данным кассы, прежним запасным путём «Продаж» (без сети).</summary>
-        private void ShowMergedSalesLocal(DateTime from, DateTime to)
+        private void ShowMergedSalesLocal(DateTime from, DateTime to) => _ = ShowMergedSalesLocalAsync(from, to);
+
+        private async Task ShowMergedSalesLocalAsync(DateTime from, DateTime to)
         {
             if (_mergedSales == null)
                 return;
             try
             {
-                _mergedSales.ShowLocalForFinance(from, to);
+                await _mergedSales.ShowLocalForFinance(from, to); // 2026-12-24 (аудит владельца №11, п. 1): чтение истории — в фоне
             }
             catch (Exception ex)
             {

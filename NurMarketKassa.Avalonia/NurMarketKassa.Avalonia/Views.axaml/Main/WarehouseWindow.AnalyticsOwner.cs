@@ -67,11 +67,11 @@ public partial class WarehouseWindow
             TableMaxHeight = 520,
         };
         // Разбор товара — за последние 30 дней: у среза склада своего периода нет.
-        _stockAbc.ProductAnalyticsRequested += name =>
+        _stockAbc.ProductAnalyticsRequested += (name, id) =>
         {
             try
             {
-                new ProductAnalyticsWindow(name, DateTime.Today.AddDays(-29), DateTime.Today).Show(this);
+                new ProductAnalyticsWindow(name, DateTime.Today.AddDays(-29), DateTime.Today, productId: id).Show(this); // 2026-12-23 (аудит владельца №3, п. 8): разбор по id товара из ABC
             }
             catch (Exception ex)
             {

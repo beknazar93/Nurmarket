@@ -183,7 +183,7 @@ public partial class OwnerShellWindow
         open.Click += (_, _) => entry.Button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         var tip = FavoriteActionText(isFavorite);
-        var starText = new TextBlock { Text = isFavorite ? "★" : "☆", FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var starText = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontAmount") { Text = isFavorite ? "★" : "☆", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         UseBrush(starText, TextBlock.ForegroundProperty, isFavorite ? "BrushText" : "BrushTextMuted");
         var star = new Button
         {

@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -59,21 +59,8 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
 
     /// <summary>Известные проблемы: «раздел|вид[|подробность]». Пока пусто — всё, что находит проба, считается провалом.
     /// Табель (StaffTimesheetWindow*) и «Неотправленное» ведут другие исполнители — их замечания сюда не вносятся, а передаются им отчётом.</summary>
-    internal static readonly HashSet<string> Known = new(StringComparer.Ordinal) // 2026-11-29: internal — те же исключения в OwnerScreensMatrixUiTests
-    {
-        // --- «Финансы / Аналитика»: заголовок колонки «Кол-во» (36 px вместо 43), строка-описание вкладки «Товары» не переносится (800 px); «Возвраты»: заголовок «Товар» 19 px
-        "analytics|clip", "analytics/Выручка и оплаты|clip", "analytics/Товары|clip", "analytics/Товарлар|clip", "sales-finance/Возвраты|clip",
-        // --- блок состояния (StateBlock) в TabControl «Финансов» на 800×600: вкладка ниже блока даже с прокруткой (поля блока 36+36 px) — решить: поля блока по высоте области
-        "analytics/Склад|unreachable", "sales-finance|unreachable", "sales-finance/Продажи|unreachable",
-        // --- «Калькуляция → Аудит»: колонки таблицы (цена, остаток, «нет закупки») уже текста на 800–1024 px
-        "calculator/Audit|clip",
-        // --- «Склад»: ABC (колонка «Товар» сжата до 73 px при 800), «Списание»/«Эсептен чыгаруу» (подписи в колонке 206 px), «Приёмка» ky («сом / бирдик»), счётчик «Жалпы: 60 · Табылды: 60»
-        "warehouse/ABC|clip", "warehouse/Списание|clip", "warehouse/Эсептен чыгаруу|clip", "warehouse/Кабыл алуу|clip", "warehouse|clip", "warehouse/Товарлар|clip",
-        // --- «Склад → Приёмка» ky: кнопка «Кирешеге алуу» ниже области на 800×600 — передать исполнителю склад-партий (ReceivingBatchDialog/приёмка)
-        "warehouse/Кабыл алуу|unreachable",
-        // --- «Настройки → Экран» (ky): подсказка про панель задач выше поля; «Заказы с сайта» — пустые состояния (ru/ky) выше поля 35 px
-        "settings|clip", "settings/настройки: screen|clip", "siteorders|clip",
-    };
+    // 2026-12-23 (аудит владельца №5, п. 1): список известных проблем убран — все места исправлены; любое новое обрезание или недоступная кнопка — провал.
+    internal static readonly HashSet<string> Known = new(StringComparer.Ordinal); // 2026-11-29: internal — те же исключения в OwnerScreensMatrixUiTests
 
     public static IEnumerable<object[]> Cases()
     {
@@ -81,6 +68,13 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
             yield return [w, h, AppLanguage.Russian];
         yield return [1024, 768, AppLanguage.Kyrgyz];
         yield return [800, 800, AppLanguage.Kyrgyz];
+        // 2026-12-23 (аудит владельца №5, п. 1): en/tr/uz — самые длинные подписи; на самом малом экране 800×600
+        yield return [800, 600, AppLanguage.English];
+        yield return [800, 600, AppLanguage.Turkish];
+        yield return [800, 600, AppLanguage.Uzbek];
+        // 2026-12-24 (независимый аудит владельца №10, п. 10): 1024×600 на ky/uz — и с большими суммами в каталоге (миллионы сом, см. SeedCatalog(big))
+        yield return [1024, 600, AppLanguage.Kyrgyz];
+        yield return [1024, 600, AppLanguage.Uzbek];
     }
 
     // ------------------------------------------------------------------ окружение
@@ -94,7 +88,7 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
         await TestHost.Services.GetRequiredService<NurMarketApiClient>().LoginAsync("cashier@test.kg", "12345678");
     }
 
-    private void SeedCatalog(int count = 60)
+    private void SeedCatalog(int count = 60, bool big = false)
     {
         _savedProducts ??= CatalogCacheService.Products.ToList();
         CatalogCacheService.Products.Clear();
@@ -108,6 +102,18 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
                 PurchasePrice = 5 + i,
                 Category = "Категория " + i % 6,
             });
+        // 2026-12-24 (аудит №10, п. 10): реальные длинные суммы — товары по 12 345 678,50 сом с остатком в тысячи (склад, калькулятор, ИИ-советник)
+        if (big)
+            for (var i = 0; i < 5; i++)
+                CatalogCacheService.Products.Add(new CatalogProductTileVm("big" + i, $"Дорогой товар {i}", "12345678.50 сом", false)
+                {
+                    Barcode = (4600000009000L + i).ToString(),
+                    Article = "B" + i,
+                    Unit = "шт",
+                    Quantity = 1234 + i,
+                    PurchasePrice = 9876543.25,
+                    Category = "Категория " + i % 6,
+                });
     }
 
     private static T Svc<T>() where T : class => TestHost.Services.GetService<T>() ?? Activator.CreateInstance<T>();
@@ -134,6 +140,9 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
         yield return ("analytics", () => Svc<FinanceWindow>().AsAnalyticsSection());
         yield return ("abc", () => Svc<AbcAnalysisWindow>());
         yield return ("profitcash", () => new ProfitCashReconcileWindow());
+        // 2026-12-24 (аудит владельца №9, п. 9): «Зарплата от прибыли» (окно из «Прибыли и денег») и «Мясной отдел» — тоже на малых экранах и 5 языках
+        yield return ("profitpay", () => new ProfitPayWindow(DateTime.Today.AddDays(-29), DateTime.Today));
+        yield return ("meatcounter", () => new MeatCounterWindow(MeatCounterWindow.DefaultOptions()));
         yield return ("investments", () => new InvestmentsWindow());
         yield return ("losssales", () => new LossSalesWindow());
         yield return ("discountreport", () => new DiscountsReportWindow());
@@ -318,8 +327,8 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
         await LoginOwnerAsync();
         IsOwnerProp.SetValue(null, true);
         UserPreferences.Instance.BulkPriceTagUnlocked = true;
-        SeedCatalog();
-        var langCode = lang == AppLanguage.Kyrgyz ? "ky" : "ru";
+        SeedCatalog(big: w == 1024 && h == 600 && lang is AppLanguage.Kyrgyz or AppLanguage.Uzbek);
+        var langCode = lang switch { AppLanguage.Kyrgyz => "ky", AppLanguage.English => "en", AppLanguage.Turkish => "tr", AppLanguage.Uzbek => "uz", _ => "ru" };
         var size = $"{w}x{h}";
         var lines = new List<string>();
         var fresh = new List<string>();
@@ -395,6 +404,38 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
         {
         }
         Assert.True(fresh.Count == 0, $"Проблемы на {size} ({langCode}):\n" + string.Join("\n", fresh.Select(x => "  " + x)));
+    }
+
+    /// <summary>2026-12-23 (аудит владельца №5, п. 1): «Зарплата от прибыли» (1180×820, раньше MinWidth 900) на экране 800×600 — не шире и не выше рабочей области,
+    /// кнопки шапки не уходят за край (переносятся строкой под заголовком).</summary>
+    [AvaloniaTheory]
+    [InlineData(AppLanguage.Russian)]
+    [InlineData(AppLanguage.Uzbek)]
+    public async Task ProfitPay_FitsScreen800(AppLanguage lang)
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, lang);
+        await LoginOwnerAsync();
+        ModalShell.WorkingAreaForTests = new Size(800, 600);
+        var owner = new Window();
+        using var host = UiShot.Render(owner, new UiSize(800, 600));
+        var w = new ProfitPayWindow(DateTime.Today.AddDays(-29), DateTime.Today);
+        try
+        {
+            w.Show(owner);
+            UiShot.Settle(10, 30);
+            Assert.True(w.Bounds.Width <= 800 && w.Bounds.Height <= 600, $"окно {w.Bounds.Width:0}×{w.Bounds.Height:0} больше экрана 800×600");
+            Assert.True(w.MinWidth <= 800, $"MinWidth {w.MinWidth:0}");
+            var outside = w.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Bounds.Width > 0)
+                .Where(b => b.TranslatePoint(default, w) is { } p && (p.X + b.Bounds.Width > w.ClientSize.Width + 2 || p.X < -2))
+                .Select(b => UiDrive.TextOf(b)).ToList();
+            Assert.True(outside.Count == 0, "кнопки за краем окна: " + string.Join(", ", outside));
+        }
+        finally
+        {
+            w.Close();
+            ModalShell.WorkingAreaForTests = null;
+        }
     }
 
     /// <summary>2026-12-19 (аудит, дыра №8): «Акции» на малых экранах и 1280×720. Пропущено: другой исполнитель меняет цвета в «Акциях» —

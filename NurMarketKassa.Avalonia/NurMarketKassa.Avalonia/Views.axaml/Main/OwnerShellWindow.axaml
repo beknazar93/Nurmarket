@@ -202,7 +202,7 @@
             <Setter Property="Stroke" Value="{DynamicResource OwnerRailActiveFg}"/>
         </Style>
         <Style Selector="Button.railGroup TextBlock.railLabel">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="LineHeight" Value="12.5"/>
             <Setter Property="TextAlignment" Value="Center"/>
@@ -211,6 +211,20 @@
             <Setter Property="TextWrapping" Value="NoWrap"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Setter Property="MaxWidth" Value="80"/>
+        </Style>
+        <!-- 2026-12-23 (аудит владельца №7, п. 9): подписи групп (ky/tr/uz длиннее) — в две строки по пробелу, длинное слово уменьшается целиком (Viewbox),
+             а не обрезается многоточием (на сенсоре подсказки нет). Подпись группы строит OwnerShellWindow.Nav.cs (RailLabel). -->
+        <Style Selector="Button.railGroup Viewbox.railLabelFit">
+            <Setter Property="MaxWidth" Value="80"/>
+            <Setter Property="StretchDirection" Value="DownOnly"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.railGroup Viewbox.railLabelFit TextBlock.railLabel">
+            <Setter Property="MaxWidth" Value="10000"/>
+            <Setter Property="TextTrimming" Value="None"/>
+        </Style>
+        <Style Selector="Border.iconsOnly Button.railGroup Viewbox.railLabelFit">
+            <Setter Property="IsVisible" Value="False"/>
         </Style>
         <!-- 2026-10-18, ревью О2: низкое окно (1366×768 при 125 % — ~580 точек) — колонка групп плотнее, совсем низкое — только
              значки (ApplyRailDensity в OwnerShellWindow.Nav.cs). -->
@@ -272,7 +286,7 @@
             <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
@@ -304,7 +318,7 @@
         </Style>
         <!-- Подпись группы над пунктами и над найденным при поиске — обычными буквами. -->
         <Style Selector="TextBlock.navCaption">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="Margin" Value="12,10,0,4"/>
@@ -352,7 +366,7 @@
             <Setter Property="BorderThickness" Value="0,0,0,3"/>
             <Setter Property="CornerRadius" Value="8,8,0,0"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
@@ -401,7 +415,7 @@
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style Selector="Button.navOld:pointerover">
@@ -445,7 +459,7 @@
             <Setter Property="IsHitTestVisible" Value="False"/>
         </Style>
         <Style Selector="Border.navBadge TextBlock">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -467,7 +481,7 @@
             <Setter Property="Background" Value="Transparent"/>
         </Style>
         <Style Selector="Button.navGroupBtn TextBlock">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="LetterSpacing" Value="0.6"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
@@ -613,7 +627,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -651,20 +665,20 @@
             <Setter Property="BoxShadow" Value="0 1 3 0 #0F000000"/>
         </Style>
         <Style Selector="TextBlock.cardTitle">
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSubtitle}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style Selector="TextBlock.cardHint">
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <!-- 2026-10-18, этап О1: показатель — название, крупное число (цифры одной ширины) и строка сравнения;
              цветные плитки-значки убраны (у цвета одна роль: красный/зелёный — только стрелки изменений). -->
         <Style Selector="TextBlock.kpiLabel">
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -679,7 +693,7 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
         <Style Selector="TextBlock.deltaLine">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="FontFeatures" Value="{DynamicResource TabularNumbers}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -699,11 +713,11 @@
             <Setter Property="Margin" Value="0,6,0,6"/>
         </Style>
         <Style Selector=".phone TextBlock.kpiLabel">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
         <Style Selector=".phone TextBlock.deltaLine">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
         </Style>
         <!-- 2026-10-18, этап О1: строка блока «Требует внимания» — точка-статус, заголовок, пояснение, действие справа. -->
         <Style Selector="Button.attnRow">
@@ -733,7 +747,7 @@
             <Setter Property="MinHeight" Value="36"/>
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -749,7 +763,7 @@
             <Setter Property="Background" Value="{DynamicResource BrushInputAlt}"/>
         </Style>
         <Style Selector="TextBlock.empty">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -759,7 +773,7 @@
         <!-- Вкладки срезов ABC в сводке — как вкладки разделов (Финансы, Склад), а не крупные
              вкладки Fluent по умолчанию: шесть срезов помещаются в одну строку. -->
         <Style Selector="Border#AbcCard TabItem">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="Padding" Value="14,8"/>
@@ -832,7 +846,7 @@
                             </Button>
                             <Border x:Name="AvatarBadge" Width="40" Height="40" CornerRadius="20" Margin="0,6,0,0" HorizontalAlignment="Center"
                                     Background="{DynamicResource OwnerRailAvatarBg}">
-                                <TextBlock x:Name="AvatarText" FontSize="13" FontWeight="Bold"
+                                <TextBlock x:Name="AvatarText" FontSize="{DynamicResource NurFontSmall}" FontWeight="Bold"
                                            Foreground="{DynamicResource OwnerRailAvatarFg}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
@@ -853,9 +867,9 @@
                         <Grid DockPanel.Dock="Top" x:Name="CompanyCard" ColumnDefinitions="*,Auto" Margin="10,0,0,10"
                               Background="Transparent" PointerPressed="DragArea_PointerPressed">
                             <StackPanel Spacing="3" VerticalAlignment="Top">
-                                <TextBlock x:Name="CompanyNameText" FontSize="18" FontWeight="Bold" TextWrapping="Wrap" MaxLines="2"
+                                <TextBlock x:Name="CompanyNameText" FontSize="{DynamicResource NurFontAmount}" FontWeight="Bold" TextWrapping="Wrap" MaxLines="2"
                                            TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
-                                <TextBlock x:Name="TariffText" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                <TextBlock x:Name="TariffText" FontSize="{DynamicResource NurFontMicro}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource BrushTextSoft}"/>
                             </StackPanel>
                             <Button Grid.Column="1" x:Name="CollapseButton" Classes="navCollapse" Margin="8,0,0,0"
@@ -876,7 +890,7 @@
                                 <Border Grid.Column="2" x:Name="NavSearchKeyHint" Margin="0,0,8,0" Padding="6,1,6,2" CornerRadius="5"
                                         VerticalAlignment="Center" Background="{DynamicResource BrushPanel}"
                                         BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" IsHitTestVisible="False">
-                                    <TextBlock Text="Ctrl+K" FontSize="12" Foreground="{DynamicResource BrushTextMuted}"/>
+                                    <TextBlock Text="Ctrl+K" FontSize="{DynamicResource NurFontMicro}" Foreground="{DynamicResource BrushTextMuted}"/>
                                 </Border>
                             </Grid>
                         </Border>
@@ -907,9 +921,9 @@
                         <Image Source="avares://NurMarketKassa.Avalonia/Assets/app-logo.png" Stretch="UniformToFill"/>
                     </Border>
                     <StackPanel Grid.Column="1" x:Name="OldLogoTextPanel" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="3">
-                        <TextBlock Text="NurCRM" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock Text="NurCRM" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
                         <Border HorizontalAlignment="Left" Background="{DynamicResource BrushAccent}" CornerRadius="{DynamicResource NurRadiusSmall}" Padding="7,1,7,2">
-                            <TextBlock x:Name="OwnerBadgeText" FontSize="12" FontWeight="SemiBold"
+                            <TextBlock x:Name="OwnerBadgeText" FontSize="{DynamicResource NurFontMicro}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushAccentForeground}"/>
                         </Border>
                     </StackPanel>
@@ -927,11 +941,11 @@
                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock x:Name="OldCompanyNameText" FontSize="13.5" FontWeight="SemiBold"
+                            <TextBlock x:Name="OldCompanyNameText" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushText}" TextTrimming="CharacterEllipsis"/>
                             <!-- 2026-10-20, живой аудит (меню, МЕЛОЧЬ): «Тариф «Стандарт» · до 01.…» обрезался — переносим строкой,
                                  полный текст и в подсказке карточки. -->
-                            <TextBlock x:Name="OldTariffText" FontSize="12" TextWrapping="Wrap" MaxLines="2"
+                            <TextBlock x:Name="OldTariffText" FontSize="{DynamicResource NurFontMicro}" TextWrapping="Wrap" MaxLines="2"
                                        Foreground="{DynamicResource BrushTextSoft}" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                     </Grid>
@@ -948,10 +962,10 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Column="1" x:Name="OldUserInfoPanel" Margin="10,0,2,0" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock x:Name="OldUserNameText" FontSize="13" FontWeight="SemiBold"
+                            <TextBlock x:Name="OldUserNameText" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushText}" TextTrimming="CharacterEllipsis"/>
                             <!-- 2026-10-20: «Вход через …» обрезался — перенос строкой и подсказка (OwnerShellWindow.MenuStyle.cs). -->
-                            <TextBlock x:Name="OldUserRoleText" FontSize="12" TextWrapping="Wrap" MaxLines="2"
+                            <TextBlock x:Name="OldUserRoleText" FontSize="{DynamicResource NurFontMicro}" TextWrapping="Wrap" MaxLines="2"
                                        Foreground="{DynamicResource BrushTextSoft}" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <Button Grid.Column="2" x:Name="OldMenuStyleButton" Classes="iconBtn" Width="32" Click="MenuStyle_Click">
@@ -996,9 +1010,9 @@
                 <Grid ColumnDefinitions="*,Auto,Auto" Margin="20,0,10,0">
                     <StackPanel x:Name="TabsMain" VerticalAlignment="Bottom" ClipToBounds="True">
                         <!-- 2026-10-20, живой аудит (меню, МЕЛОЧЬ): «NBS · Главная» была прижата к верху окна — отступ 10 → 16. -->
-                        <TextBlock x:Name="TabsCrumbText" FontSize="12" FontWeight="SemiBold" Margin="2,16,0,4"
+                        <TextBlock x:Name="TabsCrumbText" FontSize="{DynamicResource NurFontMicro}" FontWeight="SemiBold" Margin="2,16,0,4"
                                    TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushTextSoft}"/>
-                        <TextBlock x:Name="TabsTitleText" FontSize="17" FontWeight="Bold" Margin="2,2,0,12" IsVisible="False"
+                        <TextBlock x:Name="TabsTitleText" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Margin="2,2,0,12" IsVisible="False"
                                    TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
                         <StackPanel x:Name="TabsStrip" Orientation="Horizontal" Spacing="2"/>
                     </StackPanel>
@@ -1012,27 +1026,35 @@
                   Background="Transparent"
                   PointerPressed="DragArea_PointerPressed">
                 <!-- В разделе шапка становится узкой полосой: название раздела и кнопки окна. -->
-                <TextBlock Grid.Column="0" x:Name="SectionTitleText" IsVisible="False" FontSize="15" FontWeight="SemiBold"
+                <TextBlock Grid.Column="0" x:Name="SectionTitleText" IsVisible="False" FontSize="{DynamicResource NurFontLine}" FontWeight="SemiBold"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
                 <!-- 2026-10-18, этап О1: заголовок 28 Bold; «Обновлено в …» — под ним, рядом с датой (как в макете Owner),
                      справа остаются «Обновить», период и «Спросить Нур Советника». -->
                 <StackPanel Grid.Column="0" x:Name="TitlePanel" VerticalAlignment="Center" Margin="0,6,12,0" Spacing="2">
-                    <TextBlock x:Name="DashboardTitle" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
+                    <!-- 2026-12-24 (аудит владельца №11, п. 6): кегли «шапки» и подписей окна — ключи шкалы NurFont* (те же числа; 17 → Subtitle 16, 13,5 у старой шапки → Body 14 по ThemedText.TokenFor), а не числа.
+                         Числами остались только kpiValue 30/19 и поиск меню 13,5 — в шкале нет такого шага (новый шаг — только с решением владельца). -->
+                    <TextBlock x:Name="DashboardTitle" FontSize="{DynamicResource NurFontTotalCompact}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
                                TextTrimming="CharacterEllipsis"/>
                     <WrapPanel x:Name="TitleMetaPanel" Orientation="Horizontal">
-                        <TextBlock x:Name="DateText" FontSize="13" Margin="0,0,12,0" Foreground="{DynamicResource BrushTextSoft}"
+                        <TextBlock x:Name="DateText" FontSize="{DynamicResource NurFontSmall}" Margin="0,0,12,0" Foreground="{DynamicResource BrushTextSoft}"
                                    TextTrimming="CharacterEllipsis"/>
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <Ellipse x:Name="LiveDot" Width="8" Height="8" Fill="{DynamicResource BrushSuccess}"
+                        <!-- 2026-12-23 (аудит владельца №7, п. 9): DockPanel вместо StackPanel — подпись получает ширину колонки и переносится,
+                             а не уходит под «Обновить» (на 1024 «Обновлено в 20:26» шире заголовка «Сводка», по которому шапка выбирает одну строку). -->
+                        <DockPanel VerticalAlignment="Center">
+                            <Ellipse x:Name="LiveDot" DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,6,0" Fill="{DynamicResource BrushSuccess}"
                                      VerticalAlignment="Center"/>
-                            <TextBlock x:Name="UpdatedText" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
+                            <TextBlock x:Name="UpdatedText" FontSize="{DynamicResource NurFontSmall}" Foreground="{DynamicResource BrushTextSoft}"
+                                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </DockPanel>
                         <!-- 2026-11-06: «🔑 Вход истекает через N ч — войдите заново» (≤ 24 ч до конца входа, RefreshExpiryWatcher); скрыта, пока срок неизвестен или далёк -->
-                        <TextBlock x:Name="LoginExpiryText" IsVisible="False" FontSize="13" Margin="12,0,0,0"
+                        <TextBlock x:Name="LoginExpiryText" IsVisible="False" FontSize="{DynamicResource NurFontSmall}" Margin="12,0,0,0"
                                    Foreground="{DynamicResource BrushUiStatusWarn}" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis"/>
                     </WrapPanel>
+                    <!-- 2026-12-23 (аудит владельца №7, п. 9): «ещё N чек. касс без интернета» и «не загрузилось: …» — отдельной строкой с переносом
+                         (в UpdatedText с многоточием на 1024/1366 хвост обрезался, и владелец не узнавал, что часть данных не пришла). -->
+                    <TextBlock x:Name="OverviewNoteText" IsVisible="False" FontSize="{DynamicResource NurFontSmall}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource BrushTextSoft}"/>
                 </StackPanel>
 
                 <!-- 2026-10-31 (стресс-тест 1.17.68): WrapPanel вместо StackPanel — на 800×480 в две строки шапки «Спросить Нур Советника» уходила
@@ -1077,9 +1099,9 @@
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Path Classes="btnIcon" Width="16" Height="16" VerticalAlignment="Center" Stroke="{DynamicResource BrushText}"
                               Data="{StaticResource RentalIcon}"/>
-                        <TextBlock x:Name="RentalAlertTitle" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"
+                        <TextBlock x:Name="RentalAlertTitle" FontSize="{DynamicResource NurFontSmall}" FontWeight="Bold" VerticalAlignment="Center"
                                    Foreground="{DynamicResource BrushText}"/>
-                        <TextBlock x:Name="RentalAlertText" FontSize="13" VerticalAlignment="Center" MaxWidth="320"
+                        <TextBlock x:Name="RentalAlertText" FontSize="{DynamicResource NurFontSmall}" VerticalAlignment="Center" MaxWidth="320"
                                    TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
                         <Button x:Name="RentalAlertOpen" Classes="link" Padding="8,3" Click="RentalAlertOpen_Click">
                             <StackPanel Orientation="Horizontal" Spacing="4">
@@ -1155,6 +1177,8 @@
                             <StackPanel>
                                 <TextBlock x:Name="ProfitLabel" Classes="kpiLabel"/>
                                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="ProfitValue" Classes="kpiValue" Text="—"/></Viewbox>
+                                <!-- 2026-12-20: маржа — отдельной строкой под числом (в подписи «Валовая прибыль · 21,2 %» на 1024 переносилась на 2 строки); текст — в коде (ApplyProfitMargin). -->
+                                <TextBlock x:Name="ProfitMargin" Classes="deltaLine" IsVisible="False"/>
                                 <TextBlock x:Name="ProfitDelta" Classes="deltaLine" Text="—"/>
                             </StackPanel>
                         </Border>

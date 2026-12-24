@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -24,8 +24,11 @@ public sealed class AbcXyzView : UserControl
     private readonly StackPanel _root = new() { Margin = new Thickness(10), Spacing = 8 };
     private readonly TextBlock _note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly Grid _matrix = new() { Margin = new Thickness(0, 4, 0, 0) };
-    private readonly TextBlock _hint = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
+    private readonly TextBlock _hint = new ThemedText("NurFontSmall") { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
     private readonly StackPanel _list = new() { Spacing = 2 };
+    /// <summary>2026-12-23 (аудит владельца №6, п. 9): товаров клетки показано (по 40, «Показать ещё») — раньше первые 40 и всё.</summary>
+    private int _shown = PageSize;
+    private const int PageSize = 40;
     private AbcXyzResult? _result;
     private string? _cell;
     private bool _loading;
@@ -39,6 +42,11 @@ public sealed class AbcXyzView : UserControl
     {
         _note.Foreground = ThemeInk.Soft;
         _root.Children.Add(_note);
+        // 2026-12-23 (аудит владельца №6, п. 9): выгрузка в Excel — все товары или только выбранной клетки
+        var excel = new Button { Content = T("Выгрузить в Excel", "Excel'ге чыгаруу", "Export to Excel", "Excel'e aktar", "Excel'ga chiqarish"), Name = "AbcXyzExcel", HorizontalAlignment = HorizontalAlignment.Left, MinHeight = 36 };
+        excel.Classes.Add("sec-outline");
+        excel.Click += async (_, _) => await SectionExcelSave.SaveAsync(this, () => _result is { } r ? AbcXyz.ExportTable(r, _cell, DateTime.Today) : null).ConfigureAwait(true);
+        _root.Children.Add(excel);
         _root.Children.Add(_matrix);
         _root.Children.Add(_hint);
         _root.Children.Add(_list);
@@ -155,8 +163,8 @@ public sealed class AbcXyzView : UserControl
         var shortCell = new Border
         {
             Margin = new Thickness(3), Padding = new Thickness(10, 8), CornerRadius = new CornerRadius(8), Cursor = new Cursor(StandardCursorType.Hand),
-            Background = new SolidColorBrush(Color.Parse("#22808080")), BorderBrush = _cell == "?" ? Brushes.Gray : Brushes.Transparent, BorderThickness = new Thickness(2),
-            Child = new TextBlock { Text = short1 + " " + T("товаров (меньше 4 недель продаж)", "товар (4 жумадан аз сатуу)", "products (under 4 weeks of sales)", "ürün (4 haftadan az satış)", "mahsulot (4 haftadan kam sotuv)"), FontSize = 13 },
+            Background = ThemeInk.Brush("BrushSurfaceSubtle", Brushes.WhiteSmoke), BorderBrush = _cell == "?" ? ThemeInk.Brush("BrushBorderStrong", Brushes.Gray) : Brushes.Transparent, /* 2026-12-23 (аудит владельца №5, дизайн): цвет из темы */ BorderThickness = new Thickness(2),
+            Child = new ThemedText("NurFontSmall") { Text = short1 + " " + T("товаров (меньше 4 недель продаж)", "товар (4 жумадан аз сатуу)", "products (under 4 weeks of sales)", "ürün (4 haftadan az satış)", "mahsulot (4 haftadan kam sotuv)") },
         };
         shortCell.PointerPressed += (_, _) => Pick("?");
         Grid.SetRow(shortCell, 4);
@@ -176,7 +184,7 @@ public sealed class AbcXyzView : UserControl
 
     private void AddText(string text, int row, int col, bool bold)
     {
-        var tb = new TextBlock { Text = text, FontSize = 13, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal, Margin = new Thickness(6, 4), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = col == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center };
+        var tb = new ThemedText("NurFontSmall") { Text = text, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal, Margin = new Thickness(6, 4), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = col == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center };
         Grid.SetRow(tb, row);
         Grid.SetColumn(tb, col);
         _matrix.Children.Add(tb);
@@ -187,13 +195,13 @@ public sealed class AbcXyzView : UserControl
         var count = r.Count(cell);
         var share = r.Items.Sum(i => i.Revenue) is var total && total > 0 ? r.Revenue(cell) / total * 100 : 0;
         var body = new StackPanel { Spacing = 2 };
-        body.Children.Add(new TextBlock { Text = cell, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = ThemeInk.Soft });
+        body.Children.Add(new ThemedText("NurFontMicro") { Text = cell, FontWeight = FontWeight.SemiBold, Foreground = ThemeInk.Soft });
         body.Children.Add(new ThemedText("NurFontTitle") { Text = count.ToString("N0"), FontWeight = FontWeight.Bold });
-        body.Children.Add(new TextBlock { Text = T($"{share:0.#} % выручки", $"түшүмдүн {share:0.#} %", $"{share:0.#} % of revenue", $"cironun %{share:0.#}'i", $"tushumning {share:0.#} %"), FontSize = 12, Foreground = ThemeInk.Soft });
+        body.Children.Add(new ThemedText("NurFontMicro") { Text = T($"{share:0.#} % выручки", $"түшүмдүн {share:0.#} %", $"{share:0.#} % of revenue", $"cironun %{share:0.#}'i", $"tushumning {share:0.#} %"), Foreground = ThemeInk.Soft });
         var border = new Border
         {
             Margin = new Thickness(3), Padding = new Thickness(10, 8), CornerRadius = new CornerRadius(8), Cursor = new Cursor(StandardCursorType.Hand),
-            Background = new SolidColorBrush(Color.Parse(Tint(cell))), BorderBrush = _cell == cell ? Brushes.Gray : Brushes.Transparent, BorderThickness = new Thickness(2),
+            Background = new SolidColorBrush(Color.Parse(Tint(cell))), BorderBrush = _cell == cell ? ThemeInk.Brush("BrushBorderStrong", Brushes.Gray) : Brushes.Transparent, BorderThickness = new Thickness(2),
             Child = body,
         };
         ToolTip.SetTip(border, AbcXyz.Hint(cell));
@@ -206,6 +214,7 @@ public sealed class AbcXyzView : UserControl
     private void Pick(string cell)
     {
         _cell = _cell == cell ? null : cell;
+        _shown = PageSize;
         Render();
     }
 
@@ -218,14 +227,29 @@ public sealed class AbcXyzView : UserControl
             return;
         }
         _hint.Text = _cell + " — " + AbcXyz.Hint(_cell);
-        var items = r.Items.Where(i => (_cell == "?" ? i.Xyz is null : i.Cell == _cell)).OrderByDescending(i => i.Revenue).Take(40).ToList();
+        var items = r.Items.Where(i => (_cell == "?" ? i.Xyz is null : i.Cell == _cell)).OrderByDescending(i => i.Revenue).Take(_shown).ToList();
         foreach (var i in items)
         {
             var cv = i.Cv is { } v ? T($"разброс {v * 100:0} %", $"айырма {v * 100:0} %", $"spread {v * 100:0} %", $"sapma %{v * 100:0}", $"farq {v * 100:0} %") : T("мало истории", "тарых аз", "short history", "az geçmiş", "tarix kam");
-            _list.Children.Add(new TextBlock { Text = $"{i.Name} — {i.Revenue:N0} · {cv}", FontSize = 13, TextWrapping = TextWrapping.Wrap });
+            _list.Children.Add(new ThemedText("NurFontSmall") { Text = $"{i.Name} — {MoneyText.SomWhole(i.Revenue)} · {cv}", TextWrapping = TextWrapping.Wrap });
         }
         var total = r.Items.Count(i => _cell == "?" ? i.Xyz is null : i.Cell == _cell);
         if (total > items.Count)
-            _list.Children.Add(new ThemedText("NurFontCaption") { Text = T($"… и ещё {total - items.Count}", $"… дагы {total - items.Count}", $"… and {total - items.Count} more", $"… ve {total - items.Count} tane daha", $"… yana {total - items.Count} ta"), Foreground = ThemeInk.Soft });
+        {
+            // 2026-12-23 (аудит владельца №6, п. 9): все товары клетки — по кнопке, страницами (было «… и ещё N» без возможности увидеть)
+            var left = total - items.Count;
+            var more = new Button
+            {
+                Content = T($"Показать ещё (осталось {left})", $"Дагы көрсөтүү ({left} калды)", $"Show more ({left} left)", $"Daha fazla göster ({left} kaldı)", $"Yana ko'rsatish ({left} ta qoldi)"),
+                Name = "AbcXyzMore", HorizontalAlignment = HorizontalAlignment.Left, MinHeight = 36, Margin = new Thickness(0, 4, 0, 0),
+            };
+            more.Classes.Add("sec-outline");
+            more.Click += (_, _) =>
+            {
+                _shown += PageSize * 5;
+                ShowList();
+            };
+            _list.Children.Add(more);
+        }
     }
 }

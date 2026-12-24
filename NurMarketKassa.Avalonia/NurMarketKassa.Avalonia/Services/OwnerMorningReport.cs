@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -404,7 +404,8 @@ public static class OwnerMorningReport
     // ── Сборка отчёта ──
 
     // 2026-11-13 (Л-13): Facts — чеки дня (кассир, сумма, статус) для плитки «Кассиры вчера»; имена в ИИ не уходят.
-    private sealed record SalesFacts(int Checks, int Returned, double ReturnedSum, int Partial, double Discounts, int DiscountChecks, bool Truncated,
+    // 2026-12-24 (аудит владельца №9, п. 3): суммы возвратов и скидок — decimal (складываются по чекам дня без «хвостов» double, как в «Сводке»)
+    private sealed record SalesFacts(int Checks, int Returned, decimal ReturnedSum, int Partial, decimal Discounts, int DiscountChecks, bool Truncated,
         IReadOnlyList<OwnerReportsMath.SaleFact> Facts);
 
     private sealed record RemovalFacts(int Count, double Sum, int NoReason, int Clears);
@@ -633,7 +634,7 @@ public static class OwnerMorningReport
                         false, "sales"));
                     aiFacts.AppendLine($"Возвраты и отмены чеков: {sales.Returned} на {Money(sales.ReturnedSum)}, частичных возвратов {sales.Partial} (всего чеков {sales.Checks}).");
                 }
-                if (sales.Discounts > 0.5)
+                if (sales.Discounts > 0.5m)
                 {
                     oddities.Add(new Item(T($"Скидки: {approx}{Money(sales.Discounts)} в {sales.DiscountChecks} чек.", $"Арзандатуулар: {approx}{Money(sales.Discounts)}, {sales.DiscountChecks} чекте",
                         $"Discounts: {approx}{Money(sales.Discounts)} in {sales.DiscountChecks} receipts", $"İndirimler: {approx}{Money(sales.Discounts)}, {sales.DiscountChecks} fişte",
@@ -730,7 +731,7 @@ public static class OwnerMorningReport
         const int maxPages = 25;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int checks = 0, returned = 0, partial = 0, discountChecks = 0;
-        double returnedSum = 0, discounts = 0;
+        decimal returnedSum = 0m, discounts = 0m;
         var truncated = false;
         var facts = new List<OwnerReportsMath.SaleFact>();
         for (var page = 1; ; page++)
@@ -760,7 +761,7 @@ public static class OwnerMorningReport
                 if (ReceiptHistoryService.IsReturnedOrCanceled(new ReceiptHistoryEntry { Id = id, Status = status }))
                 {
                     returned++;
-                    returnedSum += RowTotal(row);
+                    returnedSum += OwnerJsonMoney.FromDouble(RowTotal(row));
                     continue;
                 }
                 if (status == "partially_returned")
@@ -770,7 +771,7 @@ public static class OwnerMorningReport
                     var discount = Num(row, "discount_total");
                     if (discount > 0.005)
                     {
-                        discounts += discount;
+                        discounts += OwnerJsonMoney.FromDouble(discount);
                         discountChecks++;
                     }
                 }
@@ -941,7 +942,11 @@ public static class OwnerMorningReport
 
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
-    public static string Money(double v) => Math.Round(v).ToString("N0", Ru) + " " + T("сом", "сом", "som", "som", "so'm");
+    public static string Money(double v) => Money(OwnerJsonMoney.FromDouble(v));
+
+    /// <summary>2026-12-24 (аудит владельца №9, п. 3): деньги отчёта — decimal, округление как в «Сводке» (без «-0»).
+    /// 2026-12-24 (независимый аудит владельца №10, п. 5 и 8): общий формат MoneyText.SomWhole — валюта на языке интерфейса («som», «so'm»), а не всегда « сом» и ru-RU.</summary>
+    public static string Money(decimal v) => MoneyText.SomWhole(v);
 
     private static readonly string[] DaysRu = { "вс", "пн", "вт", "ср", "чт", "пт", "сб" };
     private static readonly string[] DaysKy = { "жк", "дш", "шш", "шр", "бш", "жм", "иш" };
@@ -971,15 +976,15 @@ public static class OwnerMorningReport
     private static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number ? v.ToString() : null;
 
-    private static double Num(JsonElement e, string name) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && JsonNumericReader.TryToDouble(v, out var d) ? d : 0;
+    // 2026-12-24 (аудит владельца №12, п. 9): общий разборщик денег OwnerJsonMoney (запятая — не разделитель: «450,5» не станет 4505)
+    private static double Num(JsonElement e, string name) => (double)OwnerJsonMoney.Num(e, name);
 
     /// <summary>Сумма чека — те же поля, что «История чеков» (ReceiptHistoryService.RowTotal).</summary>
     private static double RowTotal(JsonElement row)
     {
         foreach (var key in new[] { "total", "grand_total", "total_amount", "amount", "total_sum", "final_total", "order_total" })
-            if (row.TryGetProperty(key, out var v) && JsonNumericReader.TryToDouble(v, out var d))
-                return d;
+            if (OwnerJsonMoney.NumOrNull(row, key) is { } d) // 2026-12-24 (аудит владельца №12, п. 9): общий разборщик денег
+                return (double)d;
         return 0;
     }
 

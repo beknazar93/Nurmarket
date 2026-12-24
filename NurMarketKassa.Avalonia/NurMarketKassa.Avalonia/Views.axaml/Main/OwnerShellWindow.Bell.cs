@@ -50,7 +50,7 @@ public partial class OwnerShellWindow
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _bellCount = new TextBlock { FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _bellCount = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontMicro") { FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _bellBadge = new Border
         {
             Name = "NotificationsBadge",
@@ -226,7 +226,7 @@ public partial class OwnerShellWindow
         if (_attnChips[index] is not { } chip)
         {
             var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
-            var label = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            var label = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             UseBrush(label, TextBlock.ForegroundProperty, "BrushText");
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), Children = { dot, label } };
             label.Margin = new Thickness(8, 0, 0, 0);

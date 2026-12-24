@@ -16,33 +16,35 @@ public sealed class AnalyticsReportData
     public DateTime FromLocal { get; init; }
     public DateTime ToLocal { get; init; }
 
-    public double Revenue { get; init; }
-    public double Discounts { get; init; }
+    // 2026-12-24 (аудит владельца №9, п. 2): итоги периода (выручка, скидки, бонусы, возвраты, списания, расходы, внесения, оплаты долгов, склад, выручка по дням,
+    // сумма топа) — decimal: из них строятся выгрузки Excel/Word, и они должны сходиться со «Сводкой» до копейки (раньше double). ABC (доли) — по-прежнему double.
+    public decimal Revenue { get; init; }
+    public decimal Discounts { get; init; }
 
     /// <summary>2026-11-01 (В-03, аудит «10 из 10»): цифры сервера есть, а сумму скидок дочитать не удалось (чеков больше предела страниц
     /// или сбой посреди чтения) — «Скидки» в выгрузке неполные, и файл так и подписывает; раньше на 100 000 чеков молча выходил 0.</summary>
     public bool DiscountsIncomplete { get; init; }
 
-    public double PointsRedeemed { get; init; }
-    public double Returns { get; init; }
-    public double WriteOffs { get; init; }
-    public double Expenses { get; init; }
+    public decimal PointsRedeemed { get; init; }
+    public decimal Returns { get; init; }
+    public decimal WriteOffs { get; init; }
+    public decimal Expenses { get; init; }
     /// <summary>2026-11-26: внесения в ящик за период по журналу этой кассы (сервер не ответил — других данных нет). Не выручка и не расход.</summary>
-    public double CashDeposits { get; init; }
-    public double DebtPayments { get; init; }
+    public decimal CashDeposits { get; init; }
+    public decimal DebtPayments { get; init; }
 
     /// <summary>06.12.2026 (владелец: «оплата долга — наличными или безналом»): разбивка для выгрузок; заполняет <see cref="BuildAsync"/> при full,
     /// null — выгрузка возьмёт журнал кассы (<see cref="DebtRepaymentsReport.Local"/>).</summary>
     public DebtRepaymentsReport? DebtRepayments { get; set; }
     public int ReceiptCount { get; init; }
 
-    public double AverageReceipt => ReceiptCount > 0 ? Revenue / ReceiptCount : 0;
+    public decimal AverageReceipt => ReceiptCount > 0 ? Math.Round(Revenue / ReceiptCount, 2, MidpointRounding.AwayFromZero) : 0m;
 
     /// <summary>Выручка по дням — для столбчатой диаграммы «динамика продаж».</summary>
-    public IReadOnlyList<(DateTime Day, double Revenue)> ByDay { get; init; } = [];
+    public IReadOnlyList<(DateTime Day, decimal Revenue)> ByDay { get; init; } = [];
 
     /// <summary>Топ товаров по сумме продаж.</summary>
-    public IReadOnlyList<(string Name, double Quantity, double Sum)> TopProducts { get; init; } = [];
+    public IReadOnlyList<(string Name, double Quantity, decimal Sum)> TopProducts { get; init; } = [];
 
     /// <summary>2026-10-28: сколько всего товаров с продажами за период (в <see cref="TopProducts"/> — не больше 1000 лучших) — для подписи «первые 20 из N».</summary>
     public int TopProductsTotal { get; init; }
@@ -53,8 +55,11 @@ public sealed class AnalyticsReportData
     /// складе, тогда как по группе C можно спокойно сокращать запас.</summary>
     public IReadOnlyList<AbcRow> Abc { get; init; } = [];
 
+    /// <param name="ProductId">2026-12-23 (аудит владельца №3, п. 8): id товара — «Разбор товара» ищет историю по id, а не по названию (одноимённые товары не сливаются);
+    /// у категорий и брендов — null (разбор не открывается).</param>
+    /// <param name="Sum">2026-12-24 (аудит владельца №12, п. 9): мера среза — decimal (деньги без двоичных «хвостов»; у среза «по количеству» — штуки).</param>
     public sealed record AbcRow(
-        string Name, double Quantity, double Sum, double Share, double Cumulative, string Group);
+        string Name, double Quantity, decimal Sum, double Share, double Cumulative, string Group, string? ProductId = null);
 
     /// <summary>Один срез ABC: по чему группировали и что считали мерой.
     ///
@@ -74,7 +79,10 @@ public sealed class AnalyticsReportData
         bool IsMoney,
         string Hint,
         IReadOnlyList<AbcRow> Rows,
-        IReadOnlyList<(string Group, int Count, double Sum, double Share)> Summary);
+        IReadOnlyList<(string Group, int Count, decimal Sum, double Share)> Summary,
+        IReadOnlyList<AbcRow>? Excluded = null);
+    // 2026-12-23 (аудит владельца №3, п. 3): Excluded — товары среза «по прибыли» с прибылью ≤ 0 (группа «−»): в A/B/C не входят, но показываются и названы в пояснении,
+    // чтобы итог групп не выдавался за валовую прибыль (раньше убыточные молча выбрасывались).
 
     /// <summary>Все срезы ABC в порядке показа.</summary>
     public IReadOnlyList<AbcSlice> AbcSlices { get; init; } = [];
@@ -92,7 +100,7 @@ public sealed class AnalyticsReportData
     public AbcSlice? Slice(string key) => AbcSlices.FirstOrDefault(s => s.Key == key);
 
     /// <summary>Сводка по группам — сколько позиций и сколько денег в каждой.</summary>
-    public IReadOnlyList<(string Group, int Count, double Sum, double Share)> AbcSummary { get; init; } = [];
+    public IReadOnlyList<(string Group, int Count, decimal Sum, double Share)> AbcSummary { get; init; } = []; // 2026-12-24 (аудит владельца №12, п. 9): decimal
 
     /// <summary>Сезонность одного товара.
     ///
@@ -134,7 +142,7 @@ public sealed class AnalyticsReportData
     /// <summary>Остатки склада: что заканчивается (по дням запаса).</summary>
     public IReadOnlyList<(string Name, double Stock, double DailyRate, double DaysLeft)> Restock { get; init; } = [];
 
-    public double StockValue { get; init; }
+    public decimal StockValue { get; init; }
     public int StockPositions { get; init; }
 
     /// <summary>Цифры периода с сервера — те же, что показывает сайт (2026-09-28, сверка с вебом).
@@ -155,22 +163,26 @@ public sealed class AnalyticsReportData
     public sealed class ServerFigures
     {
         /// <param name="ProductId">Пусто у товаров, удалённых из каталога после продажи.</param>
-        public sealed record Product(string? ProductId, string Name, double Quantity, double Revenue, double PurchasePrice);
+        /// <remarks>2026-12-20 (ответ Умара, сервер в бою): <c>Cogs</c> — себестоимость проданного (сервер, по чекам периода), <c>GrossProfit</c> — прибыль (таблица top_products_by_profit),
+        /// <c>ReturnedQty/ReturnedSum</c> — возвраты. null — старый сервер или нет права видеть закупку; тогда прибыль считается по <c>PurchasePrice</c> (это ТЕКУЩАЯ цена карточки) и подписывается «≈».</remarks>
+        /// <remarks>2026-12-24 (аудит владельца №11, п. 7): деньги строки (выручка, закупка, себестоимость, возвраты, прибыль) — decimal из общего разборщика OwnerJsonMoney (было double).</remarks>
+        public sealed record Product(string? ProductId, string Name, double Quantity, decimal Revenue, decimal PurchasePrice,
+            decimal? Cogs = null, double? ReturnedQty = null, decimal? ReturnedSum = null, decimal? GrossProfit = null);
 
         /// <summary>Выручка периода — cards.revenue вкладки «Продажи»; null — вкладку не запрашивали.</summary>
-        public double? Revenue { get; init; }
+        public decimal? Revenue { get; init; }
 
         public int? ReceiptCount { get; init; }
 
         /// <summary>«Документы» → «Возврат продажи»: возвраты, сделанные где угодно — на сайте, на
         /// любой кассе. Локальный журнал знает только свои.</summary>
-        public double? Returns { get; init; }
+        public decimal? Returns { get; init; }
 
-        public IReadOnlyList<(DateTime Day, double Revenue)>? ByDay { get; init; }
+        public IReadOnlyList<(DateTime Day, decimal Revenue)>? ByDay { get; init; }
 
         /// <summary>Сумма discount_total оплаченных чеков периода (скидки на строку и на весь чек, с
         /// любой кассы); null — не считали.</summary>
-        public double? Discounts { get; init; }
+        public decimal? Discounts { get; init; }
 
         /// <summary>2026-11-01 (В-03): запрос был полным (с чтением скидок); тогда <c>Discounts == null</c> значит «не дочитали».</summary>
         public bool Full { get; init; }
@@ -178,9 +190,10 @@ public sealed class AnalyticsReportData
         /// <summary>Все проданные за период товары (top_by_revenue без ограничения числа строк).</summary>
         public IReadOnlyList<Product> Products { get; init; } = [];
 
-        public IReadOnlyList<(string Name, double Quantity, double Revenue)> Categories { get; init; } = [];
+        // 2026-12-24 (аудит владельца №11, п. 7): выручка категорий и брендов — decimal (сумма по категориям сверяется с decimal-итогами без потери копеек)
+        public IReadOnlyList<(string Name, double Quantity, decimal Revenue)> Categories { get; init; } = [];
 
-        public IReadOnlyList<(string Name, double Quantity, double Revenue)> Brands { get; init; } = [];
+        public IReadOnlyList<(string Name, double Quantity, decimal Revenue)> Brands { get; init; } = [];
 
         /// <summary>Скачивает цифры периода [from; to] (дни включительно).</summary>
         /// <param name="full">false — только товары (для ABC: один запрос, его можно делать
@@ -197,33 +210,21 @@ public sealed class AnalyticsReportData
                 || tables.ValueKind != JsonValueKind.Object)
                 return null;
 
-            var products = new List<Product>();
-            foreach (var row in Rows(tables, "top_by_revenue"))
-            {
-                var name = Text(row, "name");
-                if (string.IsNullOrWhiteSpace(name))
-                    continue;
-                products.Add(new Product(
-                    Text(row, "product_id"),
-                    name,
-                    Num(row, "qty_sold"),
-                    Num(row, "revenue"),
-                    Num(row, "purchase_price")));
-            }
+            var products = ParseProducts(tables);
 
             var categories = Rows(tables, "categories")
-                .Select(r => (Name: Text(r, "category") ?? "", Quantity: Num(r, "qty_sold"), Revenue: Num(r, "revenue")))
+                .Select(r => (Name: Text(r, "category") ?? "", Quantity: Num(r, "qty_sold"), Revenue: OwnerJsonMoney.Num(r, "revenue")))
                 .Where(r => r.Name.Length > 0)
                 .ToList();
             var brands = Rows(tables, "brands")
-                .Select(r => (Name: Text(r, "brand") ?? "", Quantity: Num(r, "qty_sold"), Revenue: Num(r, "revenue")))
+                .Select(r => (Name: Text(r, "brand") ?? "", Quantity: Num(r, "qty_sold"), Revenue: OwnerJsonMoney.Num(r, "revenue")))
                 .Where(r => r.Name.Length > 0)
                 .ToList();
             // 2026-10-20, аудит владельца: товаров меньше, чем продано (сервер обрезал список) — видно по сумме:
             // категории сервер отдаёт полностью. Пишем в журнал, чтобы не гадать, откуда «ABC по 20 товарам».
             var productsSum = products.Sum(p => p.Revenue);
             var categoriesSum = categories.Sum(c => c.Revenue);
-            if (categoriesSum > 0 && productsSum < categoriesSum * 0.97)
+            if (categoriesSum > 0 && productsSum < categoriesSum * 0.97m)
                 PosLogger.Log($"Аналитика: сервер отдал товаров {products.Count} на {productsSum:0.##} при выручке категорий {categoriesSum:0.##} — список товаров неполный.", "WARNING");
 
             if (!full)
@@ -235,34 +236,34 @@ public sealed class AnalyticsReportData
                 || cards.ValueKind != JsonValueKind.Object)
                 return null;
 
-            var byDay = new List<(DateTime Day, double Revenue)>();
+            var byDay = new List<(DateTime Day, decimal Revenue)>();
             if (salesReport.TryGetProperty("charts", out var charts) && charts.ValueKind == JsonValueKind.Object)
             {
                 foreach (var point in Rows(charts, "sales_dynamics"))
                 {
                     if (DateTime.TryParse(Text(point, "date"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
-                        byDay.Add((day.Date, Num(point, "value")));
+                        byDay.Add((day.Date, OwnerJsonMoney.Num(point, "value")));
                 }
             }
 
-            double? returns = null;
+            decimal? returns = null;
             if (salesReport.TryGetProperty("tables", out var salesTables) && salesTables.ValueKind == JsonValueKind.Object)
             {
                 foreach (var doc in Rows(salesTables, "documents"))
                 {
-                    if (string.Equals(Text(doc, "name"), "Возврат продажи", StringComparison.OrdinalIgnoreCase))
-                        returns = Num(doc, "sum");
+                    if (OwnerReportRules.IsSaleReturnDocument(doc)) // 2026-12-24 (аудит владельца №9, п. 7): по коду документа, название — запасной путь
+                        returns = OwnerJsonMoney.Num(doc, "sum");
                 }
             }
 
             // 2026-09-28 (BE-09): возвраты периода — из списка возвратов сервера (сверено: те же
             // число и сумма, что «Документы → Возврат продажи»). Не ответил — цифра выше.
             if (await Api.NurCrmReportsApi.ReturnsTotalsAsync(from, to, ct).ConfigureAwait(false) is { } listedReturns)
-                returns = (double)listedReturns.Sum;
+                returns = listedReturns.Sum;
 
             return new ServerFigures
             {
-                Revenue = Num(cards, "revenue"),
+                Revenue = OwnerJsonMoney.Num(cards, "revenue"),
                 ReceiptCount = (int)Math.Round(Num(cards, "transactions")),
                 Returns = returns,
                 ByDay = byDay.OrderBy(d => d.Day).ToList(),
@@ -277,7 +278,7 @@ public sealed class AnalyticsReportData
         /// <summary>Скидки периода: у сайта отдельной цифры нет, поэтому складываем discount_total
         /// чеков, которые сайт считает выручкой (paid и partially_returned), — как плитка «Скидки»
         /// в «Продажах». null — список продаж не дочитан (тогда в отчёте останется локальная цифра).</summary>
-        private static async Task<double?> SumDiscountsAsync(ISalesApiService api, DateTime from, DateTime to, CancellationToken ct)
+        private static async Task<decimal?> SumDiscountsAsync(ISalesApiService api, DateTime from, DateTime to, CancellationToken ct)
         {
             // 2026-09-28: по 500 строк (сервер отдаёт до 500) и до 100 страниц — раньше 60 по 80
             // (4 800 чеков): у больших магазинов скидки за месяц считались не по всем чекам.
@@ -292,7 +293,7 @@ public sealed class AnalyticsReportData
             const int maxPages = 300;
             const int parallelPages = 3;
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var sum = 0.0;
+            var sum = 0m;
             // 2026-11-01 (приёмка, В-03): у скидок свой срок (100 с). Отмена по сроку ловится ЗДЕСЬ: иначе она поднималась до BuildAsync,
             // весь серверный отчёт становился null, и выгрузка строилась по пустой локальной истории владельца. Теперь — отчёт без скидок
             // (null → DiscountsIncomplete, «данные неполные»), остальное не падает.
@@ -319,7 +320,7 @@ public sealed class AnalyticsReportData
                             added++;
                             var status = (Text(row, "status") ?? "").ToLowerInvariant();
                             if (status is "paid" or "partially_returned")
-                                sum += Num(row, "discount_total");
+                                sum += OwnerJsonMoney.Num(row, "discount_total");
                         }
 
                         if (added == 0 || rows.Count < pageSize)
@@ -343,27 +344,71 @@ public sealed class AnalyticsReportData
             }
         }
 
+        /// <summary>Строки товаров вкладки «Товары» (tables). Отдельный метод — чтобы разбор проверялся тестами без сети.</summary>
+        internal static List<Product> ParseProducts(JsonElement tables)
+        {
+            // 2026-12-20: прибыль и себестоимость по товару — из таблицы top_products_by_profit (cogs, gross_profit), если сервер её отдал; иначе из cogs строки выручки; иначе null.
+            var profitRows = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pr in Rows(tables, "top_products_by_profit"))
+                if ((Text(pr, "product_id") ?? Text(pr, "name")) is { Length: > 0 } pk)
+                    profitRows[pk] = pr;
+
+            var products = new List<Product>();
+            foreach (var row in RowsAny(tables, "top_products_by_revenue", "top_by_revenue"))
+            {
+                var name = Text(row, "name");
+                if (string.IsNullOrWhiteSpace(name))
+                    continue;
+                var id = Text(row, "product_id");
+                profitRows.TryGetValue(id is { Length: > 0 } ? id : name, out var pr);
+                products.Add(new Product(
+                    id,
+                    name,
+                    Num(row, "qty_sold"),
+                    OwnerJsonMoney.Num(row, "revenue"), // 2026-12-24 (аудит владельца №11, п. 7): деньги — общий разборщик OwnerJsonMoney, decimal
+                    OwnerJsonMoney.Num(row, "purchase_price"),
+                    OwnerJsonMoney.NumOrNull(row, "cogs") ?? OwnerJsonMoney.NumOrNull(pr, "cogs"),
+                    OptNum(row, "returned_qty"),
+                    OwnerJsonMoney.NumOrNull(row, "returned_sum"),
+                    OwnerJsonMoney.NumOrNull(pr, "gross_profit")));
+            }
+            return products;
+        }
+
         private static IEnumerable<JsonElement> Rows(JsonElement parent, string name) =>
             parent.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
                 ? list.EnumerateArray()
                 : [];
+
+        /// <summary>Первая из таблиц, где есть массив (имя таблицы у сервера менялось: top_by_revenue → top_products_by_revenue).</summary>
+        private static IEnumerable<JsonElement> RowsAny(JsonElement parent, params string[] names)
+        {
+            foreach (var n in names)
+                if (parent.TryGetProperty(n, out var list) && list.ValueKind == JsonValueKind.Array && list.GetArrayLength() > 0)
+                    return list.EnumerateArray();
+            return [];
+        }
+
+        /// <summary>Число поля; нет поля, JSON null или не число — null («неизвестно»: без права на закупку сервер присылает null, а это не 0).</summary>
+        internal static double? OptNum(JsonElement obj, string name)
+        {
+            if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(name, out var v))
+                return null;
+            return v.ValueKind switch
+            {
+                JsonValueKind.Number => v.GetDouble(),
+                JsonValueKind.String when double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) => d, // 2026-12-21: Float, не Any — «450,5» не должно стать 4505 (Any разрешает запятую как разделитель тысяч)
+                _ => null,
+            };
+        }
 
         private static string? Text(JsonElement obj, string name) =>
             obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
                 ? v.GetString()
                 : null;
 
-        private static double Num(JsonElement obj, string name)
-        {
-            if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(name, out var v))
-                return 0;
-            return v.ValueKind switch
-            {
-                JsonValueKind.Number => v.GetDouble(),
-                JsonValueKind.String when double.TryParse(v.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) => d,
-                _ => 0,
-            };
-        }
+        // 2026-12-24 (аудит владельца №12, п. 9): общий разборщик денег OwnerJsonMoney (запятая — не разделитель: «450,5» не станет 4505)
+        private static double Num(JsonElement obj, string name) => (double)OwnerJsonMoney.Num(obj, name);
     }
 
     /// <summary>Отчёт с цифрами сервера (как на сайте), если он доступен; без связи — по локальной
@@ -437,13 +482,13 @@ public sealed class AnalyticsReportData
         var lines = SoldLineItemsStore.LoadWithPriceSince(fromUtc, toUtc);
         var adjustments = ClientLoyaltyStore.AdjustmentsBetween(fromUtc, toUtc);
         var events = ShiftEventsStore.TotalsBetween(fromUtc, toUtc);
-        double Event(string kind) => events.TryGetValue(kind, out var v) ? v : 0;
+        decimal Event(string kind) => events.TryGetValue(kind, out var v) ? Cents(v) : 0m;
 
-        var gross = lines.Sum(l => l.Quantity * l.UnitPrice);
+        var gross = lines.Sum(l => LineSum(l.Quantity, l.UnitPrice));
 
         var byDay = lines
             .GroupBy(l => l.SoldAt.ToLocalTime().Date)
-            .Select(g => (Day: g.Key, Revenue: g.Sum(x => x.Quantity * x.UnitPrice)))
+            .Select(g => (Day: g.Key, Revenue: g.Sum(x => LineSum(x.Quantity, x.UnitPrice))))
             .OrderBy(x => x.Day)
             .ToList();
 
@@ -459,7 +504,7 @@ public sealed class AnalyticsReportData
                 .Select(g => (
                     Name: g.First().ProductName,
                     Quantity: g.Sum(x => x.Quantity),
-                    Sum: g.Sum(x => x.Quantity * x.UnitPrice)))
+                    Sum: g.Sum(x => LineSum(x.Quantity, x.UnitPrice))))
                 .OrderByDescending(x => x.Sum)
                 .ToList();
         var top = topAll.Take(1000).ToList();
@@ -475,14 +520,14 @@ public sealed class AnalyticsReportData
             FromLocal = fromLocal.Date,
             ToLocal = toLocal.Date,
             // С сервером — выручка сайта: уже за вычетом всех скидок, без долгов и отмен.
-            Revenue = server?.Revenue ?? Math.Max(0, gross - adjustments.Discounts),
+            Revenue = server?.Revenue ?? Math.Max(0m, gross - Cents(adjustments.Discounts)),
             // Сервер пишет оплату бонусами в ту же скидку чека — вычитаем её, как плитка «Скидки»
             // в «Продажах»: бонусы в отчёте отдельной строкой.
             Discounts = server?.Discounts is { } serverDiscounts
-                ? Math.Max(0, serverDiscounts - adjustments.PointsRedeemed)
-                : adjustments.Discounts,
+                ? Math.Max(0m, serverDiscounts - Cents(adjustments.PointsRedeemed))
+                : Cents(adjustments.Discounts),
             DiscountsIncomplete = server is { Full: true, Discounts: null },
-            PointsRedeemed = adjustments.PointsRedeemed,
+            PointsRedeemed = Cents(adjustments.PointsRedeemed),
             Returns = server?.Returns ?? Event(ShiftEventsStore.KindReturn),
             WriteOffs = Event(ShiftEventsStore.KindWriteOff),
             Expenses = Event(ShiftEventsStore.KindExpense),
@@ -499,10 +544,16 @@ public sealed class AnalyticsReportData
             AbcSlices = slices,
             Restock = BuildRestock(lines),
             Seasonality = includeSeasonality ? BuildSeasonality() : EmptySeasonality,
-            StockValue = CatalogCacheService.Products.Sum(p => p.Quantity * LocalCartService.ParsePrice(p.PriceLine)),
+            StockValue = CatalogCacheService.Products.Sum(p => LineSum(p.Quantity, LocalCartService.ParsePrice(p.PriceLine))),
             StockPositions = CatalogCacheService.Products.Count,
         };
     }
+
+    /// <summary>2026-12-24 (аудит владельца №9, п. 2): итог в double (журнал кассы, бонусы) → деньги decimal по копейкам.</summary>
+    internal static decimal Cents(double v) => Math.Round(OwnerJsonMoney.FromDouble(v), 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>2026-12-24 (аудит владельца №9, п. 2): сумма строки «количество × цена» (в журнале кассы — double) — в decimal, складывается без «хвостов».</summary>
+    internal static decimal LineSum(double quantity, double price) => OwnerJsonMoney.FromDouble(quantity) * OwnerJsonMoney.FromDouble(price);
 
     /// <summary>Месяцы попадают только в текст «пик»/«не продаётся», по ним ничего не ищется —
     /// поэтому их можно переводить прямо здесь. Кыргызские названия берём в привычной для
@@ -543,7 +594,7 @@ public sealed class AnalyticsReportData
         {
             return new SeasonalityReport(
                 null, null, 0, 0, false,
-                "Продаж в истории кассы пока нет.",
+                Tr.T("Продаж в истории этой кассы пока нет.", "Бул кассанын тарыхында сатуулар азырынча жок.", "There are no sales in this till's history yet.", "Bu kasanın geçmişinde henüz satış yok.", "Bu kassa tarixida hozircha sotuv yo'q."), // 2026-12-23 (аудит владельца №4, дизайн): мимо перевода
                 new double[12], new bool[12], []);
         }
 
@@ -552,7 +603,7 @@ public sealed class AnalyticsReportData
         {
             return new SeasonalityReport(
                 null, null, 0, 0, false,
-                "Продаж в истории кассы пока нет.",
+                Tr.T("Продаж в истории этой кассы пока нет.", "Бул кассанын тарыхында сатуулар азырынча жок.", "There are no sales in this till's history yet.", "Bu kasanın geçmişinde henüz satış yok.", "Bu kassa tarixida hozircha sotuv yo'q."), // 2026-12-23 (аудит владельца №4, дизайн): мимо перевода
                 new double[12], new bool[12], []);
         }
 
@@ -576,7 +627,9 @@ public sealed class AnalyticsReportData
         var last = lines.Max(l => l.SoldAt).ToLocalTime();
         var reliable = coveredSeasons >= 2;
 
-        var history = Tr.T("История", "Тарых", "History", "Geçmiş", "Tarix")
+        // 2026-12-23 (аудит владельца №4): сезонность — по истории продаж ЭТОЙ кассы (не по серверу), месяцы разных лет складываются — так и пишем
+        var history = Tr.T("По истории продаж этой кассы, месяцы разных лет сложены. ", "Ушул кассанын сатуу тарыхы боюнча, ар кайсы жылдардын айлары кошулган. ", "From this till's sales history; the same months of different years are added up. ", "Bu kasanın satış geçmişine göre; farklı yılların aynı ayları toplanır. ", "Shu kassa sotuv tarixi bo'yicha, turli yillarning oylari qo'shilgan. ")
+            + Tr.T("История", "Тарых", "History", "Geçmiş", "Tarix")
             + $": {first:dd.MM.yyyy} — {last:dd.MM.yyyy}, "
             + Tr.T("продажи есть в", "сатуулар", "sales in", "satışlar", "sotuvlar")
             + $" {coveredMonths} " + Tr.T("мес.", "айда болгон", "months", "ayı kapsıyor", "oyda bo'lgan") + ". ";
@@ -707,7 +760,7 @@ public sealed class AnalyticsReportData
             Tr.T("Склад по стоимости остатка", "Калдыктын наркы боюнча кампа", "Stock by inventory value", "Stok değerine göre depo", "Qoldiq qiymati bo'yicha ombor"),
             Tr.T("сом", "сом", "som", "som", "so'm"), isMoney: true,
             hint,
-            priced.Select(p => (Name: p.Title, Quantity: p.Quantity, Value: p.Quantity * p.PurchasePrice)));
+            priced.Select(p => (Name: p.Title, Quantity: p.Quantity, Value: LineSum(p.Quantity, p.PurchasePrice), Id: (string?)p.Id)));
 
         return slice.Rows.Count > 0 ? slice : null;
     }
@@ -723,12 +776,17 @@ public sealed class AnalyticsReportData
         CatalogProductTileVm? Card(string productId) =>
             catalog.TryGetValue(productId, out var card) ? card : null;
 
+        // 2026-12-23 (аудит владельца №3): «Без категории» / «Без бренда» — на языке интерфейса; у строк товаров — id (п. 8, разбор по id).
+        var noCategory = Tr.T("Без категории", "Категориясыз", "No category", "Kategorisiz", "Kategoriyasiz");
+        var noBrand = Tr.T("Без бренда", "Брендсиз", "No brand", "Markasız", "Brendsiz");
+        var unknownProfit = lines.Select(l => l.ProductId).Distinct(StringComparer.OrdinalIgnoreCase).Count(id => Card(id) is not { PurchasePrice: > 0 });
         return SalesSlices(
             lines.GroupBy(l => l.ProductId, StringComparer.OrdinalIgnoreCase)
                 .Select(g => (
                     Name: g.First().ProductName,
                     Quantity: g.Sum(x => x.Quantity),
-                    Value: g.Sum(x => x.Quantity * x.UnitPrice))),
+                    Value: g.Sum(x => LineSum(x.Quantity, x.UnitPrice)), // 2026-12-24 (аудит владельца №12, п. 9): деньги среза — decimal
+                    Id: (string?)g.Key)),
             lines.GroupBy(l => l.ProductId, StringComparer.OrdinalIgnoreCase)
                 .Where(g => Card(g.Key) is { PurchasePrice: > 0 })
                 .Select(g =>
@@ -737,27 +795,33 @@ public sealed class AnalyticsReportData
                     return (
                         Name: g.First().ProductName,
                         Quantity: g.Sum(x => x.Quantity),
-                        Value: g.Sum(x => x.Quantity * (x.UnitPrice - purchase)));
+                        Value: g.Sum(x => LineSum(x.Quantity, x.UnitPrice) - LineSum(x.Quantity, purchase)),
+                        Id: (string?)g.Key);
                 }),
             lines.GroupBy(l => l.ProductId, StringComparer.OrdinalIgnoreCase)
                 .Select(g => (
                     Name: g.First().ProductName,
                     Quantity: g.Sum(x => x.Quantity),
-                    Value: g.Sum(x => x.Quantity))),
+                    Value: QtyValue(g.Sum(x => x.Quantity)),
+                    Id: (string?)g.Key)),
             lines.GroupBy(
-                    l => Card(l.ProductId)?.Category is { Length: > 0 } c ? c : "Без категории",
+                    l => Card(l.ProductId)?.Category is { Length: > 0 } c ? c : noCategory,
                     StringComparer.OrdinalIgnoreCase)
                 .Select(g => (
                     Name: g.Key,
                     Quantity: g.Sum(x => x.Quantity),
-                    Value: g.Sum(x => x.Quantity * x.UnitPrice))),
+                    Value: g.Sum(x => LineSum(x.Quantity, x.UnitPrice)),
+                    Id: (string?)null)),
             lines.GroupBy(
-                    l => Card(l.ProductId)?.Brand is { Length: > 0 } b ? b : "Без бренда",
+                    l => Card(l.ProductId)?.Brand is { Length: > 0 } b ? b : noBrand,
                     StringComparer.OrdinalIgnoreCase)
                 .Select(g => (
                     Name: g.Key,
                     Quantity: g.Sum(x => x.Quantity),
-                    Value: g.Sum(x => x.Quantity * x.UnitPrice))));
+                    Value: g.Sum(x => LineSum(x.Quantity, x.UnitPrice)),
+                    Id: (string?)null)),
+            // 2026-12-20: локальный путь — запасной: закупка товара берётся ТЕКУЩАЯ из каталога (себестоимости проданного у кассы нет), прибыль подписана «≈»
+            profitApprox: true, profitUnknown: unknownProfit);
     }
 
     /// <summary>Те же пять срезов, но по цифрам сервера — вкладке «Товары» сайта (2026-09-28): ABC
@@ -766,25 +830,49 @@ public sealed class AnalyticsReportData
     /// как есть (сайт не относит к ним товары, удалённые из каталога). Прибыль — выручка минус
     /// количество × закупочная цена товара (с сервера, иначе из каталога кассы); товар без
     /// закупочной цены в срез прибыли не входит — как и в локальном расчёте. Плюс срез склада.</summary>
-    private static List<AbcSlice> BuildServerAbcSlices(ServerFigures server)
+    internal static List<AbcSlice> BuildServerAbcSlices(ServerFigures server)
     {
         var slices = new List<AbcSlice>();
         if (server.Products.Count > 0)
         {
             var catalog = CatalogById();
-            double Purchase(ServerFigures.Product p) =>
+            decimal Purchase(ServerFigures.Product p) =>
                 p.PurchasePrice > 0 ? p.PurchasePrice
-                : !string.IsNullOrEmpty(p.ProductId) && catalog.TryGetValue(p.ProductId, out var card) ? card.PurchasePrice
-                : 0;
+                : !string.IsNullOrEmpty(p.ProductId) && catalog.TryGetValue(p.ProductId, out var card) ? OwnerJsonMoney.FromDouble(card.PurchasePrice)
+                : 0m;
+            // 2026-12-20 (ответ Умара): прибыль товара — по себестоимости сервера (gross_profit, иначе revenue − cogs); purchase_price во вкладке — ТЕКУЩАЯ цена карточки,
+            // поэтому он только запасной вариант (старый сервер / нет cogs) и такой срез подписывается «≈».
+            // 2026-12-22 (аудит программы владельца 22.12, п. 4): запасной расчёт «количество × закупка» — через SaleLineCost.CatalogQtyCost, как в «По категориям»:
+            // у товара «поштучно из упаковки» закупка карточки — за пачку, а сервер мог отдать штуки; без этого штучный товар уходил в большой минус. Единицу не узнать — прибыли нет (null), а не 0.
+            // Счёт — в decimal (было double), в срез — как прежде числом.
+            // 2026-12-23 (аудит владельца №3, п. 3): cogs = 0 у ПРОДАННОГО товара — «себестоимость не посчитана», как в чеке и «По категориям»
+            // (OwnerReportRules.KnownCogs); тогда и gross_profit сервера (= выручка) не берём — дальше запасной расчёт по закупке с «≈» или «неизвестно».
+            bool CogsZero(ServerFigures.Product p) => p.Cogs is not null && OwnerReportRules.KnownCogs(p.Cogs, p.Quantity) is null;
+            decimal? ProfitOf(ServerFigures.Product p) // 2026-12-24 (аудит владельца №12, п. 9): decimal до самой строки среза
+            {
+                if (p.GrossProfit is { } gp && !CogsZero(p))
+                    return gp;
+                if (OwnerReportRules.KnownCogs(p.Cogs, p.Quantity) is { } cg)
+                    return p.Revenue - cg;
+                if (!(Purchase(p) > 0))
+                    return null;
+                var card = !string.IsNullOrEmpty(p.ProductId) && catalog.TryGetValue(p.ProductId, out var c) ? c : null;
+                return SaleLineCost.CatalogQtyCost(p.Quantity, p.Revenue, Purchase(p), card) is { } cost
+                    ? p.Revenue - cost
+                    : null;
+            }
+            var profitApprox = server.Products.Any(p => ((p.GrossProfit is null && p.Cogs is null) || CogsZero(p)) && Purchase(p) > 0);
+            var profitUnknown = server.Products.Count(p => ProfitOf(p) is null);
 
             slices = SalesSlices(
-                server.Products.Select(p => (Name: p.Name, Quantity: p.Quantity, Value: p.Revenue)),
+                server.Products.Select(p => (Name: p.Name, Quantity: p.Quantity, Value: p.Revenue, Id: p.ProductId)),
                 server.Products
-                    .Where(p => Purchase(p) > 0)
-                    .Select(p => (Name: p.Name, Quantity: p.Quantity, Value: p.Revenue - p.Quantity * Purchase(p))),
-                server.Products.Select(p => (Name: p.Name, Quantity: p.Quantity, Value: p.Quantity)),
-                server.Categories.Select(c => (Name: c.Name, Quantity: c.Quantity, Value: c.Revenue)),
-                server.Brands.Select(b => (Name: b.Name, Quantity: b.Quantity, Value: b.Revenue)));
+                    .Where(p => ProfitOf(p) is not null)
+                    .Select(p => (Name: p.Name, Quantity: p.Quantity, Value: ProfitOf(p)!.Value, Id: p.ProductId)),
+                server.Products.Select(p => (Name: p.Name, Quantity: p.Quantity, Value: QtyValue(p.Quantity), Id: p.ProductId)),
+                server.Categories.Select(c => (Name: c.Name, Quantity: c.Quantity, Value: c.Revenue, Id: (string?)null)),
+                server.Brands.Select(b => (Name: b.Name, Quantity: b.Quantity, Value: b.Revenue, Id: (string?)null)),
+                profitApprox, profitUnknown, CategorySourceNote);
         }
 
         if (BuildStockSlice() is { } stock)
@@ -813,14 +901,32 @@ public sealed class AnalyticsReportData
         return catalog;
     }
 
+    /// <summary>2026-12-23 (аудит владельца №4, п. 4): срез «Категории» ABC — из отчёта товаров (только оплаченные чеки, без скидок на чек), а вкладка «По категориям» —
+    /// из ABC сервера по категориям (с продажами в долг). Наборы чеков разные — суммы могут не совпасть; так и пишем в пояснении среза.</summary>
+    public static string CategorySourceNote => Tr.T("Только оплаченные чеки, без продаж в долг и скидок на весь чек — поэтому суммы могут отличаться от вкладки «По категориям» (там продажи в долг входят).",
+        "Төлөнгөн чектер гана, карызга сатуусуз жана бүт чекке арзандатуусуз — ошондуктан суммалар «Категориялар боюнча» өтмөгүнөн айырмаланышы мүмкүн (анда карызга сатуулар кирет).",
+        "Paid receipts only, without credit sales and whole-receipt discounts — so the sums may differ from the “By category” tab (which includes credit sales).",
+        "Yalnızca ödenmiş fişler, veresiye satışlar ve tüm fişe indirimler hariç — bu yüzden tutarlar «Kategorilere göre» sekmesinden farklı olabilir (orada veresiye dahil).",
+        "Faqat to'langan cheklar, qarzga sotuvlar va butun chekka chegirmalarsiz — shuning uchun summalar «Kategoriyalar bo'yicha» yorlig'idan farq qilishi mumkin (u yerda qarzga sotuvlar kiradi).");
+
     /// <summary>Заголовки и пояснения пяти срезов продаж — общие для локального и серверного расчёта.</summary>
     private static List<AbcSlice> SalesSlices(
-        IEnumerable<(string Name, double Quantity, double Value)> byRevenue,
-        IEnumerable<(string Name, double Quantity, double Value)> byProfit,
-        IEnumerable<(string Name, double Quantity, double Value)> byQuantity,
-        IEnumerable<(string Name, double Quantity, double Value)> byCategory,
-        IEnumerable<(string Name, double Quantity, double Value)> byBrand)
+        IEnumerable<(string Name, double Quantity, decimal Value, string? Id)> byRevenue,
+        IEnumerable<(string Name, double Quantity, decimal Value, string? Id)> byProfit,
+        IEnumerable<(string Name, double Quantity, decimal Value, string? Id)> byQuantity,
+        IEnumerable<(string Name, double Quantity, decimal Value, string? Id)> byCategory,
+        IEnumerable<(string Name, double Quantity, decimal Value, string? Id)> byBrand,
+        bool profitApprox = false, int profitUnknown = 0, string? categoryNote = null)
     {
+        // 2026-12-23 (аудит владельца №3, п. 3): сколько товаров без себестоимости в срез прибыли не вошло — словами в пояснении.
+        var unknownHint = profitUnknown > 0
+            ? " " + Tr.T($"Себестоимость неизвестна у {profitUnknown} товаров — в срез прибыли они не вошли.", $"{profitUnknown} товардын өздүк баасы белгисиз — пайда кесилишине кирген жок.",
+                $"Cost is unknown for {profitUnknown} products — they are not in the profit view.", $"{profitUnknown} ürünün maliyeti bilinmiyor — kâr görünümüne dahil edilmedi.",
+                $"{profitUnknown} ta mahsulotning tannarxi noma'lum — foyda kesimiga kirmadi.")
+            : "";
+        // 2026-12-20: «≈» — прибыль посчитана по ТЕКУЩЕЙ закупке карточки (запасной путь), а не по себестоимости продаж
+        var approxMark = profitApprox ? " ≈" : "";
+        var approxHint = profitApprox ? " " + Tr.T("≈ — часть цифр по текущей закупочной цене карточки, а не по себестоимости продаж.", "≈ — бир бөлүк сандар сатуулардын өздүк баасы боюнча эмес, карточканын азыркы сатып алуу баасы боюнча.", "≈ — some figures use the card's CURRENT purchase price, not the cost of the sales.", "≈ — bazı rakamlar satışların maliyeti değil, kartın GÜNCEL alış fiyatıyla hesaplandı.", "≈ — ba'zi raqamlar sotuvlar tannarxi bo'yicha emas, kartochkaning HOZIRGI xarid narxi bo'yicha.") : "";
         return
         [
             BuildSlice(
@@ -832,9 +938,9 @@ public sealed class AnalyticsReportData
 
             BuildSlice(
                 KeyProfit,
-                Tr.T("Товары по прибыли", "Пайда боюнча товарлар", "Products by profit", "Kâra göre ürünler", "Foyda bo'yicha mahsulotlar"),
+                Tr.T("Товары по прибыли", "Пайда боюнча товарлар", "Products by profit", "Kâra göre ürünler", "Foyda bo'yicha mahsulotlar") + approxMark,
                 Tr.T("сом", "сом", "som", "som", "so'm"), isMoney: true,
-                Tr.T("Выручка минус закупочная цена. Товар из группы A по выручке легко оказывается в C по прибыли.", "Түшүм минус сатып алуу баасы. Түшүм боюнча A тобундагы товар пайда боюнча оңой эле C тобуна түшүп калышы мүмкүн.", "Revenue minus the purchase price. A product in group A by revenue can easily end up in group C by profit.", "Ciro eksi alış fiyatı. Ciroda A grubundaki bir ürün, kârda kolayca C grubuna düşebilir.", "Tushum minus xarid narxi. Tushum bo'yicha A guruhidagi mahsulot foyda bo'yicha osongina C guruhiga tushib qolishi mumkin."),
+                Tr.T("Выручка минус закупочная цена. Товар из группы A по выручке легко оказывается в C по прибыли.", "Түшүм минус сатып алуу баасы. Түшүм боюнча A тобундагы товар пайда боюнча оңой эле C тобуна түшүп калышы мүмкүн.", "Revenue minus the purchase price. A product in group A by revenue can easily end up in group C by profit.", "Ciro eksi alış fiyatı. Ciroda A grubundaki bir ürün, kârda kolayca C grubuna düşebilir.", "Tushum minus xarid narxi. Tushum bo'yicha A guruhidagi mahsulot foyda bo'yicha osongina C guruhiga tushib qolishi mumkin.") + approxHint + unknownHint,
                 byProfit),
 
             BuildSlice(
@@ -849,7 +955,8 @@ public sealed class AnalyticsReportData
                 KeyCategory,
                 Tr.T("Категории", "Категориялар", "Categories", "Kategoriler", "Kategoriyalar"),
                 Tr.T("сом", "сом", "som", "som", "so'm"), isMoney: true,
-                Tr.T("Какие категории дают основную выручку — их полки не должны пустеть.", "Кайсы категориялар негизги түшүмдү берет — алардын текчелери бош калбашы керек.", "Which categories bring most of the revenue — their shelves must never be empty.", "Hangi kategoriler cironun çoğunu getiriyor — rafları asla boş kalmamalı.", "Qaysi kategoriyalar asosiy tushumni beradi — ularning javonlari bo'sh qolmasligi kerak."),
+                Tr.T("Какие категории дают основную выручку — их полки не должны пустеть.", "Кайсы категориялар негизги түшүмдү берет — алардын текчелери бош калбашы керек.", "Which categories bring most of the revenue — their shelves must never be empty.", "Hangi kategoriler cironun çoğunu getiriyor — rafları asla boş kalmamalı.", "Qaysi kategoriyalar asosiy tushumni beradi — ularning javonlari bo'sh qolmasligi kerak.")
+                    + (categoryNote is null ? "" : " " + categoryNote),
                 byCategory),
 
             BuildSlice(
@@ -869,35 +976,62 @@ public sealed class AnalyticsReportData
     /// чтобы увидеть длинный хвост группы C, который в топ просто не попадает.</summary>
     private static AbcSlice BuildSlice(
         string key, string title, string unit, bool isMoney, string hint,
-        IEnumerable<(string Name, double Quantity, double Value)> source)
+        IEnumerable<(string Name, double Quantity, decimal Value, string? Id)> source)
     {
-        var items = source
+        var all = source.ToList();
+        var items = all
             .Where(x => x.Value > 0)
             .OrderByDescending(x => x.Value)
             .ToList();
 
+        // 2026-12-23 (аудит владельца №3, п. 3): в срезе «по прибыли» товары с прибылью ≤ 0 не выбрасываются молча — отдельные строки «−» и сумма в пояснении:
+        // итог групп A/B/C — только по прибыльным, валовая с убыточными — меньше.
+        List<AbcRow>? excluded = null;
+        if (key == KeyProfit)
+        {
+            var losses = all.Where(x => !(x.Value > 0)).OrderBy(x => x.Value).ToList();
+            if (losses.Count > 0)
+            {
+                excluded = losses.Select(x => new AbcRow(x.Name, x.Quantity, x.Value, 0, 0, ExcludedGroup, x.Id)).ToList();
+                var loss = losses.Sum(x => x.Value);
+                var gross = items.Sum(x => x.Value) + loss;
+                hint += " " + Tr.T(
+                    $"Без прибыли или в убытке — {losses.Count} товаров на {MoneyText.Som(loss)}: в группы A/B/C они не входят (строки «−» внизу таблицы). Прибыль по всем товарам среза — {MoneyText.Som(gross)}.",
+                    $"Пайдасыз же зыянда — {losses.Count} товар, {MoneyText.Som(loss)}: A/B/C топторуна кирбейт (таблицанын ылдыйында «−» саптары). Кесилиштеги бардык товарлардын пайдасы — {MoneyText.Som(gross)}.",
+                    $"No profit or a loss — {losses.Count} products, {MoneyText.Som(loss)}: they are not in groups A/B/C (rows “−” at the bottom of the table). Profit of all products in the view — {MoneyText.Som(gross)}.",
+                    $"Kârsız veya zararda — {losses.Count} ürün, {MoneyText.Som(loss)}: A/B/C gruplarına girmez (tablonun altındaki «−» satırları). Görünümdeki tüm ürünlerin kârı — {MoneyText.Som(gross)}.",
+                    $"Foydasiz yoki zararda — {losses.Count} ta mahsulot, {MoneyText.Som(loss)}: A/B/C guruhlariga kirmaydi (jadval pastidagi «−» qatorlari). Kesimdagi barcha mahsulotlar foydasi — {MoneyText.Som(gross)}.");
+            }
+        }
+
         var total = items.Sum(x => x.Value);
         if (total <= 0)
-            return new AbcSlice(key, title, unit, isMoney, hint, [], []);
+            return new AbcSlice(key, title, unit, isMoney, hint, [], [], excluded);
 
         var rows = new List<AbcRow>(items.Count);
         var running = 0.0;
         foreach (var item in items)
         {
-            var share = item.Value / total * 100;
+            var share = (double)(item.Value / total * 100m);
             // Группа — по доле ДО этой позиции (2026-09-25): позиция, которая сама пересекает
             // границу 80 %, остаётся в A. Раньше считалось по доле ПОСЛЕ неё, и товар с 27,7 %
             // выручки, стоявший вторым после товара с 69,3 %, попадал в C — «самые мелкие».
             var before = running;
             running += share;
             var group = before < 80.0 ? "A" : before < 95.0 ? "B" : "C";
-            rows.Add(new AbcRow(item.Name, item.Quantity, item.Value, share, running, group));
+            rows.Add(new AbcRow(item.Name, item.Quantity, item.Value, share, running, group, item.Id));
         }
 
-        return new AbcSlice(key, title, unit, isMoney, hint, rows, BuildAbcSummary(rows));
+        return new AbcSlice(key, title, unit, isMoney, hint, rows, BuildAbcSummary(rows), excluded);
     }
 
-    private static List<(string Group, int Count, double Sum, double Share)> BuildAbcSummary(List<AbcRow> abc)
+    /// <summary>2026-12-23: группа строк «без прибыли / в убытке» (<see cref="AbcSlice.Excluded"/>).</summary>
+    public const string ExcludedGroup = "−";
+
+    /// <summary>2026-12-24 (аудит владельца №12, п. 9): мера среза — decimal: склад «до копейки» с pnl, сумма групп A+B+C = итогу среза.</summary>
+    internal static decimal QtyValue(double quantity) => double.IsFinite(quantity) && Math.Abs(quantity) < 7.9e27 ? OwnerJsonMoney.FromDouble(quantity) : 0m;
+
+    private static List<(string Group, int Count, decimal Sum, double Share)> BuildAbcSummary(List<AbcRow> abc)
     {
         var total = abc.Sum(r => r.Sum);
         if (total <= 0)
@@ -907,8 +1041,8 @@ public sealed class AnalyticsReportData
             .Select(group =>
             {
                 var rows = abc.Where(r => r.Group == group).ToList();
-                var sum = rows.Sum(r => r.Sum);
-                return (Group: group, Count: rows.Count, Sum: sum, Share: sum / total * 100);
+                var sum = rows.Sum(r => r.Sum); // 2026-12-24 (аудит владельца №11, п. 7; №12, п. 9): итог группы ABC — decimal
+                return (Group: group, Count: rows.Count, Sum: sum, Share: (double)(sum / total * 100m));
             })
             .Where(x => x.Count > 0)
             .ToList();
