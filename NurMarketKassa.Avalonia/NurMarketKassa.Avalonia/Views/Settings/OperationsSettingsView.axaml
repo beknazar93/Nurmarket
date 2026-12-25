@@ -188,6 +188,19 @@
           </Grid>
         </Border>
 
+        <!-- 2026-12-25 (аудит владельца №16, п. 3): «PIN владельца на продажу в минус кассиром» — настройка магазина на сервере (settings/stock/ negative_sale_pin).
+             Видна владельцу/админу, если сервер её понимает; по умолчанию выключена. Надписи и запись — PosSettingsWindow.NegativeSalePin.cs. -->
+        <Border x:Name="NegativeSalePinCard" x:FieldModifier="public" Classes="SettingsCard" Padding="16" IsVisible="False">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock x:Name="NegativeSalePinLabel" x:FieldModifier="public" FontSize="13" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
+              <TextBlock x:Name="NegativeSalePinHint" x:FieldModifier="public" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
+              <TextBlock x:Name="NegativeSalePinStatus" x:FieldModifier="public" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" IsVisible="False"/>
+            </StackPanel>
+            <CheckBox Grid.Column="1" x:Name="NegativeSalePinCheck" x:FieldModifier="public" Classes="ToggleSwitch" VerticalAlignment="Center" Margin="12,0,0,0"/>
+          </Grid>
+        </Border>
+
         <!-- 2026-10-22 (аудит 1.17.59, П-Г): «Предоплата при продаже в долг» и штрафы за просрочку переехали сюда из «Экрана»;
              карточка «Оплата долга» (DebtPaymentSettingsCard) вставляется следом из кода — всё про долги в «Операциях». -->
         <Border x:Name="DebtSaleCard" Classes="SettingsCard" Padding="16">

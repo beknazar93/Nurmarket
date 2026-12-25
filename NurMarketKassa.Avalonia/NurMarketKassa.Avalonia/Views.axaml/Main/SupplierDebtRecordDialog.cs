@@ -141,7 +141,7 @@ public sealed class SupplierDebtRecordDialog : Window
             _dueText.Text = T("от 1 до 3650 дней", "1ден 3650 күнгө чейин", "from 1 to 3650 days", "1–3650 gün", "1 dan 3650 kungacha");
             return;
         }
-        var due = DateTime.Today.AddDays(days);
+        var due = ServerClock.Today.AddDays(days); // 2026-12-25 (аудит владельца №16, п. 5): срок — от дня сервера
         _items[0] = _items[0] with { DueDays = days, DueDate = due };
         _dueText.Text = T($"оплатить до {due:dd.MM.yyyy}", $"{due:dd.MM.yyyy} чейин төлөө", $"pay by {due:dd.MM.yyyy}", $"son ödeme {due:dd.MM.yyyy}", $"{due:dd.MM.yyyy} gacha to'lash");
         RenderTable();

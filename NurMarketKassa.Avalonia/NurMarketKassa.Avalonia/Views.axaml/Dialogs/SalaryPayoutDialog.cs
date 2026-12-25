@@ -88,6 +88,7 @@ public sealed class SalaryPayoutDialog : Window
 
     // 2026-12-24 (независимый аудит владельца №14, дизайн): общий формат денег MoneyText (было N0/N2 по ru-RU на всех языках); целые — без «,00»
     private static string Short(double v) => double.IsNaN(v) || double.IsInfinity(v) ? MoneyText.NotANumber : MoneyText.AmountTrim(OwnerJsonMoney.FromDouble(v));
+    private static string Short(decimal v) => MoneyText.AmountTrim(v); // 2026-12-25 (аудит владельца №16, п. 7): сумма журнала выплат — decimal
 
     internal SalaryPayoutDialog(string userId, string employee, DateTime from, DateTime to, double payable,
         SalaryPayoutService.PaidResult? paidResult, bool paidTimedOut, Func<CancellationToken, Task<SalaryPayoutService.PaidResult>> reloadPaid)
@@ -231,7 +232,7 @@ public sealed class SalaryPayoutDialog : Window
     private void ApplyPaid(bool prefill)
     {
         var info = _paidResult is not null && _paidResult.Users.TryGetValue(_userId, out var p) ? p : null;
-        _paid = info?.Paid ?? 0;
+        _paid = (double)(info?.Paid ?? 0m); // 2026-12-25 (аудит владельца №16, п. 7): журнал выплат — decimal, окно пока считает в double
         var (sure, warning) = SalaryPayoutService.Trust(_paidResult, info, _paidTimedOut);
         _sure = sure;
         _trustText.Text = warning ?? "";
@@ -596,7 +597,7 @@ public sealed class SalaryPayoutDialog : Window
             // Пятая проверка (п.3): время на категорию (15 с) и на расход (45 с) PayAsync отмеряет сам.
             // 2026-11-03 (Д3-01/С-08): ждём сервер не дольше 8 с; запрос НЕ отменяется и не задваивается (ключ тот же, замок и журнал — в сервисе), ответ дожидается.
             var result = await SlowMoneyCall.RunAsync("salary/pay", "salary|" + _userId, t => SalaryPayoutService.PayAsync(
-                new SalaryPayoutService.PayoutRequest(key, _userId, _employee, _from, _to, amount, cashbox, _comment.Text,
+                new SalaryPayoutService.PayoutRequest(key, _userId, _employee, _from, _to, OwnerJsonMoney.FromDouble(amount) /* 2026-12-25 (аудит №16, п. 7) */, cashbox, _comment.Text,
                     source.Kind == SalaryPayoutService.PayoutSourceKind.Shift ? source.ShiftId : null,
                     source.Kind == SalaryPayoutService.PayoutSourceKind.OwnerPocket), t), () => _slowReleased = true).ConfigureAwait(true);
             switch (result.Outcome)

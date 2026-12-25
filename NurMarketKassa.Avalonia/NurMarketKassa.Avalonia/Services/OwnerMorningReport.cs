@@ -88,7 +88,7 @@ public static class OwnerMorningReport
         get
         {
             lock (StateLock)
-                return State.LastReport is { } r && r.BuiltAt.Date == DateTime.Today ? r : null;
+                return State.LastReport is { } r && r.BuiltAt.Date == ServerClock.Today ? r : null; // 2026-12-25 (аудит владельца №16, п. 6): «сегодня» — по серверу
         }
     }
 
@@ -199,7 +199,7 @@ public static class OwnerMorningReport
             bool cardDone, telegramDone;
             lock (StateLock)
             {
-                cardDone = State.CardDay == today && State.LastReport is { } last && last.BuiltAt.Date == today;
+                cardDone = State.CardDay == today && State.LastReport is { } last && last.BuiltAt.Date == ServerClock.Today; // 2026-12-25 (аудит владельца №16, п. 6): BuiltAt — по серверу
                 telegramDone = State.TelegramDay == today || !State.Settings.Telegram;
             }
             if (cardDone && telegramDone)
@@ -211,7 +211,7 @@ public static class OwnerMorningReport
                 var report = Latest;
                 if (!cardDone || report is null)
                 {
-                    report = await BuildAsync(today.AddDays(-1), CancellationToken.None).ConfigureAwait(true);
+                    report = await BuildAsync(ServerClock.Today.AddDays(-1), CancellationToken.None).ConfigureAwait(true); // 2026-12-25 (аудит владельца №16, п. 6): «вчера» по серверу; время 9:00 — по ПК
                     if (!report.HasData)
                     {
                         _nextTryAt = DateTime.Now.AddMinutes(10);
@@ -254,7 +254,7 @@ public static class OwnerMorningReport
             await RunGate.WaitAsync().ConfigureAwait(true);
             try
             {
-                var report = await BuildAsync(DateTime.Today.AddDays(-1), CancellationToken.None, forceStats: true).ConfigureAwait(true);
+                var report = await BuildAsync(ServerClock.Today.AddDays(-1), CancellationToken.None, forceStats: true) /* 2026-12-25 (аудит владельца №16, п. 6): «вчера» по серверу */.ConfigureAwait(true);
                 if (!report.HasData)
                 {
                     AddJournal(report.Day, ChannelCard, false, Tr.T(
@@ -427,7 +427,7 @@ public static class OwnerMorningReport
         day = day.Date;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var problems = new List<string>();
-        var isYesterday = day == DateTime.Today.AddDays(-1);
+        var isYesterday = day == ServerClock.Today.AddDays(-1); // 2026-12-25 (аудит владельца №16, п. 6)
         try
         {
             var force = forceStats || OwnerPeriodStats.Cached is not { } cached || cached.BuiltAtLocal.Date != DateTime.Today;
@@ -679,7 +679,7 @@ public static class OwnerMorningReport
                 }
             }
 
-            var report = new Report(day, DateTime.Now, tiles, runningOut, runningOutTotal, expiryItems, expiryTotal, overdue, oddities, odditiesChecked,
+            var report = new Report(day, ServerClock.LocalNow /* 2026-12-25 (аудит владельца №16, п. 6) */, tiles, runningOut, runningOutTotal, expiryItems, expiryTotal, overdue, oddities, odditiesChecked,
                 null, sources.Distinct().ToList(), problems.Distinct().ToList(), "", "");
 
             // ── Вывод ИИ (2–3 строки по обезличенным цифрам) ──
@@ -697,7 +697,7 @@ public static class OwnerMorningReport
         {
             PosLogger.Log($"Утренний отчёт за {day:dd.MM} не собран ({ex.GetType().Name}: {ex.Message}).", "WARNING");
             problems.Add(Describe(ex));
-            var empty = new Report(day, DateTime.Now, Array.Empty<Tile>(), Array.Empty<Item>(), 0, Array.Empty<Item>(), 0, Array.Empty<Item>(), Array.Empty<Item>(), false,
+            var empty = new Report(day, ServerClock.LocalNow /* 2026-12-25 (аудит владельца №16, п. 6) */, Array.Empty<Tile>(), Array.Empty<Item>(), 0, Array.Empty<Item>(), 0, Array.Empty<Item>(), Array.Empty<Item>(), false,
                 null, Array.Empty<string>(), problems.Distinct().ToList(), "", "");
             return empty with { Html = Compose(empty, true), PlainText = Compose(empty, false) };
         }

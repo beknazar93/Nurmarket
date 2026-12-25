@@ -289,6 +289,14 @@ public static class ServerStock
         }
     }
 
+    /// <summary>2026-12-25 (аудит владельца №16, п. 3): настройки склада из ответа PATCH — сразу в память для текущего аккаунта.</summary>
+    internal static void RememberPolicies(StockPolicies p)
+    {
+        _policies = p;
+        _policiesAccount = ServerCapabilities.AccountKey();
+        _policiesAt = DateTime.UtcNow;
+    }
+
     /// <summary>Только для тестов: подставить настройки склада для текущего аккаунта.</summary>
     internal static void SetPoliciesForTests(StockPolicies? p)
     {

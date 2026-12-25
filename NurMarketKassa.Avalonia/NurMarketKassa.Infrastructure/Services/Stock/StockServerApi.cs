@@ -7,6 +7,7 @@ namespace NurMarketKassa.Services;
 /// <summary>
 /// 2026-11-19 (склад «10 из 10», К-4/К-5/К-8): запросы к серверу — партии, резервы, срок годности, настройки склада. Клиент — тот же, что у бонусов (ServerLoyalty.ApiProvider);
 /// в проверках можно передать свой. Запись настроек (PUT settings/stock/) здесь НЕТ намеренно: включает склад владелец на сервере.
+/// 2026-12-25 (аудит владельца №16, п. 3): исключение — PATCH одного поля negative_sale_pin из «Настроек» владельца (SetNegativeSalePinAsync).
 /// </summary>
 public static class StockServerApi
 {
@@ -129,6 +130,45 @@ public static class StockServerApi
     /// <summary>GET api/main/settings/stock/ — настройки склада (только чтение).</summary>
     public static Task<JsonElement> SettingsAsync(NurMarketApiClient? api = null, CancellationToken ct = default) =>
         Client(api).RequestAsync(HttpMethod.Get, "api/main/settings/stock/", null, null, ct, TimeSpan.FromSeconds(12));
+
+    /// <summary>2026-12-25 (аудит владельца №16, п. 3): тело PATCH settings/stock/ для переключателя «PIN владельца на продажу в минус кассиром» — только это поле,
+    /// остальные настройки склада не трогаем.</summary>
+    public static Dictionary<string, object?> NegativeSalePinBody(bool on) => new() { ["negative_sale_pin"] = on };
+
+    /// <summary>2026-12-25 (аудит владельца №16, п. 3; ответ бэкенда #0019a): PATCH api/main/settings/stock/ {"negative_sale_pin": bool} — включает/выключает PIN владельца/админа
+    /// на продажу кассиром в минус. Включает только владелец по своему решению (по умолчанию выключено). 400 pin_not_set — у владельца/админа PIN не задан (<see cref="IsPinNotSet"/>).
+    /// После записи настройки склада перечитываются (GET) и кладутся в память кассы — правило действует без ожидания фонового чтения; ответ PATCH может быть неполным.
+    /// Возвращает значение negative_sale_pin, которое сервер сохранил (GET не удался — то, что вернул PATCH, иначе запрошенное).</summary>
+    public static async Task<bool> SetNegativeSalePinAsync(bool on, NurMarketApiClient? api = null, CancellationToken ct = default)
+    {
+        var d = await Client(api).RequestAsync(HttpMethod.Patch, "api/main/settings/stock/", NegativeSalePinBody(on), null, ct, TimeSpan.FromSeconds(12)).ConfigureAwait(false);
+        var saved = d.ValueKind == JsonValueKind.Object && d.TryGetProperty("negative_sale_pin", out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.ValueKind == JsonValueKind.True : on;
+        try
+        {
+            if (ServerStock.ParsePolicies(await SettingsAsync(api, ct).ConfigureAwait(false)) is { } p)
+            {
+                ServerStock.RememberPolicies(p);
+                return p.NegativeSalePin;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            PosLogger.Log($"Склад: после записи negative_sale_pin настройки не перечитаны ({ex.Message}) — прочитаются в фоне.", "WARNING");
+        }
+        return saved;
+    }
+
+    /// <summary>2026-12-25 (аудит владельца №16, п. 3): отказ включить PIN на продажу в минус — PIN владельца/админа не задан (400 pin_not_set).</summary>
+    public static bool IsPinNotSet(Exception? ex) => ex is ApiException { StatusCode: 400 } && (ServerErrorCodes.Is(ex, ServerErrorCodes.PinNotSet)
+        || ex is ApiException { Payload: { ValueKind: JsonValueKind.Object or JsonValueKind.Array } p } && p.GetRawText().Contains(ServerErrorCodes.PinNotSet, StringComparison.Ordinal));
+
+    /// <summary>2026-12-25 (аудит владельца №16, п. 3): текст при 400 pin_not_set (5 языков).</summary>
+    public static string PinNotSetText() => Tr.T(
+        "Сначала задайте PIN владельца или администратора, потом включите эту настройку.",
+        "Адегенде ээсинин же администратордун PIN кодун коюңуз, анан бул жөндөөнү күйгүзүңүз.",
+        "First set the owner's or administrator's PIN, then turn this setting on.",
+        "Önce sahibin veya yöneticinin PIN'ini belirleyin, sonra bu ayarı açın.",
+        "Avval egasi yoki administrator PIN kodini o'rnating, keyin bu sozlamani yoqing.");
 
     /// <summary>GET api/main/reservations/ — список резервов. 2026-11-19 (ответ Умара 19.11, п. 2): выбор резерва для чека — ?product=&amp;source=&amp;source_id=&amp;status=active (по клиенту фильтра нет — по source_id заказа/отложенного чека).</summary>
     public static async Task<List<StockReservation>> ReservationsAsync(NurMarketApiClient? api = null, CancellationToken ct = default, string? product = null, string? source = null, string? sourceId = null, string? status = null)

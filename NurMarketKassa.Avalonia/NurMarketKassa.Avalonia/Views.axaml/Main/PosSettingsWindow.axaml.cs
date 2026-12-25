@@ -649,6 +649,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 UserPreferences.Instance.SellWithoutStock = SellWithoutStockCheck.IsChecked == true;
                 UserPreferences.Instance.SaveToDisk();
             };
+            WireNegativeSalePin(); // 2026-12-25 (аудит владельца №16, п. 3): PIN владельца на продажу в минус (PosSettingsWindow.NegativeSalePin.cs)
             // 2026-10-03: выбор способа предоплаты долга — сохраняется сразу.
             DebtPrepayChoiceCheck.IsCheckedChanged += (_, _) =>
             {

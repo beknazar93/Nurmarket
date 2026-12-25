@@ -214,7 +214,7 @@ public sealed partial class AiAdvisorWindow
         if (BuildPromptCatalog() is { } catalog)
             panel.Children.Add(catalog);
         // 2026-10-21 (И3): утренний отчёт за сегодня — сразу на пустом экране (как «For you» у лучших помощников).
-        if (Cap("pro.morning") && OwnerMorningReport.Latest is { } morning && morning.BuiltAt.Date == DateTime.Today)
+        if (Cap("pro.morning") && OwnerMorningReport.Latest is { } morning && morning.BuiltAt.Date == ServerClock.Today) // 2026-12-25 (аудит владельца №16, п. 6): BuiltAt отчёта — по серверу
         {
             var card = MorningReportCard.Build(morning, OpenSectionSafe, () => _ = MorningReportSettingsWindow.ShowAsync(this));
             card.Margin = new Thickness(0, 6, 0, 0);

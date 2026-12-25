@@ -596,7 +596,7 @@ public sealed class SuppliersWindow : Window, IOwnerSection
                     "Азырынча жеткирүүчүлөр жок. «＋ Жеткирүүчү» баскычын басыңыз — аталышы, телефону жана реквизиттери. Жеткирүүчү дароо товар кабыл алууда жана NurCRM сайтында пайда болот.",
                     "No suppliers yet. Press “＋ Supplier” — name, phone and bank details. The supplier will appear in stock receiving and on the NurCRM website right away.",
                     "Henüz tedarikçi yok. «＋ Tedarikçi»ye basın — ad, telefon ve künye. Tedarikçi mal kabulünde ve NurCRM sitesinde hemen görünür.",
-                    "Hozircha yetkazib beruvchilar yo'q. «＋ Yetkazib beruvchi» tugmasini bosing — nomi, telefoni va rekvizitlari. U darhol tovar qabulida va NurCRM saytida paydo bo'ladi.")
+                    "Hozircha yetkazib beruvchilar yo'q. «＋ Yetkazib beruvchi» tugmasini bosing — nomi, telefoni va rekvizitlari. U darhol mahsulot qabulida va NurCRM saytida paydo bo'ladi.")
                 : (_search.Text ?? "").Trim().Length > 0
                     ? T("По этому запросу поставщиков нет. Проверьте написание или ищите по цифрам телефона.", "Бул сурам боюнча жеткирүүчү жок. Жазылышын текшериңиз же телефондун сандары менен издеңиз.",
                         "No suppliers match this search. Check the spelling or search by phone digits.", "Bu aramaya uyan tedarikçi yok. Yazımı kontrol edin veya telefon rakamlarıyla arayın.",
@@ -690,7 +690,7 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         string? nextSub = null;
         if (sum?.NextDue is { } due)
         {
-            if (sum.Overdue > 0.005 || due.Date < DateTime.Today)
+            if (sum.Overdue > 0.005 || due.Date < ServerClock.Today) // 2026-12-25 (аудит владельца №16, п. 5): по дню сервера
             {
                 nextText = T("просрочено", "мөөнөтү өттү", "overdue", "vadesi geçti", "muddati o'tgan");
                 nextSub = T($"с {due:dd.MM.yyyy}", $"{due:dd.MM.yyyy} баштап", $"since {due:dd.MM.yyyy}", $"{due:dd.MM.yyyy} tarihinden beri", $"{due:dd.MM.yyyy} dan beri");

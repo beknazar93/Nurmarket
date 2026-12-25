@@ -42,7 +42,7 @@ public static class OwnerScalesCopy
         "Таразалар бул компьютердеги ээсинин программасында жөндөлгөн. Кассадан биринчи жөнөтүүгө чейин жөндөөлөрдү көчүрүп алыңыз: ал жерде PLU номерлери жана таразага жазылган товарлардын тизмеси бар.",
         "The scales are already set up in the owner program on this computer. Copy the settings before the first send from the till: they hold the PLU numbers and the list of goods written to the scales.",
         "Tartılar bu bilgisayardaki sahip programında zaten ayarlı. Kasadan ilk gönderimden önce ayarları kopyalayın: PLU numaraları ve tartıya yazılan ürünlerin listesi orada.",
-        "Tarozilar shu kompyuterdagi egasi dasturida sozlangan. Kassadan birinchi yuborishdan oldin sozlamalarni nusxalang: PLU raqamlari va taroziga yozilgan tovarlar ro'yxati o'sha yerda.");
+        "Tarozilar shu kompyuterdagi egasi dasturida sozlangan. Kassadan birinchi yuborishdan oldin sozlamalarni nusxalang: PLU raqamlari va taroziga yozilgan mahsulotlar ro'yxati o'sha yerda.");
 
     private static string Describe(IEnumerable<LabelScaleProfile> scales) => string.Join("\n", scales.Select(s =>
     {
@@ -55,7 +55,7 @@ public static class OwnerScalesCopy
         return $"• {s.Name} — {ScaleUi.LabelBrandTitle(s.Brand)}, {address}\n   "
                + Tr.T($"товары: {goods}; отправлено на весы: {s.SentPlus.Count}", $"товарлар: {goods}; таразага жөнөтүлгөнү: {s.SentPlus.Count}",
                    $"goods: {goods}; sent to the scale: {s.SentPlus.Count}", $"ürünler: {goods}; tartıya gönderilen: {s.SentPlus.Count}",
-                   $"tovarlar: {goods}; taroziga yuborilgan: {s.SentPlus.Count}");
+                   $"mahsulotlar: {goods}; taroziga yuborilgan: {s.SentPlus.Count}");
     }));
 
     /// <summary>Что будет скопировано (первый вопрос).</summary>
@@ -135,7 +135,7 @@ public static class OwnerScalesCopy
             $"Касса ачык турганда өзгөргөн баалар менен товарларды «{profile.Name}» таразасына өзү жөнөтөт. Бир таразага автожөнөтүүнү бир компьютердеги бир программада гана күйгүзүңүз: ал ээсинин программасында жана башка компьютерлерде өчүк экенин текшериңиз. Болбосо эки программа таразага кезек менен жазып, товарлар менен бааларды чаташтырышы мүмкүн.",
             $"While it is open, the till will send changed prices and goods to the scale “{profile.Name}” by itself. Turn auto-send for one scale on in one program on one computer only: check that it is off in the owner program and on other computers. Otherwise two programs will write to the scale in turn and may mix up goods and prices.",
             $"Kasa açıkken değişen fiyat ve ürünleri «{profile.Name}» tartısına kendiliğinden gönderir. Bir tartı için otomatik gönderimi yalnızca bir bilgisayardaki tek bir programda açın: sahip programında ve diğer bilgisayarlarda kapalı olduğunu kontrol edin. Aksi halde iki program tartıya sırayla yazar ve ürün ile fiyatları karıştırabilir.",
-            $"Kassa ochiq turganda o'zgargan narx va tovarlarni «{profile.Name}» tarozisiga o'zi yuboradi. Bitta tarozi uchun avtoyuborishni faqat bitta kompyuterdagi bitta dasturda yoqing: u egasi dasturida va boshqa kompyuterlarda o'chiqligini tekshiring. Aks holda ikki dastur taroziga navbat bilan yozib, tovar va narxlarni chalkashtirishi mumkin.");
+            $"Kassa ochiq turganda o'zgargan narx va mahsulotlarni «{profile.Name}» tarozisiga o'zi yuboradi. Bitta tarozi uchun avtoyuborishni faqat bitta kompyuterdagi bitta dasturda yoqing: u egasi dasturida va boshqa kompyuterlarda o'chiqligini tekshiring. Aks holda ikki dastur taroziga navbat bilan yozib, mahsulot va narxlarni chalkashtirishi mumkin.");
         if (ownerSends)
             text = Tr.T($"Сейчас автоотправка на эти весы ({profile.Ip}) включена и в программе владельца на этом компьютере. Лучше сначала выключите её там: Настройки → Весы → «Отправить товары» → снять галочку.",
                        $"Азыр бул таразага ({profile.Ip}) автожөнөтүү ушул компьютердеги ээсинин программасында да күйүк. Адегенде аны ошол жерден өчүргөнүңүз оң: Жөндөөлөр → Тараза → «Товарларды жөнөтүү» → белгини алып салуу.",

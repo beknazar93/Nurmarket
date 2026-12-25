@@ -753,7 +753,7 @@ public sealed class SupplierReturnDialog : Window
             var hint = consignment
                 ? T("Приход на реализации: долга и денег по нему нет — товар уйдёт со склада без возмещения. Долг за проданное начисляется в окне «Консигнация».", "Сатууга алынган кирүү: ал боюнча карыз да, акча да жок — товар кампадан толуктоосуз чыгат. Сатылганы үчүн карыз «Консигнация» терезесинде эсептелет.",
                     "Consignment receipt: there is no debt or money against it — the goods leave the stock with no compensation. The debt for what was sold is charged in the “Consignment” window.", "Konsinyasyon girişi: borç ve para yok — ürün telafisiz stoktan çıkar. Satılan için borç «Konsinyasyon» penceresinde tahakkuk eder.",
-                    "Sotuvga olingan kirim: qarz ham, pul ham yo'q — tovar qoplashsiz ombordan chiqadi. Sotilgani uchun qarz «Konsignatsiya» oynasida hisoblanadi.")
+                    "Sotuvga olingan kirim: qarz ham, pul ham yo'q — mahsulot qoplashsiz ombordan chiqadi. Sotilgani uchun qarz «Konsignatsiya» oynasida hisoblanadi.")
                 : hint0;
             var chip = UiKit.Chip(this, text, comp == _compensation);
             chip.MinHeight = 44;
@@ -1318,7 +1318,7 @@ public sealed class SupplierReturnDialog : Window
             (double)SupplierReturnMath.LineTotalM(ParseQty(r.Qty.Text), r.Price))).ToList();
         _savedInfo = new SupplierReturnInfo(newId ?? "", supplierId, _suppliers.FirstOrDefault(x => x.Id == supplierId).Name ?? "",
             _byReceipt && _receipt.SelectedIndex >= 0 && _receipt.SelectedIndex < _receipts.Count ? _receipts[_receipt.SelectedIndex].Id : "",
-            DateTime.Now, _reason, _compensation, lines.Sum(l => l.Total), "", (_comment.Text ?? "").Trim(), lines);
+            ServerClock.LocalNow, _reason, _compensation, lines.Sum(l => l.Total), "", (_comment.Text ?? "").Trim(), lines); // 2026-12-25 (аудит владельца №16, п. 8): время сервера
         _form.IsEnabled = false;
         _save.IsEnabled = true;
         _edit.IsVisible = true; // 2026-11-12: ошиблись в количестве/цене — «Править накладную» сразу здесь
@@ -1412,13 +1412,20 @@ public sealed class SupplierReturnDialog : Window
     /// накладная строится из того, что ввели в окне (номер тогда короткий код).</summary>
     private async Task<SupplierReturnInfo> FindSavedReturnAsync(SupplierReturnInfo local)
     {
+        // 2026-12-25 (аудит владельца №16, п. 8): строк в списке нет — сверяем по сумме и времени, как раньше; есть — число строк и количества совпадают
+        static bool SameLines(SupplierReturnInfo server, SupplierReturnInfo mine) =>
+            server.Lines.Count == 0 || server.Lines.Count == mine.Lines.Count
+            && server.Lines.Select(l => Math.Round(l.Qty, 3)).OrderBy(q => q).SequenceEqual(mine.Lines.Select(l => Math.Round(l.Qty, 3)).OrderBy(q => q));
         if (local.Id.Length > 0)
             return local;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
             var list = await new SupplierApiService(_api).GetReturnsAsync(local.SupplierId, cts.Token).ConfigureAwait(true);
-            var found = list.FirstOrDefault(r => Math.Abs(r.Total - local.Total) < 0.01 && (r.CreatedAt is null || r.CreatedAt >= DateTime.Now.AddMinutes(-30)));
+            // 2026-12-25 (аудит владельца №16, п. 8): «не старше 30 минут» — по времени сервера (часы ПК могут отставать и подхватить старый возврат); если сервер отдал строки —
+            // ещё и тот же состав (число строк и количества), а не одна сумма.
+            var since = ServerClock.LocalNow.AddMinutes(-30);
+            var found = list.FirstOrDefault(r => Math.Abs(r.Total - local.Total) < 0.01 && (r.CreatedAt is null || r.CreatedAt >= since) && SameLines(r, local));
             if (found is not null)
             {
                 _savedInfo = found;

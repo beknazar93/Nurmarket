@@ -560,7 +560,7 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
         /// <summary>«Выплачено» приходит после строки — уведомления вместо пересоздания списка (второе ревью, п.9).</summary>
         internal void ApplyPaid(SalaryPayoutService.UserPaid? info, SalaryPayoutService.PaidCoverage coverage, bool sure, string? warning, bool blocked)
         {
-            var paid = info is null ? 0m : OwnerJsonMoney.FromDouble(info.Paid); // 2026-12-24 (аудит владельца №14, О-2): журнал выплат — double, здесь decimal
+            var paid = info?.Paid ?? 0m; // 2026-12-25 (аудит владельца №16, п. 7): журнал выплат теперь decimal — без пересчёта из double
             Paid = paid;
             Coverage = coverage;
             DialogWarning = warning;

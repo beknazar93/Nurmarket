@@ -323,7 +323,7 @@ public sealed class SupplierCardView : UserControl
             return; // 2026-12-06 (ревью денег, п. 7): приход не определён или на реализации — долг на всю сумму не пишем
         var amount = Math.Round(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount), 2);
         var receipt = ReceiptFor(g);
-        var request = new SupplierDebtRequest(_info.Id, _info.Name, MarkerOf(g), receipt?.Id ?? "", amount, g.At, DateTime.Today.AddDays(30), 30, "manual");
+        var request = new SupplierDebtRequest(_info.Id, _info.Name, MarkerOf(g), receipt?.Id ?? "", amount, g.At, ServerClock.Today.AddDays(30), 30, "manual"); // 2026-12-25 (аудит владельца №16, п. 5): срок от дня сервера
         var dialog = new SupplierDebtRecordDialog(new[] { request }, editableTerm: true);
         await dialog.ShowDialog(owner).ConfigureAwait(true);
         if (dialog.Recorded > 0)
@@ -765,12 +765,13 @@ public sealed class SupplierCardView : UserControl
         {
             line.Inlines!.Add(new Run(T("Ближайший платёж: ", "Жакынкы төлөм: ", "Next payment: ", "Sonraki ödeme: ", "Keyingi to'lov: ")));
             var r = new Run($"{due:dd.MM.yyyy} — {MoneyText.Som(next.Remaining)}") { FontWeight = FontWeight.SemiBold };
-            if (due.Date < DateTime.Today)
+            var today = ServerClock.Today; // 2026-12-25 (аудит владельца №16, п. 5): просрочка — по дню сервера, а не часам ПК
+            if (due.Date < today)
                 r.Bind(TextElement.ForegroundProperty, line.GetResourceObservable("BrushDanger")); // 2026-11-07 (память, В11): ресурс берём у своего TextBlock, а не у всей карточки — перерисованная строка не копится в её подписках
             line.Inlines.Add(r);
-            if (due.Date < DateTime.Today)
-                line.Inlines.Add(new Run(T($" · просрочен на {(DateTime.Today - due.Date).Days} дн.", $" · {(DateTime.Today - due.Date).Days} күн кечикти", $" · {(DateTime.Today - due.Date).Days} days overdue",
-                    $" · {(DateTime.Today - due.Date).Days} gün gecikti", $" · {(DateTime.Today - due.Date).Days} kun kechikdi")));
+            if (due.Date < today)
+                line.Inlines.Add(new Run(T($" · просрочен на {(today - due.Date).Days} дн.", $" · {(today - due.Date).Days} күн кечикти", $" · {(today - due.Date).Days} days overdue",
+                    $" · {(today - due.Date).Days} gün gecikti", $" · {(today - due.Date).Days} kun kechikdi")));
         }
         else
             line.Text = Debt > 0.005
@@ -848,7 +849,7 @@ public sealed class SupplierCardView : UserControl
             $"{g.At:dd.MM.yyyy HH:mm} сатып алуусу, {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))}, «карызга» деп белгиленген, бирок кирүүнү аныктоого болгон жок (кириштер тизмеси жүктөлгөн жок же сатып алуу жүктөлгөндөн эски) — бул сатууга алынган товар болушу мүмкүн. Бардык сумма боюнча карыз сунушталбайт: кирүүнү «Сатып алууларда» жана карызды NurCRM сайтында текшериңиз.",
             $"The purchase of {g.At:dd.MM.yyyy HH:mm} for {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))} is marked “on credit”, but its receipt could not be identified (the receipts list did not load or the purchase is older than the loaded ones) — it may be goods on consignment. A debt for the full amount is not offered: check the receipt in “Purchases” and the debt on the NurCRM website.",
             $"{g.At:dd.MM.yyyy HH:mm} tarihli {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))} tutarındaki alım «veresiye» işaretli, ancak giriş belirlenemedi (giriş listesi yüklenmedi veya alım yüklenenlerden eski) — konsinyasyon ürünü olabilir. Tüm tutar için borç önerilmez: girişi «Alımlar»da, borcu NurCRM sitesinde kontrol edin.",
-            $"{g.At:dd.MM.yyyy HH:mm} dagi {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))} lik xarid «qarzga» deb belgilangan, lekin kirimni aniqlab bo'lmadi (kirimlar ro'yxati yuklanmadi yoki xarid yuklanganlardan eski) — bu sotuvga olingan tovar bo'lishi mumkin. To'liq summa bo'yicha qarz taklif qilinmaydi: kirimni «Xaridlar»da, qarzni NurCRM saytida tekshiring.");
+            $"{g.At:dd.MM.yyyy HH:mm} dagi {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))} lik xarid «qarzga» deb belgilangan, lekin kirimni aniqlab bo'lmadi (kirimlar ro'yxati yuklanmadi yoki xarid yuklanganlardan eski) — bu sotuvga olingan mahsulot bo'lishi mumkin. To'liq summa bo'yicha qarz taklif qilinmaydi: kirimni «Xaridlar»da, qarzni NurCRM saytida tekshiring.");
 
     private string UnrecordedText(SupplierPurchaseGroup g) =>
         T($"Закупка в долг без записи долга: {g.At:dd.MM.yyyy HH:mm} на {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))}. Долг не виден в «Долгах» и на сайте NurCRM.",

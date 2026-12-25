@@ -632,7 +632,15 @@ public sealed class SupplierReturnEditDialog : Window
         Grid.SetColumn(row.Price, 4);
         Grid.SetColumn(row.Sum, 6);
         Grid.SetColumn(remove, 8);
-        grid.Children.Add(name);
+        // 2026-12-25 (аудит владельца №16, п. 4): предел строки виден сразу, а не только при сохранении — «можно до N ед.» под названием (max_qty сервера или предел по приходу)
+        if (line.MaxQty is { } maxQty && !line.IsNew)
+        {
+            var shown = SupplierReturnQty.MaxText(OwnerJsonMoney.FromDouble(Math.Max(0, maxQty)), line.Unit);
+            var hint = Soft(T($"можно до {shown}", $"{shown} чейин болот", $"up to {shown}", $"en fazla {shown}", $"{shown} gacha mumkin"));
+            grid.Children.Add(new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { name, hint } });
+        }
+        else
+            grid.Children.Add(name);
         grid.Children.Add(row.Qty);
         grid.Children.Add(row.Price);
         grid.Children.Add(row.Sum);

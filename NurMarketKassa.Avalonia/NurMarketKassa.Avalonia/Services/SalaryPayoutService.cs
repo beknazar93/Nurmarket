@@ -102,14 +102,14 @@ internal static class SalaryPayoutService
         "Ödemelerin bir kısmı yalnızca gider başlığındaki ada göre bulundu — ödemeden önce sitede kontrol edin.",
         "To'lovlarning bir qismi faqat xarajat nomidagi F.I.Sh. bo'yicha topildi — to'lashdan oldin saytda tekshiring.");
 
-    public static string UnassignedPlate(double sum, int count) => Tr.T(
+    public static string UnassignedPlate(decimal sum, int count) => Tr.T(
         $"Есть расходы «Зарплата» без привязки к сотруднику на {SalaryWindow.Money(sum)} сом ({count} шт.) — проверьте на сайте.",
         $"Кызматкерге байланбаган «Эмгек акы» чыгымдары бар: {SalaryWindow.Money(sum)} сом ({count} даана) — сайттан текшериңиз.",
         $"There are “Salary” expenses not linked to an employee: {SalaryWindow.Money(sum)} som ({count} pcs) — check on the website.",
         $"Çalışana bağlanmamış «Maaş» giderleri var: {SalaryWindow.Money(sum)} som ({count} adet) — sitede kontrol edin.",
         $"Xodimga bog'lanmagan «Ish haqi» xarajatlari bor: {SalaryWindow.Money(sum)} so'm ({count} dona) — saytda tekshiring.");
 
-    public static string PartialOverlapNote(DateTime from, DateTime to, double amount) => Tr.T(
+    public static string PartialOverlapNote(DateTime from, DateTime to, decimal amount) => Tr.T(
         $"Есть выплата за {PeriodText(from, to)} ({SalaryWindow.Money(amount)} сом) — частично в этом периоде.",
         $"{PeriodText(from, to)} үчүн төлөм бар ({SalaryWindow.Money(amount)} сом) — бул мезгилге жарым-жартылай кирет.",
         $"There is a payout for {PeriodText(from, to)} ({SalaryWindow.Money(amount)} som) — partly in this period.",
@@ -458,7 +458,9 @@ internal static class SalaryPayoutService
 
     // ── Выплата ────────────────────────────────────────────────────────────────────
 
-    public sealed record PayoutRequest(string Key, string UserId, string Employee, DateTime From, DateTime To, double Amount,
+    // 2026-12-25 (аудит владельца №16, п. 7): суммы журнала выплат и сопоставления — decimal (было double), округление до копейки от нуля, а не по-банковски.
+    // Файл журнала не меняется: число «1234.50»; старые записи с double-числом (1234.5, 1234.5599999999999) читаются как decimal.
+    public sealed record PayoutRequest(string Key, string UserId, string Employee, DateTime From, DateTime To, decimal Amount,
         PayoutCashbox Cashbox, string? Comment, string? ShiftId = null, bool OwnerPocket = false);
 
     public enum PayoutOutcome { Done, Rejected, Unknown }
@@ -490,7 +492,7 @@ internal static class SalaryPayoutService
         if (locked is not null)
             return new PayoutResult(PayoutOutcome.Rejected, null, null, LockText(locked));
 
-        var amount = Math.Round(req.Amount, 2).ToString("0.00", CultureInfo.InvariantCulture);
+        var amount = Math.Round(req.Amount, 2, MidpointRounding.AwayFromZero).ToString("0.00", CultureInfo.InvariantCulture);
         string? incomeId;
         try
         {
@@ -580,7 +582,7 @@ internal static class SalaryPayoutService
         var record = new SalaryPayoutRecord
         {
             Key = req.Key, CompanyId = CompanyId, UserId = req.UserId, Employee = req.Employee.Trim(),
-            PeriodFrom = from, PeriodTo = to, Amount = Math.Round(req.Amount, 2),
+            PeriodFrom = from, PeriodTo = to, Amount = Math.Round(req.Amount, 2, MidpointRounding.AwayFromZero),
             CashboxId = req.Cashbox.Id, CashboxName = req.Cashbox.Name, By = who, CreatedAt = DateTime.Now, Status = "sending",
             SourceId = _sourceIdPrefixRejected ? req.Key : SourceIdFor(req.UserId, from, to, req.Key),
         };
@@ -808,7 +810,7 @@ internal static class SalaryPayoutService
     private static bool SameRecord(ServerFlow f, PayoutId? who, SalaryPayoutRecord r) =>
         who is not null && string.Equals(who.UserId, r.UserId, StringComparison.OrdinalIgnoreCase)
         && who.From == r.PeriodFrom.Date && who.To == r.PeriodTo.Date
-        && Math.Abs(f.Amount - r.Amount) < 0.005
+        && Math.Abs(f.Amount - r.Amount) < 0.005m
         && (f.CreatedAt is not { } at || Math.Abs((at - r.CreatedAt).TotalMinutes) <= 10);
 
     /// <summary>Поле, которое сервер назвал в отказе 400 (category / source_kind / source_id — без них расход всё равно верен).</summary>
@@ -836,9 +838,9 @@ internal static class SalaryPayoutService
 
     /// <summary>Выплачено сотруднику за период: Paid — выплаты целиком внутри периода; ByName — часть найдена только по ФИО в
     /// названии; PartialNotes — выплаты, лишь частично попавшие в период (не вычтены).</summary>
-    public sealed record UserPaid(double Paid, bool ByName, IReadOnlyList<string> PartialNotes);
+    public sealed record UserPaid(decimal Paid, bool ByName, IReadOnlyList<string> PartialNotes);
 
-    public sealed record PaidResult(Dictionary<string, UserPaid> Users, PaidCoverage Coverage, double UnassignedSum, int UnassignedCount,
+    public sealed record PaidResult(Dictionary<string, UserPaid> Users, PaidCoverage Coverage, decimal UnassignedSum, int UnassignedCount,
         bool JournalUnavailable = false);
 
     /// <summary>Четвёртое ревью (п.9): одно правило «доверять ли «Выплачено» и подставлять ли сумму» — для таблицы, окна выплаты
@@ -862,7 +864,7 @@ internal static class SalaryPayoutService
         return (true, null);
     }
 
-    private sealed record ServerFlow(string Id, string SourceId, string Name, double Amount, bool Rejected, DateTime? CreatedAt, DateTime? Date, string? Category);
+    private sealed record ServerFlow(string Id, string SourceId, string Name, decimal Amount, bool Rejected, DateTime? CreatedAt, DateTime? Date, string? Category);
 
     private sealed record PayoutId(string UserId, DateTime From, DateTime To, string? Key);
 
@@ -878,7 +880,7 @@ internal static class SalaryPayoutService
 
     private sealed class Tally
     {
-        public double Paid;
+        public decimal Paid; // 2026-12-25 (аудит владельца №16, п. 7)
         public bool ByName;
         public readonly List<string> Notes = new();
     }
@@ -901,10 +903,10 @@ internal static class SalaryPayoutService
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // ключи записей журнала, уже сопоставленные с сервером
         var tallies = new Dictionary<string, Tally>(StringComparer.OrdinalIgnoreCase);
         var serverIds = new Dictionary<string, ServerFlow>(StringComparer.OrdinalIgnoreCase);
-        double unassignedSum = 0;
+        decimal unassignedSum = 0;
         var unassignedCount = 0;
 
-        void Attribute(string uid, DateTime pFrom, DateTime pTo, double amount, bool byName)
+        void Attribute(string uid, DateTime pFrom, DateTime pTo, decimal amount, bool byName)
         {
             if (!users.Contains(uid) || !Overlaps(pFrom, pTo, from, to))
                 return;
@@ -950,7 +952,7 @@ internal static class SalaryPayoutService
                 // Пятая проверка (п.5): запись «ЕСТЬ на сайте» без номера расхода — та же выплата, что этот расход по ФИО,
                 // если совпали сотрудник, период и сумма: считаем один раз (и уже не «по ФИО»).
                 var manual = index.WithoutFlowId.FirstOrDefault(r => !used.Contains(r.Key) && r.Status == "ok"
-                    && string.Equals(r.UserId, byName, StringComparison.OrdinalIgnoreCase) && Math.Abs(r.Amount - f.Amount) < 0.005
+                    && string.Equals(r.UserId, byName, StringComparison.OrdinalIgnoreCase) && Math.Abs(r.Amount - f.Amount) < 0.005m
                     && (period is null || (r.PeriodFrom.Date == pFrom && r.PeriodTo.Date == pTo)));
                 if (manual is not null)
                 {
@@ -994,9 +996,9 @@ internal static class SalaryPayoutService
             coverage = PaidCoverage.Partial;
         if (unassignedCount > 0)
             PosLogger.Log($"Выплата зарплаты: расходов «Зарплата» без привязки к сотруднику за период — {unassignedCount} на {unassignedSum:0.00} сом.", "WARNING");
-        var result = tallies.ToDictionary(kv => kv.Key, kv => new UserPaid(Math.Round(kv.Value.Paid, 2), kv.Value.ByName, kv.Value.Notes),
+        var result = tallies.ToDictionary(kv => kv.Key, kv => new UserPaid(Math.Round(kv.Value.Paid, 2, MidpointRounding.AwayFromZero), kv.Value.ByName, kv.Value.Notes),
             StringComparer.OrdinalIgnoreCase);
-        return new PaidResult(result, coverage, Math.Round(unassignedSum, 2), unassignedCount, JournalUnavailable: all is null);
+        return new PaidResult(result, coverage, Math.Round(unassignedSum, 2, MidpointRounding.AwayFromZero), unassignedCount, JournalUnavailable: all is null);
     }
 
     /// <summary>Журнал ПК, разложенный по номеру расхода, ключу и source_id (четвёртое ревью, п.10).</summary>
@@ -1225,7 +1227,7 @@ internal static class SalaryPayoutService
             {
                 if (IdOf(r) is not { } id || !string.Equals(Opt(r, "type"), "expense", StringComparison.OrdinalIgnoreCase))
                     continue;
-                list.Add(new ServerFlow(id, Opt(r, "source_id") ?? "", Opt(r, "name") ?? "", (double)SalaryWindow.Num(r, "amount"), // 2026-12-24 (аудит №14, О-2): Num теперь decimal, журнал выплат — double
+                list.Add(new ServerFlow(id, Opt(r, "source_id") ?? "", Opt(r, "name") ?? "", SalaryWindow.Num(r, "amount") /* 2026-12-25 (аудит №16, п. 7): без приведения к double */, // 2026-12-24 (аудит №14, О-2): Num теперь decimal, журнал выплат — double
                     string.Equals(Opt(r, "status"), "rejected", StringComparison.OrdinalIgnoreCase), CreatedAt(r), FlowDate(r), CategoryOf(r)));
             }
             var hasNext = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("next", out var next) && next.ValueKind == JsonValueKind.String;
@@ -1266,7 +1268,7 @@ internal static class SalaryPayoutService
         public string Employee { get; set; } = "";
         public DateTime PeriodFrom { get; set; }
         public DateTime PeriodTo { get; set; }
-        public double Amount { get; set; }
+        public decimal Amount { get; set; } // 2026-12-25 (аудит владельца №16, п. 7): было double; старый файл читается (число JSON)
         public string CashboxId { get; set; } = "";
         public string CashboxName { get; set; } = "";
         public string By { get; set; } = "";

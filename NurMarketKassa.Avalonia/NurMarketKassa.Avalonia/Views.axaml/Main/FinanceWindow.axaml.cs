@@ -266,7 +266,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     "Пайда белгисиз: сатылгандын өздүк наркы келген жок (сатып алууну көрүү укугу жок, товарларда сатып алуу көрсөтүлгөн эмес же чектердин саптары жүктөлгөн жок).",
                     "Profit is unknown: the cost of goods sold did not arrive (no right to see purchases, products have no purchase price, or receipt lines did not load).",
                     "Kâr bilinmiyor: satılan malın maliyeti gelmedi (alışları görme yetkisi yok, ürünlerde alış fiyatı yok veya fiş satırları yüklenmedi).",
-                    "Foyda noma'lum: sotilgan tovar tannarxi kelmadi (xaridlarni ko'rish huquqi yo'q, tovarlarda xarid narxi yo'q yoki chek qatorlari yuklanmadi).");
+                    "Foyda noma'lum: sotilgan mahsulot tannarxi kelmadi (xaridlarni ko'rish huquqi yo'q, mahsulotlarda xarid narxi yo'q yoki chek qatorlari yuklanmadi).");
             var text = Tr.T("≈ Прибыль посчитана кассой по чекам, без сводки сервера.", "≈ Пайда касса тарабынан чектер боюнча эсептелди, сервердин жыйынтыгысыз.",
                 "≈ Profit was worked out by the till from receipts, without the server summary.", "≈ Kâr, sunucu özeti olmadan kasa tarafından fişlerden hesaplandı.",
                 "≈ Foyda server xulosasisiz, kassa tomonidan cheklar bo'yicha hisoblandi.");
@@ -275,7 +275,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 var sum = MoneyText.Som(unknownRevenue);
                 text += " " + Tr.T($"Товары без закупки (выручка {sum}) в прибыль не вошли — их себестоимость неизвестна.", $"Сатып алуусу жок товарлар (түшүмү {sum}) пайдага кирген жок — өздүк наркы белгисиз.",
                     $"Products without a purchase price (revenue {sum}) are left out of the profit — their cost is unknown.", $"Alış fiyatı olmayan ürünler (ciro {sum}) kâra dahil değil — maliyetleri bilinmiyor.",
-                    $"Xarid narxi yo'q tovarlar (tushum {sum}) foydaga kirmadi — tannarxi noma'lum.");
+                    $"Xarid narxi yo'q mahsulotlar (tushum {sum}) foydaga kirmadi — tannarxi noma'lum.");
             }
             if (missingRevenue > 0m)
             {

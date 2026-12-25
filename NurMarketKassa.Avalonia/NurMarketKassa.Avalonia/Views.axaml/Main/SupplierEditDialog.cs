@@ -128,7 +128,7 @@ public sealed class SupplierEditDialog : Window
                 "* — милдеттүү. Жеткирүүчү NurCRM сайты (Кардарлар → Жеткирүүчүлөр) жана товар кабыл алуу менен жалпы.",
                 "* — required. The supplier is shared with the NurCRM website (Clients → Suppliers) and stock receiving.",
                 "* — zorunlu. Tedarikçi NurCRM sitesi (Müşteriler → Tedarikçiler) ve mal kabulüyle ortaktır.",
-                "* — majburiy. Yetkazib beruvchi NurCRM sayti (Mijozlar → Yetkazib beruvchilar) va tovar qabuli bilan umumiy."),
+                "* — majburiy. Yetkazib beruvchi NurCRM sayti (Mijozlar → Yetkazib beruvchilar) va mahsulot qabuli bilan umumiy."),
             FontSize = 12, TextWrapping = TextWrapping.Wrap, MinWidth = 140,
         };
         Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");

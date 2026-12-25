@@ -90,7 +90,9 @@ public static class SupplierReturnEdit
             // (в т. ч. «шт» с признаком «весовой») и у кг, г, л, мл, м, м², м³, пог.м; до 3 знаков; не больше «можно вернуть», если сервер его прислал.
             // Исключение аудита В-5 сохранено: строка без единицы, у которой сервер уже хранит дробное количество, — весовая (сервер принял её дробь).
             string? problem = l.Qty < 0 ? Tr.T("количество не может быть меньше 0", "саны 0дөн аз болбойт", "the quantity cannot be below 0", "miktar 0'dan az olamaz", "miqdor 0 dan kam bo'lmaydi")
-                : l.Qty > 0 ? SupplierReturnQty.Problem(OwnerJsonMoney.FromDouble(l.Qty), l.MaxQty is { } max ? OwnerJsonMoney.FromDouble(max) : null, QtyAllowsFraction(l, was), l.IsPiece, l.Unit)
+                // 2026-12-25 (аудит владельца №16, п. 1): предел max_qty — только при РОСТЕ количества: уменьшение возврата остаток лишь повышает (при минусовом остатке
+                // max_qty бывает меньше текущего количества — уменьшить 3 → 2 при max_qty 1 можно).
+                : l.Qty > 0 ? SupplierReturnQty.Problem(OwnerJsonMoney.FromDouble(l.Qty), l.MaxQty is { } max && (was is null || l.Qty > was.Qty + 0.0005) ? OwnerJsonMoney.FromDouble(max) : null, QtyAllowsFraction(l, was), l.IsPiece, l.Unit)
                 : null;
             problem ??= l.Price < 0 ? Tr.T("цена не может быть меньше 0", "баасы 0дөн аз болбойт", "the price cannot be below 0", "fiyat 0'dan az olamaz", "narx 0 dan kam bo'lmaydi")
                 // 2026-11-11: скидка строки не проверяется — сервер её не хранит и окно её не отправляет; id строки обязателен (иначе 400 new_lines_not_allowed)
@@ -104,6 +106,8 @@ public static class SupplierReturnEdit
                 return $"«{name}»: {problem}.";
             }
         }
+        if (SharedProductProblem(lines, original, out badIndex) is { } shared)
+            return shared;
         if (!lines.Any(l => l.Qty > 0))
             return Tr.T("В возврате должна остаться хотя бы одна строка с количеством больше 0. Чтобы отменить возврат целиком, нажмите «Удалить возврат».",
                 "Кайтарууда саны 0дөн көп жок дегенде бир сап калышы керек. Кайтарууну толугу менен жокко чыгаруу үчүн «Кайтарууну өчүрүү» баскычын басыңыз.",
@@ -117,6 +121,51 @@ public static class SupplierReturnEdit
                 $"Enter the reason for the change ({ReasonMin} to {ReasonMax} characters) — it goes to the change log.",
                 $"Düzenleme nedenini girin ({ReasonMin}–{ReasonMax} karakter) — değişiklik günlüğüne yazılır.",
                 $"Tahrirlash sababini kiriting ({ReasonMin}–{ReasonMax} belgi) — u o'zgarishlar jurnaliga yoziladi.");
+        return null;
+    }
+
+    /// <summary>2026-12-25 (аудит владельца №16, п. 2): у одного товара в нескольких строках остаток общий, а max_qty сервер считает при неизменных остальных строках.
+    /// Если растут две и больше строк товара, сумма прибавок не должна превышать наименьший запас по группе (max_qty − сохранённое количество). Осторожно: уменьшения
+    /// других строк не засчитываются; окончательно решает сервер (409 по-прежнему обрабатывается окном).</summary>
+    private static string? SharedProductProblem(IReadOnlyList<SupplierReturnEditLine> lines, IReadOnlyList<SupplierReturnEditLine>? original, out int badIndex)
+    {
+        badIndex = -1;
+        var groups = new Dictionary<string, (decimal Added, decimal? Room, int First, int Count, SupplierReturnEditLine Line)>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var l = lines[i];
+            if (l.ProductId.Length == 0)
+                continue;
+            var was = original is null ? null : original.Count == lines.Count ? original[i] : original.FirstOrDefault(o => o.Id.Length > 0 && string.Equals(o.Id, l.Id, StringComparison.Ordinal));
+            var wasQty = OwnerJsonMoney.FromDouble(l.IsNew ? 0 : was?.Qty ?? 0);
+            var qty = OwnerJsonMoney.FromDouble(Math.Max(0, l.Qty));
+            var room = l.MaxQty is { } max && was is not null && !l.IsNew ? OwnerJsonMoney.FromDouble(max) - wasQty : (decimal?)null;
+            var added = qty > wasQty + 0.0005m ? qty - wasQty : 0m;
+            (decimal Added, decimal? Room, int First, int Count, SupplierReturnEditLine Line) g = groups.TryGetValue(l.ProductId, out var cur) ? cur : (0m, null, -1, 0, l);
+            if (added > 0)
+            {
+                g.Added += added;
+                g.Count++;
+                if (g.First < 0)
+                    (g.First, g.Line) = (i, l);
+            }
+            if (room is { } r)
+                g.Room = g.Room is { } gr ? Math.Min(gr, r) : r;
+            groups[l.ProductId] = g;
+        }
+        foreach (var g in groups.Values)
+        {
+            if (g.Count < 2 || g.Room is not { } room || g.Added <= room + 0.0005m)
+                continue;
+            badIndex = g.First;
+            var name = g.Line.Name.Length > 0 ? g.Line.Name : "—";
+            var shown = SupplierReturnQty.MaxText(Math.Max(0m, room), g.Line.Unit);
+            return Tr.T($"«{name}»: товар стоит в нескольких строках, остаток у них общий — всего можно добавить не больше {shown}.",
+                $"«{name}»: товар бир нече сапта, калдыгы жалпы — баары {shown} ашык кошууга болбойт.",
+                $"“{name}”: the product is in several lines with a shared stock — in total you can add no more than {shown}.",
+                $"«{name}»: ürün birkaç satırda, stok ortak — toplamda en fazla {shown} eklenebilir.",
+                $"«{name}»: mahsulot bir nechta qatorda, qoldiq umumiy — jami {shown} dan ko'p qo'shib bo'lmaydi.");
+        }
         return null;
     }
 
