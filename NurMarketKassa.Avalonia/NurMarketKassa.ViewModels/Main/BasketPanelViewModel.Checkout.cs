@@ -757,7 +757,8 @@ public sealed partial class BasketPanelViewModel
                 payRequest.AllowNegativeStock = true;
                 PosLogger.Log($"PAY: сервер отказал insufficient_stock, «Продавать без остатка» включена — повтор с allow_negative_stock. Нехватка: {(string.IsNullOrEmpty(result.InsufficientStockNote) ? "список не пришёл" : result.InsufficientStockNote)}.", "PAYMENT");
                 result = await _checkout.CheckoutAsync(payRequest).ConfigureAwait(false);
-                stockRetry = CheckoutRetryAction.None; // флаг уже ушёл — второго повтора нет
+                // флаг уже ушёл — второго автоповтора нет. 2026-12-25 (negative_sale_pin): сервер не принял флаг без PIN (pin_required) — один раз окно PIN, дальше повторов нет.
+                stockRetry = CheckoutRetryPolicy.AfterAutoRetry(result);
             }
             if (stockRetry == CheckoutRetryAction.AskSaleIntoMinus)
             {

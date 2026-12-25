@@ -18,6 +18,15 @@ public static class NegativeStockPolicy
     /// <summary>Разрешена ли продажа без остатка (настройка магазина).</summary>
     public static bool Enabled => UserPreferences.Instance.SellWithoutStock;
 
+    /// <summary>2026-12-25 (ответ бэкенда #0019a, negative_sale_pin): магазин требует PIN на продажу в минус, а вошёл кассир (не владелец/админ) — allow_negative_stock
+    /// от него сервер без PIN не принимает. Настройка выключена / не прочитана / владелец или админ — false (как раньше).</summary>
+    public static bool CashierNeedsPin => ServerStock.NegativeSalePinKnownOn && !EmployeeAccessGate.CurrentUserIsOwnerOrAdmin();
+
+    /// <summary>2026-12-25 (negative_sale_pin): «Продавать без остатка» действует при ОПЛАТЕ без PIN — настройка кассы включена и сервер не требует PIN от этого кассира.
+    /// При <see cref="CashierNeedsPin"/> оплата ведёт себя как при выключенной настройке: без тихого автоповтора и без фона при возможной нехватке (иначе досылка с offline: true
+    /// прошла бы без PIN). Добавление товара в чек (<see cref="CanAdd"/>, <see cref="LineLimit"/>) от этого не меняется.</summary>
+    public static bool EnabledWithoutPin => Enabled && !CashierNeedsPin;
+
     /// <summary>Хватает ли остатка: <paramref name="available"/> — свободно к добавлению (склад − резервы − уже в чеке). Услуге остаток не нужен.
     /// 2026-12-22 (В-1): <paramref name="pieceOption"/> — упаковка товара «поштучно из упаковки»: допуск полштуки (см. <see cref="Tolerance"/>).</summary>
     public static bool HasStock(double available, double qtyToAdd, bool isService, Models.Pos.ProductPackageOption? pieceOption = null) =>

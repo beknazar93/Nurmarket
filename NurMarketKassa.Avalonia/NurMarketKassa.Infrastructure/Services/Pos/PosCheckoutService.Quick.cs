@@ -397,7 +397,9 @@ public sealed partial class PosCheckoutService
                 PosLogger.Log($"PAY quick: сервер отказал — нехватка вместе с запретом просрочки/резерва ({string.Join(", ", ServerErrorCodes.AllCodes(ex))}), PIN «в минус» не предлагается. {DescribeQuickError(ex)}", "WARNING");
                 return PosCheckoutResult.Failed(ServerErrorCodes.MixedStockRefusalText(ex));
             }
-            catch (ApiException ex) when (priceRefusalIsFinal && !request.AllowNegativeStock && ServerErrorCodes.Is(ex, ServerErrorCodes.InsufficientStock))
+            // 2026-12-25 (ответ бэкенда #0019a, negative_sale_pin): флаг уже стоял (автоповтор «Продавать без остатка»), а сервер ответил pin_required — флаг от кассира без PIN
+            // не принят, продажи нет. Тот же отказ с признаком: окно кассы спросит PIN один раз (CheckoutRetryPolicy.AfterAutoRetry), а не общий текст ошибки.
+            catch (ApiException ex) when (priceRefusalIsFinal && (!request.AllowNegativeStock || ServerErrorCodes.IsStockPinRequired(ex)) && ServerErrorCodes.Is(ex, ServerErrorCodes.InsufficientStock))
             {
                 // 2026-12-23 (ответ бэкенда #0019a): отказ insufficient_stock ключ НЕ занимает — повтор после подтверждения уходит ПРЕЖНИМ Idempotency-Key (allow_negative_stock
                 // в отпечаток ключа не входит). Ключ остаётся, но «мог уйти» снимается: повтор — снова первая отправка, отказы на него однозначны.
@@ -406,7 +408,8 @@ public sealed partial class PosCheckoutService
                 var note = ServerErrorCodes.InsufficientStockJournal(ex);
                 PosLogger.Log($"PAY quick: сервер отказал — не хватает товара (400 insufficient_stock), продажа не проведена. Нехватка: {(string.IsNullOrEmpty(note) ? "список не пришёл" : note)}. {DescribeQuickError(ex)}", "PAYMENT");
                 // 2026-12-23 (аудит №5 кассы, У-1): текст для окна PIN — без совета «включите в настройках» (кассиру он бесполезен), на языке кассы.
-                return PosCheckoutResult.InsufficientStockFailure(ServerErrorCodes.InsufficientStockText(ex, settingsHint: false) ?? PaymentErrorMessages.ForCashier(ex), note);
+                return PosCheckoutResult.InsufficientStockFailure(ServerErrorCodes.InsufficientStockText(ex, settingsHint: false) ?? PaymentErrorMessages.ForCashier(ex), note,
+                    ServerErrorCodes.IsStockPinRequired(ex));
             }
             catch (ApiException ex) when (ServerErrorCodes.IsHardwareError(ex))
             {
@@ -512,14 +515,16 @@ public sealed partial class PosCheckoutService
                 // 2026-12-23 (аудит №5 кассы, п. 4, Б-2): insufficient_stock на ПОВТОР уже отправленного ключа — отказу самому по себе не верим (первая отправка могла пройти),
                 // но и в очередь сразу не ставим: досылка с offline: true увела бы остаток в минус без PIN. Сначала журнал ключей сервера: продажи с этим ключом нет
                 // (ключа нет / прошлая попытка не удалась / сохранён отказ) — исход известен, кассе отказ с признаком → окно PIN владельца. Журнал молчит или продажа есть — как раньше.
-                if (!request.AllowNegativeStock && ServerErrorCodes.Is(ex, ServerErrorCodes.InsufficientStock) && !ServerErrorCodes.IsMixedStockRefusal(ex)
+                if ((!request.AllowNegativeStock || ServerErrorCodes.IsStockPinRequired(ex)) // 2026-12-25 (negative_sale_pin): флаг без PIN не принят — тоже окно PIN
+                    && ServerErrorCodes.Is(ex, ServerErrorCodes.InsufficientStock) && !ServerErrorCodes.IsMixedStockRefusal(ex)
                     && await NoSaleByKeyAsync(quickApi, key, cancellationToken).ConfigureAwait(false))
                 {
                     _quickKeyMaybeSent = null;
                     ClearInFlight(key);
                     var shortNote = ServerErrorCodes.InsufficientStockJournal(ex);
                     PosLogger.Log($"PAY quick: insufficient_stock на повтор ключа {key}, журнал ключей: продажи нет — окно PIN владельца, не очередь. Нехватка: {(string.IsNullOrEmpty(shortNote) ? "список не пришёл" : shortNote)}.", "PAYMENT");
-                    return PosCheckoutResult.InsufficientStockFailure(ServerErrorCodes.InsufficientStockText(ex, settingsHint: false) ?? PaymentErrorMessages.ForCashier(ex), shortNote);
+                    return PosCheckoutResult.InsufficientStockFailure(ServerErrorCodes.InsufficientStockText(ex, settingsHint: false) ?? PaymentErrorMessages.ForCashier(ex), shortNote,
+                        ServerErrorCodes.IsStockPinRequired(ex));
                 }
                 // 2026-10-29 (аварийный аудит, п. 3): ключ с этим телом уже мог дойти до сервера (прошлый таймаут/обрыв). Отказ 4xx на повтор не
                 // доказывает «ничего не создано»: сервер мог проверить остаток/смену раньше ключа, уже после проведённой продажи. Старый путь
@@ -669,7 +674,7 @@ public sealed partial class PosCheckoutService
                 "To'lov vaqti tugadi yoki tarmoq uzildi.");
             // 2026-12-23 (аудит №4 кассы, п. 2): связи нет — чек уйдёт из очереди с offline: true, сервер остаток не проверит. При выключенной «Продавать без остатка»
             // (и без согласия владельца на этот чек) сверяем с остатком кассы ДО постановки в очередь: не хватает — запись в журнал и заметное предупреждение кассиру.
-            var offlineShortage = !NegativeStockPolicy.Enabled && !request.AllowNegativeStock ? NegativeStockPolicy.LocalShortage(body) : [];
+            var offlineShortage = !NegativeStockPolicy.EnabledWithoutPin && !request.AllowNegativeStock ? NegativeStockPolicy.LocalShortage(body) : []; // 2026-12-25 (negative_sale_pin): и при PIN на минус
             var offline = await CompleteOfflineCheckoutAsync(request, cartJson, total, reason, entryId: key, quickAttempted: true)
                 .ConfigureAwait(false);
             if (offline.SavedOffline && offlineShortage.Count > 0)
@@ -819,8 +824,10 @@ public sealed partial class PosCheckoutService
         // Включённая настройка — всё как было.
         // 2026-12-23 (аудит №5 кассы, О-1): ждать сервер (до 5 с на каждом чеке) — только если местного остатка может не хватить. Свежий местный остаток покрывает все товары
         // с запасом (не туша, не комплект, не весовой с неизвестным остатком) — чек уходит в фон как обычно (NegativeStockPolicy.WhyWaitForServerStock).
-        if (!NegativeStockPolicy.Enabled && NegativeStockPolicy.WhyWaitForServerStock(body) is { } stockWait)
-            return "«Продавать без остатка» выключена — остаток проверяет сервер до приёма денег (" + stockWait + ")";
+        // 2026-12-25 (ответ бэкенда #0019a, negative_sale_pin): магазин требует PIN на продажу кассиром в минус — для этого решения настройка считается выключенной
+        // (досылка с offline: true прошла бы без PIN). Владелец/админ и магазины без настройки — как было.
+        if (!NegativeStockPolicy.EnabledWithoutPin && NegativeStockPolicy.WhyWaitForServerStock(body) is { } stockWait)
+            return (NegativeStockPolicy.Enabled ? "продажа в минус только по PIN владельца" : "«Продавать без остатка» выключена") + " — остаток проверяет сервер до приёма денег (" + stockWait + ")";
         if (_autonomous.IsCurrentSessionAutonomous || ServerOutageMonitor.IsOutage || OfflineModeHelper.SellLocally)
             return "автономно/авария — офлайн-путь";
         if (request.DeferToQueue)

@@ -155,6 +155,9 @@ public sealed class PosCheckoutResult
     /// Окно кассы предлагает «Продать по PIN владельца» (<see cref="PosCheckoutRequest.AllowNegativeStock"/>). <see cref="InsufficientStockNote"/> — нехватка для журнала (по-русски).</summary>
     public bool InsufficientStock { get; init; }
     public string? InsufficientStockNote { get; init; }
+    /// <summary>2026-12-25 (ответ бэкенда #0019a, negative_sale_pin): в отказе insufficient_stock сервер прислал <c>pin_required: true</c> — магазин требует PIN владельца/админа
+    /// на продажу кассиром в минус (allow_negative_stock без X-Confirm-Token не принят).</summary>
+    public bool StockPinRequired { get; init; }
 
     /// <summary>2026-12-03: чек оформлен локально и отправляется на сервер в фоне (это не «офлайн»: сервер жив, ответа просто не ждали). SavedOffline при этом тоже true —
     /// номера и id продажи ещё нет, учёт остатков/долга — как у чека в очереди.</summary>
@@ -237,8 +240,8 @@ public sealed class PosCheckoutResult
         new() { IsSuccess = false, ErrorMessage = error, CreditLimitExceeded = true };
 
     /// <summary>2026-12-23: отказ сервера 400 insufficient_stock на первую отправку ключа (см. <see cref="InsufficientStock"/>).</summary>
-    public static PosCheckoutResult InsufficientStockFailure(string error, string? note) =>
-        new() { IsSuccess = false, ErrorMessage = error, InsufficientStock = true, InsufficientStockNote = note };
+    public static PosCheckoutResult InsufficientStockFailure(string error, string? note, bool pinRequired = false) =>
+        new() { IsSuccess = false, ErrorMessage = error, InsufficientStock = true, InsufficientStockNote = note, StockPinRequired = pinRequired };
 
     /// <summary>2026-10-27: отказ сервера 409 price_changed (заголовок X-NurMarket-Strict-Price).</summary>
     public static PosCheckoutResult PriceChangedFailure(string error, IReadOnlyList<ServerPriceMismatch> changes) =>

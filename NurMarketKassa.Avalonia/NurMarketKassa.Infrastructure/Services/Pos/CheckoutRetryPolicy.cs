@@ -20,7 +20,7 @@ public static class CheckoutRetryPolicy
 {
     /// <summary>Что делать после ответа сервера на оплату.</summary>
     public static CheckoutRetryAction Decide(PosCheckoutResult result, bool allowNegativeAlreadySent) =>
-        Decide(result.IsSuccess, result.InsufficientStock, allowNegativeAlreadySent, NegativeStockPolicy.Enabled, NegativeStockPolicy.AutoRetryFlagAllowed);
+        Decide(result.IsSuccess, result.InsufficientStock, allowNegativeAlreadySent, NegativeStockPolicy.EnabledWithoutPin, NegativeStockPolicy.AutoRetryFlagAllowed); // 2026-12-25 (negative_sale_pin): кассиру — без тихого автоповтора
 
     /// <summary>То же без статических настроек — для проверок. <paramref name="autoRetryFlagAllowed"/> вызывается только когда нужен (он пишет в журнал).</summary>
     internal static CheckoutRetryAction Decide(bool isSuccess, bool insufficientStock, bool allowNegativeAlreadySent, bool sellWithoutStockEnabled, Func<bool> autoRetryFlagAllowed)
@@ -29,6 +29,11 @@ public static class CheckoutRetryPolicy
             return CheckoutRetryAction.None;
         return sellWithoutStockEnabled && autoRetryFlagAllowed() ? CheckoutRetryAction.AutoRetryIntoMinus : CheckoutRetryAction.AskSaleIntoMinus;
     }
+
+    /// <summary>2026-12-25 (ответ бэкенда #0019a, negative_sale_pin): после автоповтора с флагом сервер снова отказал insufficient_stock с <c>pin_required: true</c>
+    /// (настройку только что включили, касса её ещё не прочитала) — не общий текст ошибки, а то же решение «Продать по PIN владельца». Один раз: дальше повторов нет.</summary>
+    public static CheckoutRetryAction AfterAutoRetry(PosCheckoutResult result) =>
+        !result.IsSuccess && result.InsufficientStock && result.StockPinRequired ? CheckoutRetryAction.AskSaleIntoMinus : CheckoutRetryAction.None;
 
     /// <summary>Путь 1: проверять ли хвост пачки перед отправкой быстрым путём (флаг ещё не стоит, «Продавать без остатка» выключена).</summary>
     public static bool ShouldCheckPackTail(bool allowNegativeRequested, JsonObject body) =>

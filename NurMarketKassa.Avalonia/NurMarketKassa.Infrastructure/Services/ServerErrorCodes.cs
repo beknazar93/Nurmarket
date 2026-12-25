@@ -48,6 +48,16 @@ public static class ServerErrorCodes
         "Bu işlem sahibin veya yöneticinin PIN'i ile onaylanmalı. Tekrar deneyin ve PIN'i girin.",
         "Bu amalni egasi yoki administrator PIN kodi bilan tasdiqlash kerak. Qayta urinib, PIN kiriting.");
 
+    /// <summary>2026-12-25 (ответ бэкенда #0019a, negative_sale_pin): 400 insufficient_stock с <c>"pin_required": true</c> (в корне тела или в detail) — магазин требует PIN
+    /// владельца/админа на продажу кассиром в минус. Это не 403 <see cref="IsPinRequired"/>: там код ответа pin_required.</summary>
+    public static bool IsStockPinRequired(Exception? ex)
+    {
+        if (ex is not ApiException { StatusCode: 400, Payload: { ValueKind: JsonValueKind.Object } p } || !Is(ex, InsufficientStock))
+            return false;
+        return p.TryGetProperty(PinRequired, out var v) && v.ValueKind == JsonValueKind.True
+            || p.TryGetProperty("detail", out var d) && d.ValueKind == JsonValueKind.Object && d.TryGetProperty(PinRequired, out var dv) && dv.ValueKind == JsonValueKind.True;
+    }
+
     // 2026-12-05 (строгий режим сервера): сборка отклонена как устаревшая (426 или код client_outdated); денежная операция требует открытую смену (shift_required).
     public const string ClientOutdated = "client_outdated";
     public const string ShiftRequired = "shift_required";

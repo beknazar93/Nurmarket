@@ -35,7 +35,9 @@ public sealed record SaleAllocation(string BatchId, double Qty, double? UnitCost
 
 /// <summary>Настройки склада компании (<c>GET settings/stock/</c>). Касса только читает; включает их владелец на сервере (<c>PUT</c> из кассы не вызывается).</summary>
 // 2026-12-23 (выкатка сервера 24.12): CarcassesShared — settings/stock/ carcasses_shared (туши «общий вес», включает владелец; по умолчанию выключено).
-public sealed record StockPolicies(string CostingMethod, bool Batches, string ExpiredSalePolicy, string ReservedSalePolicy, string NegativeStockPolicy = "", bool CarcassesShared = false)
+// 2026-12-25 (ответ бэкенда #0019a): NegativeSalePin — settings/stock/ negative_sale_pin (продажа в минус кассиром только по PIN владельца/админа; по умолчанию выключено).
+public sealed record StockPolicies(string CostingMethod, bool Batches, string ExpiredSalePolicy, string ReservedSalePolicy, string NegativeStockPolicy = "", bool CarcassesShared = false,
+    bool NegativeSalePin = false)
 {
     public const string Allow = "allow", Warn = "warn", Block = "block";
 }
@@ -177,7 +179,8 @@ public static class ServerStock
         var reserved = Norm(Str(d, "reserved_sale_policy"), StockPolicies.Warn, StockPolicies.Block) ?? StockPolicies.Warn;
         var batches = d.TryGetProperty("batches", out var b) && b.ValueKind == JsonValueKind.True;
         var shared = d.TryGetProperty("carcasses_shared", out var cs) && cs.ValueKind == JsonValueKind.True; // 2026-12-23 (выкатка 24.12): туши «общий вес»
-        return new StockPolicies(Str(d, "costing_method"), batches, expired, reserved, Str(d, "negative_stock_policy"), shared); // 2026-11-19 (ответ Умара 19.11): + negative_stock_policy
+        var salePin = d.TryGetProperty("negative_sale_pin", out var sp) && sp.ValueKind == JsonValueKind.True; // 2026-12-25 (#0019a): PIN на продажу в минус; нет поля — false
+        return new StockPolicies(Str(d, "costing_method"), batches, expired, reserved, Str(d, "negative_stock_policy"), shared, salePin); // 2026-11-19 (ответ Умара 19.11): + negative_stock_policy
     }
 
     private static string? Norm(string value, params string[] allowed) =>
@@ -248,6 +251,10 @@ public static class ServerStock
     /// <summary>2026-12-23 (выкатка сервера 24.12): у компании включены туши «общий вес» (settings/stock/ carcasses_shared = true, настройки уже прочитаны для этого аккаунта).
     /// Не зависит от признаков политик: настройки читаются и при модуле туш (ServerCarcasses). Не прочитаны / старый сервер — false (как раньше).</summary>
     public static bool CarcassesSharedKnownOn => _policiesAccount == ServerCapabilities.AccountKey() && _policies is { CarcassesShared: true };
+
+    /// <summary>2026-12-25 (ответ бэкенда #0019a): магазин требует PIN владельца/админа на продажу кассиром в минус (settings/stock/ negative_sale_pin = true, настройки прочитаны
+    /// для этого аккаунта). Как <see cref="CarcassesSharedKnownOn"/>: не зависит от признаков политик. Не прочитаны / старый сервер / поля нет — false (как раньше).</summary>
+    public static bool NegativeSalePinKnownOn => _policiesAccount == ServerCapabilities.AccountKey() && _policies is { NegativeSalePin: true };
 
     /// <summary>Запросить settings/stock/ в фоне (не чаще раза в 5 минут); сбой — прежние данные.</summary>
     public static void RefreshPoliciesInBackground()

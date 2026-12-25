@@ -151,6 +151,8 @@ public static class ServerCapabilities
     public const string ProductChangesCodes = "product_changes_codes";
     /// <summary>2026-12-24 (ответ бэкенда к №19): products/list/?ids=uuid,… — карточки пачкой до 100. Без признака параметр не слать (старый сервер вернёт весь каталог).</summary>
     public const string ProductsListIds = "products_list_ids";
+    /// <summary>2026-12-25 (ответ бэкенда #0019a): сервер понимает настройку магазина settings/stock/ negative_sale_pin — продажа в минус кассиром только по PIN владельца/админа.</summary>
+    public const string NegativeSalePin = "negative_sale_pin";
 
     /// <summary>2026-11-28: как <see cref="Cached"/>, но и на экране входа: после перезапуска компания ещё не загружена, ключ аккаунта в памяти («c:id|») не совпадает с сохранённым («c:id|id»), и список с диска не находился.
     /// Если по точному ключу ответа нет — берётся сохранённый список того же аккаунта (по префиксу ключа). null — списка нет нигде.</summary>
@@ -380,7 +382,8 @@ public static class ServerCapabilities
                 _lastError = null;
                 SaveToDisk(account, set); // 2026-11-06 (Л5-01): ответ получен — это новый «последний известный» список (в том числе пустой: сервер реально ответил без признаков)
                 // 2026-11-19 (склад К-5/К-8): признаки политик — в фоне читаем settings/stock/ (только чтение). Без признаков запроса нет.
-                if (set.Contains(ExpiredSalePolicy) || set.Contains(Reservations))
+                // 2026-12-25: и при признаке negative_sale_pin — касса должна знать, требует ли магазин PIN на продажу в минус.
+                if (set.Contains(ExpiredSalePolicy) || set.Contains(Reservations) || set.Contains(NegativeSalePin))
                     ServerStock.RefreshPoliciesInBackground();
                 // 2026-11-27 (акции v2): набор акций кассы — сразу после признаков (при старте и смене аккаунта), дальше не чаще раза в 5 минут.
                 if (set.Contains(PromotionsV2) && !AppMode.IsOwner)
