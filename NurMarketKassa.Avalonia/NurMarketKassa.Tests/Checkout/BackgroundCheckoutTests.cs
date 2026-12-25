@@ -22,6 +22,8 @@ namespace NurMarketKassa.Tests.Checkout;
 [Collection("ServerFeatures")]
 public sealed class BackgroundCheckoutTests : IDisposable
 {
+    // 2026-12-25: с 1.18.15 «Продавать без остатка» по умолчанию выключена; эти тесты проверяют фоновую оплату при включённой настройке (как было по умолчанию) — ставим явно.
+    private readonly bool _savedSellWithoutStock = UserPreferences.Instance.SellWithoutStock;
     private static readonly TimeSpan Instant = TimeSpan.FromSeconds(0.5);
 
     private readonly FakeNurCrmServer _fake = new();
@@ -32,6 +34,7 @@ public sealed class BackgroundCheckoutTests : IDisposable
 
     public BackgroundCheckoutTests()
     {
+        UserPreferences.Instance.SellWithoutStock = true;
         PosApp.ActiveShiftId = _shiftId;
         PosApp.AuthApi ??= Null<IAuthApiService>();
         ServerOutageMonitor.ResetForTests();
@@ -43,6 +46,7 @@ public sealed class BackgroundCheckoutTests : IDisposable
 
     public void Dispose()
     {
+        UserPreferences.Instance.SellWithoutStock = _savedSellWithoutStock;
         try
         {
             OfflineDatabase.RemoveIds(OfflinePendingSalesStore.LoadAll()

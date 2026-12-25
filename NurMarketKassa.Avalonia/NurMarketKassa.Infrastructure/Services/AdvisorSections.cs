@@ -103,6 +103,7 @@ public static class AdvisorSections
         ["mailing"] = new("Рассылка: сегменты клиентов (должники, давно не покупали, VIP, именинники) и сообщения в WhatsApp по одному; отправляет владелец сам.", Clients, null, "mailing"),
         ["salary"] = new("Зарплата: схемы оплаты, оклады, проценты от продаж, начисления.", SettingsRight, "read.staff", "staff", "Зарплат"),
         ["timesheet"] = new("Табель: отметки сотрудников по дням и итоги по сменам.", SettingsRight, "read.staff", "staff"),
+        ["devices"] = new("Кассы магазина: какие кассы на связи, версия программы на каждой и когда была связь.", SettingsRight, null, null), // 2026-12-25: окно ShopDevicesWindow
         ["crm"] = new("Сайт NurCRM внутри программы.", null, null, null),
         ["subscription"] = new("Подписка: тариф, срок действия и оплата.", null, null, "tariff"),
         ["marketplace"] = new("Маркетплейс: функции, модули, темы и виды кассы — что включено, цены, описания и как включить.", SettingsRight, null, "marketplace"),

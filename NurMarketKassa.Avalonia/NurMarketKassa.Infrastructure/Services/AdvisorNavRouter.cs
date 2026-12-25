@@ -248,6 +248,9 @@ public static class AdvisorNavRouter
             "зарплата|зарплату|зарплаты|сотрудники|сотрудник|сотрудников|ставки|эмгек акы|эмгек акыны|эмгек акысы|эмгек акысын|айлык|кызматкерлер|кызматкер|salary|payroll|employees|staff|maas|maaslar|calisanlar|ish haqi|xodimlar|xodim|oylik"),
         S("timesheet", "timesheet", "Табель", "Табель", "Timesheet", "Çizelge", "Tabel",
             "табель|табеля|табелю|отметки сотрудников|учет рабочего времени|timesheet|time sheet|cizelge|puantaj|tabel"),
+        // 2026-12-25: «Кассы магазина» (heartbeat касс, ответ бэкенда #0027a)
+        S("devices", "devices", "Кассы магазина", "Дүкөндүн кассалары", "Shop tills", "Mağaza kasaları", "Do'kon kassalari",
+            "кассы магазина|список касс|какие кассы на связи|версия кассы|дуконун кассалары|кассалар|shop tills|tills|devices|magaza kasalari|kasalar|dokon kassalari|kassalar"),
         S("crm", "crm", "NurCRM", "NurCRM", "NurCRM", "NurCRM", "NurCRM",
             "nurcrm|нурсрм|нур срм|срм|crm|nur crm|сайт нурсрм"),
         S("subscription", "subscription", "Подписка", "Жазылуу", "Subscription", "Abonelik", "Obuna",

@@ -29,6 +29,8 @@ namespace NurMarketKassa.Tests.Checkout;
 [Collection("ServerFeatures")]
 public sealed class BadLinkPaymentTests : IDisposable
 {
+    // 2026-12-25: с 1.18.15 «Продавать без остатка» по умолчанию выключена; эти тесты проверяют фоновую оплату при включённой настройке (как было по умолчанию) — ставим явно.
+    private readonly bool _savedSellWithoutStock = UserPreferences.Instance.SellWithoutStock;
     private readonly ITestOutputHelper _out;
     private readonly FakeNurCrmServer _fake = new();
     private readonly string _shiftId = Guid.NewGuid().ToString();
@@ -40,6 +42,7 @@ public sealed class BadLinkPaymentTests : IDisposable
 
     public BadLinkPaymentTests(ITestOutputHelper output)
     {
+        UserPreferences.Instance.SellWithoutStock = true;
         _out = output;
         Directory.CreateDirectory(_dir);
         PendingUnknownCheckoutStore.FilePath = Path.Combine(_dir, "pending_unknown_checkout.json");
@@ -51,6 +54,7 @@ public sealed class BadLinkPaymentTests : IDisposable
 
     public void Dispose()
     {
+        UserPreferences.Instance.SellWithoutStock = _savedSellWithoutStock;
         try
         {
             OfflineDatabase.RemoveIds(OfflinePendingSalesStore.LoadAll()
