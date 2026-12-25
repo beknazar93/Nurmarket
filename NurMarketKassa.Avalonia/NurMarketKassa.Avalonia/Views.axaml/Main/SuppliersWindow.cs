@@ -66,7 +66,7 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         Use(_title, TextBlock.ForegroundProperty, "BrushText");
 
         // Подсказка и действия: «Обновить» — обводкой, «＋ Поставщик» — единственная жёлтая кнопка экрана.
-        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 0, 0, 12) };
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), Margin = new Thickness(0, 0, 0, 12) }; // 2026-12-26: + «Колонки ▾»
         var hint = new ThemedText("NurFontCaption")
         {
             Text = T("Кому и сколько должен магазин, сроки оплат, закупки и товары каждого поставщика — по данным NurCRM, те же, что на сайте. Нажмите на поставщика, чтобы открыть его карточку.",
@@ -81,13 +81,30 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         var refresh = UiKit.Ghost(this, T("Обновить", "Жаңыртуу", "Refresh", "Yenile", "Yangilash"));
         Avalonia.Automation.AutomationProperties.SetName(refresh, refresh.Content as string);
         refresh.Click += async (_, _) => await LoadAsync().ConfigureAwait(true);
-        Grid.SetColumn(refresh, 1);
+        // 2026-12-26 (аудит владельца, п. 8): «Колонки ▾» — общий OwnerColumnsMenu (owner-columns.json): прятать «Телефон», «Ближайший срок», «Последняя закупка».
+        var columns = OwnerColumnsMenu.Create(this, "SuppliersColumns",
+            T("Выбрать колонки списка поставщиков", "Жеткирүүчүлөр тизмесинин мамычаларын тандоо", "Choose the supplier list columns",
+                "Tedarikçi listesinin sütunlarını seç", "Yetkazib beruvchilar ro'yxati ustunlarini tanlash"),
+            () => SuppliersColumnsKey,
+            HideableSupplierColumns,
+            () =>
+            {
+                ApplyColumns(_listHead);
+                Render();
+            },
+            key => _narrow && key is "phone" or "last" ? OwnerColumnsMenu.NoRoomText : null);
+        columns.VerticalAlignment = VerticalAlignment.Center;
+        columns.Margin = new Thickness(0, 0, 8, 0);
+        Grid.SetColumn(columns, 1);
+        top.Children.Add(columns);
+        _columnsButton = columns;
+        Grid.SetColumn(refresh, 2);
         top.Children.Add(refresh);
         var create = UiKit.Primary(this, T("＋ Поставщик", "＋ Жеткирүүчү", "＋ Supplier", "＋ Tedarikçi", "＋ Yetkazib beruvchi"));
         Avalonia.Automation.AutomationProperties.SetName(create, T("Новый поставщик", "Жаңы жеткирүүчү", "New supplier", "Yeni tedarikçi", "Yangi yetkazib beruvchi"));
         create.Margin = new Thickness(8, 0, 0, 0);
         create.Click += async (_, _) => await CreateAsync().ConfigureAwait(true);
-        Grid.SetColumn(create, 2);
+        Grid.SetColumn(create, 3);
         top.Children.Add(create);
         top.Classes.Add("no-reflow");
 
@@ -114,6 +131,7 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         AddHead(_listHead, 2, T("Мы должны", "Биз карызбыз", "We owe", "Borcumuz", "Qarzimiz"), true);
         AddHead(_listHead, 3, T("Ближайший срок", "Жакынкы мөөнөт", "Next due", "En yakın vade", "Eng yaqin muddat"), false);
         AddHead(_listHead, 4, T("Последняя закупка", "Акыркы сатып алуу", "Last purchase", "Son alım", "Oxirgi xarid"), false);
+        ApplyColumns(_listHead); // 2026-12-26: спрятанные в «Колонки ▾» — и в шапке
         var headBox = new Border { Padding = new Thickness(16, 10, 16, 10), BorderThickness = new Thickness(0, 0, 0, 1), Child = _listHead };
         Use(headBox, Border.BackgroundProperty, "BrushPanelSoft");
         Use(headBox, Border.BorderBrushProperty, "BrushBorder");
@@ -627,9 +645,35 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         return g;
     }
 
-    /// <summary>Колонки: поставщик | телефон | долг | ближайший срок | последняя закупка (на телефоне — без телефона и закупки).</summary>
-    private void ApplyColumns(Grid g) =>
-        g.ColumnDefinitions = new ColumnDefinitions(_narrow ? "2*,0,1.2*,1.2*,0" : "2.3*,1.3*,1.3*,1.3*,1.1*");
+    public const string SuppliersColumnsKey = "suppliers.list";
+    private static readonly string[] SupplierColumnKeys = ["name", "phone", "debt", "next", "last"];
+    private static readonly string[] SupplierColumnWide = ["2.3*", "1.3*", "1.3*", "1.3*", "1.1*"];
+    private static readonly string[] SupplierColumnNarrow = ["2*", "0", "1.2*", "1.2*", "0"];
+    private Button? _columnsButton;
+
+    /// <summary>Кнопка «Колонки ▾» (для проверок).</summary>
+    public Button? ColumnsButton => _columnsButton;
+
+    /// <summary>2026-12-26 (аудит владельца, п. 8): колонки, которые можно прятать (название поставщика и долг — всегда). Надписи — из шапки списка.</summary>
+    private IEnumerable<(string Key, string Title)> HideableSupplierColumns()
+    {
+        foreach (var col in new[] { 1, 3, 4 })
+            yield return (SupplierColumnKeys[col], _listHead.Children.OfType<TextBlock>().FirstOrDefault(t => Grid.GetColumn(t) == col)?.Text ?? SupplierColumnKeys[col]);
+    }
+
+    /// <summary>2026-12-26: колонка показана — не спрятана владельцем в «Колонки ▾» и помещается (на телефоне нет телефона и последней закупки).</summary>
+    private bool SupplierColumnShown(int col) =>
+        !(_narrow && col is 1 or 4) && !(col is 1 or 3 or 4 && OwnerColumnPrefs.IsHidden(SuppliersColumnsKey, SupplierColumnKeys[col]));
+
+    /// <summary>Колонки: поставщик | телефон | долг | ближайший срок | последняя закупка (на телефоне — без телефона и закупки).
+    /// 2026-12-26: спрятанная в «Колонки ▾» — нулевой ширины, место отдаётся остальным.</summary>
+    private void ApplyColumns(Grid g)
+    {
+        g.ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Range(0, 5).Select(i => SupplierColumnShown(i) ? (_narrow ? SupplierColumnNarrow[i] : SupplierColumnWide[i]) : "0")));
+        if (ReferenceEquals(g, _listHead))
+            foreach (var c in g.Children)
+                c.IsVisible = SupplierColumnShown(Grid.GetColumn(c));
+    }
 
     private void AddHead(Grid g, int col, string text, bool right)
     {
@@ -720,11 +764,8 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         }
         Put(g, 3, nextCell);
         Put(g, 4, Cell(sum?.LastPurchase is { } lp ? lp.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : "—", sum?.LastPurchase is null ? "BrushTextSoft" : "BrushText", 13));
-        if (_narrow)
-        {
-            g.Children[1].IsVisible = false;
-            g.Children[4].IsVisible = false;
-        }
+        foreach (var c in g.Children)
+            c.IsVisible = SupplierColumnShown(Grid.GetColumn(c)); // 2026-12-26: узко или спрятано в «Колонки ▾»
 
         var row = new Button { Content = g };
         row.Classes.Add("sup-row");
