@@ -76,6 +76,8 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
             "yesterday" => (today.AddDays(-1), today.AddDays(-1), PeriodKind.Day),
             "month" => (PeriodRange.MonthFrom(today), today, PeriodKind.Month),
             "d30" => (today.AddDays(-29), today, PeriodKind.Custom),
+            // 2026-12-25 (сравнение с UMAG, волна 2, п. 2): готовые «Вчера» / «3 месяца» — общий набор OwnerPeriodPresets
+            OwnerPeriodPresets.Quarter => (today.AddDays(-89), today, PeriodKind.Custom),
             _ => (PeriodRange.WeekFrom(today), today, PeriodKind.Week),
         };
     }
@@ -104,6 +106,7 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
                      ("week", Tr.T("7 дней", "7 күн", "7 days", "7 gün", "7 kun")),
                      ("month", Tr.T("Этот месяц", "Бул ай", "This month", "Bu ay", "Shu oy")),
                      ("d30", Tr.T("30 дней", "30 күн", "30 days", "30 gün", "30 kun")),
+                     (OwnerPeriodPresets.Quarter, OwnerPeriodPresets.Label(OwnerPeriodPresets.Quarter)), // 2026-12-25 (волна 2, п. 2)
                  })
             Add(_periods, text, _period == key, () => { _period = key; _ = LoadAsync(); });
         Add(_compares, Tr.T("Без сравнения", "Салыштырусуз", "No comparison", "Karşılaştırmasız", "Taqqoslashsiz"), _compare == CompareBase.None, () => { _compare = CompareBase.None; _ = LoadAsync(); });

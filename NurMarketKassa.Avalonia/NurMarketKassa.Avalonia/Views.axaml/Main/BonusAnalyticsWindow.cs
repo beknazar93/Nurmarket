@@ -107,6 +107,8 @@ public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh, IOwnerS
         return _period switch
         {
             "today" => (today, today),
+            // 2026-12-25 (сравнение с UMAG, волна 2, п. 2): готовые «Вчера» / «3 месяца» — общий набор OwnerPeriodPresets
+            OwnerPeriodPresets.Yesterday or OwnerPeriodPresets.Quarter => OwnerPeriodPresets.Bounds(_period, today),
             "week" => (PeriodRange.WeekFrom(today), today),
             "custom" => CustomRange(),
             _ => (PeriodRange.MonthFrom(today), today),
@@ -144,8 +146,10 @@ public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh, IOwnerS
         }
 
         Add("today", Tr.T("Сегодня", "Бүгүн", "Today", "Bugün", "Bugun"));
+        Add(OwnerPeriodPresets.Yesterday, OwnerPeriodPresets.Label(OwnerPeriodPresets.Yesterday)); // 2026-12-25 (волна 2, п. 2)
         Add("week", Tr.T("7 дней", "7 күн", "7 days", "7 gün", "7 kun"));
         Add("month", Tr.T("Этот месяц", "Бул ай", "This month", "Bu ay", "Shu oy"));
+        Add(OwnerPeriodPresets.Quarter, OwnerPeriodPresets.Label(OwnerPeriodPresets.Quarter));
         Add("custom", Tr.T("Свой период", "Өз мезгилим", "Custom period", "Özel dönem", "O'z davrim"));
         _customRow.IsVisible = _period == "custom";
         var (f, t) = Range();

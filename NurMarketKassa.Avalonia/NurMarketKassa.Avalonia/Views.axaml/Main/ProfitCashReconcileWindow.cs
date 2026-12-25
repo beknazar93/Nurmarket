@@ -162,6 +162,8 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
     {
         // 2026-12-24 (независимый аудит владельца №14, Б-4): «сегодня» по часам сервера (ServerClock), как «Финансы» и «Сводка», а не по часам ПК
         "today" => (ServerClock.Today, ServerClock.Today),
+        // 2026-12-25 (сравнение с UMAG, волна 2, п. 2): готовые «Вчера» / «3 месяца» — общий набор OwnerPeriodPresets
+        OwnerPeriodPresets.Yesterday => OwnerPeriodPresets.Bounds(OwnerPeriodPresets.Yesterday, ServerClock.Today),
         "week" => (PeriodRange.WeekFrom(ServerClock.Today), ServerClock.Today),
         "quarter" => (ServerClock.Today.AddMonths(-3).AddDays(1), ServerClock.Today),
         _ => (PeriodRange.MonthFrom(ServerClock.Today), ServerClock.Today),
@@ -184,6 +186,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
         }
 
         Add("today", Tr.T("Сегодня", "Бүгүн", "Today", "Bugün", "Bugun"));
+        Add(OwnerPeriodPresets.Yesterday, OwnerPeriodPresets.Label(OwnerPeriodPresets.Yesterday)); // 2026-12-25 (волна 2, п. 2)
         Add("week", Tr.T("7 дней", "7 күн", "7 days", "7 gün", "7 kun"));
         Add("month", Tr.T("Этот месяц", "Бул ай", "This month", "Bu ay", "Shu oy"));
         Add("quarter", Tr.T("3 месяца", "3 ай", "3 months", "3 ay", "3 oy"));

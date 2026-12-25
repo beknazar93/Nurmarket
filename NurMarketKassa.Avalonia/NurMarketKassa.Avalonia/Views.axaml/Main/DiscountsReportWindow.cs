@@ -180,6 +180,8 @@ public sealed class DiscountsReportWindow : Window, IOwnerSectionRefresh, IOwner
             "yesterday" => (today.AddDays(-1), today.AddDays(-1)),
             "week" => (PeriodRange.WeekFrom(today), today),
             "month" => (PeriodRange.MonthFrom(today), today),
+            // 2026-12-25 (сравнение с UMAG, волна 2, п. 2): готовые «Вчера» / «3 месяца» — общий набор OwnerPeriodPresets
+            OwnerPeriodPresets.Quarter => OwnerPeriodPresets.Bounds(OwnerPeriodPresets.Quarter, today),
             "custom" => _custom,
             _ => (today, today),
         };
@@ -195,6 +197,7 @@ public sealed class DiscountsReportWindow : Window, IOwnerSectionRefresh, IOwner
                      ("yesterday", Tr.T("Вчера", "Кечээ", "Yesterday", "Dün", "Kecha")),
                      ("week", Tr.T("7 дней", "7 күн", "7 days", "7 gün", "7 kun")),
                      ("month", Tr.T("Этот месяц", "Бул ай", "This month", "Bu ay", "Shu oy")),
+                     (OwnerPeriodPresets.Quarter, OwnerPeriodPresets.Label(OwnerPeriodPresets.Quarter)), // 2026-12-25 (волна 2, п. 2)
                      ("custom", Tr.T("Даты…", "Күндөр…", "Dates…", "Tarihler…", "Sanalar…")),
                  })
         {
