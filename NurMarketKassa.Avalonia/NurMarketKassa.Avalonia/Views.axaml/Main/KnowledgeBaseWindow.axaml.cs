@@ -462,6 +462,17 @@ public partial class KnowledgeBaseWindow : Window, IOwnerSection
     internal static bool IsAnimationFile(string file) =>
         file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".webp", StringComparison.OrdinalIgnoreCase);
 
+    private static Dictionary<string, bool>? _articleAnimations;
+
+    /// <summary>2026-12-25 (сравнение с UMAG, волна 2, п. 3): есть ли статья с таким id и есть ли в ней анимация (видеоурок) — для кнопки «?» разделов владельца.
+    /// null — статьи нет. Русская база (kb.json) читается один раз: id и снимки во всех языках одни.</summary>
+    public static bool? ArticleHasAnimation(string id)
+    {
+        _articleAnimations ??= ReadArticles("kb.json").GroupBy(a => a.Id)
+            .ToDictionary(g => g.Key, g => g.First().Images.Any(i => IsAnimationFile(i.File)), StringComparer.Ordinal);
+        return _articleAnimations.TryGetValue(id, out var anim) ? anim : null;
+    }
+
     /// <summary>Снимок окна с подписью. Нажатие — во всю ширину статьи и без ограничения высоты.
     /// GIF проигрывается по кругу, пока статья открыта.</summary>
     private Control? ImageBlock(KbImage image)

@@ -572,6 +572,7 @@ public partial class OwnerShellWindow : Window, IMainShell
         Title = Tr.T("NurCRM Владелец", "NurCRM Ээси", "NurCRM Owner", "NurCRM İşletme Sahibi", "NurCRM Egasi");
         // 2026-10-18, этап О2: подписи «NurMarket / Владелец» у логотипа в тёмной колонке нет — во всплывающей подсказке.
         ToolTip.SetTip(LogoImage, "NurCRM · " + Tr.T("Владелец", "Ээси", "Owner", "İşletme sahibi", "Egasi"));
+        UpdateSectionHelpButton(_activeSection); // 2026-12-25 (волна 2, п. 3): «?» есть и в «Сводке» с первого показа, подсказка — на текущем языке
 
         var company = CompanyInfoService.LastCompany;
         CompanyNameText.Text = string.IsNullOrWhiteSpace(company?.Name) ? "NurCRM" : company!.Name;

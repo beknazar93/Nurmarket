@@ -592,6 +592,7 @@ public partial class OwnerShellWindow
         Avalonia.Automation.AutomationProperties.SetName(_sectionExcelButton, Tr.T("Выгрузить в Excel", "Excel'ге чыгаруу", "Export to Excel", "Excel'e aktar", "Excel'ga chiqarish"));
         _sectionExcelButton.IsVisible = section?.Window is IOwnerSectionExcel;
         UpdateSectionRefreshButton(section);
+        UpdateSectionHelpButton(section); // 2026-12-25 (сравнение с UMAG, волна 2, п. 3): «?» — что здесь делать и видеоурок
     }
 
     // ------------------------------------------------------------------ «Обновить» раздела (2026-11-29, адаптация экранов, часть 2)
