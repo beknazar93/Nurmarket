@@ -331,8 +331,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         if (TrainingMode.IsActive || !NegativeStockPolicy.Enabled || !StockAvailabilityService.WouldGoNegative(vm.Id, qty, cart, additionalReserved: additionalReserved))
             return;
         PosLogger.Log($"CART: «{vm.Title}» ({vm.Id}) добавлен сверх остатка (на складе {StockAvailabilityService.GetWarehouseQuantity(vm.Id):0.###}, в чек {qty:0.###}) — продажа в минус разрешена настройкой.", "CART");
-        _prompts.ShowToast(Tr.T($"«{vm.Title}»: остаток будет в минусе.", $"«{vm.Title}»: калдык минуста болот.", $"“{vm.Title}”: stock will go negative.",
-            $"«{vm.Title}»: stok eksiye düşecek.", $"«{vm.Title}»: qoldiq minusda bo'ladi."));
+        _prompts.ShowToast(NegativeStockPolicy.OverStockAddedToast(vm.Title)); // 2026-12-25 (аудит кассы №16, п. 4): при PIN на минус — и что при оплате нужен PIN
     }
 
     /// <summary>2026-11-21: у товара нет цены продажи (<see cref="ZeroPriceGuard"/>). Кассир без права править карточки — сообщение и отказ. Владелец/администратор (или «Склад: редактирование») —
@@ -669,12 +668,12 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
                        $"Этикеткада сумма жок ({codeText} коддуу товар): баалар таразага жүктөлгөн эмес. Баасын таразага жүктөңүз («Таразага жөнөтүү») же таразада жана Жөндөөлөр → Таразалар → «Этикетка штрих-коду» ичинде «Код-Салмак» форматын тандаңыз.",
                        $"The label has no amount (item code {codeText}): prices are not loaded into the scale. Load the prices into the scale (“Send to scale”) or choose the “Code-Weight” format on the scale and in Settings → Scales → “Label barcode”.",
                        $"Etikette tutar yok (ürün kodu {codeText}): fiyatlar tartıya yüklenmemiş. Fiyatları tartıya yükleyin («Tartıya gönder») veya tartıda ve Ayarlar → Tartılar → «Etiket barkodu» içinde «Kod-Ağırlık» biçimini seçin.",
-                       $"Yorliqda summa yo‘q ({codeText} kodli tovar): narxlar taroziga yuklanmagan. Narxlarni taroziga yuklang («Taroziga yuborish») yoki tarozida va Sozlamalar → Tarozilar → «Yorliq shtrix-kodi» da «Kod-Vazn» formatini tanlang.")
+                       $"Yorliqda summa yo'q ({codeText} kodli mahsulot): narxlar taroziga yuklanmagan. Narxlarni taroziga yuklang («Taroziga yuborish») yoki tarozida va Sozlamalar → Tarozilar → «Yorliq shtrix-kodi» da «Kod-Vazn» formatini tanlang.")
                 : Tr.T($"Вес на этикетке равен нулю (товар с кодом {codeText}) — положите товар на весы и напечатайте этикетку заново.",
                        $"Этикеткадагы салмак нөл ({codeText} коддуу товар) — товарды таразага коюп, этикетканы кайра басыңыз.",
                        $"The weight on the label is zero (item code {codeText}) — put the product on the scale and print the label again.",
                        $"Etiketteki ağırlık sıfır (ürün kodu {codeText}) — ürünü tartıya koyup etiketi yeniden yazdırın.",
-                       $"Yorliqdagi vazn nol ({codeText} kodli tovar) — tovarni taroziga qo‘yib, yorliqni qayta chop eting."));
+                       $"Yorliqdagi vazn nol ({codeText} kodli mahsulot) — mahsulotni taroziga qo'yib, yorliqni qayta chop eting."));
             return;
         }
         var notFound = new PosConfirmDialog(

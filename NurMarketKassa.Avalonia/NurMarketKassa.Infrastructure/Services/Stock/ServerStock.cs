@@ -256,6 +256,11 @@ public static class ServerStock
     /// для этого аккаунта). Как <see cref="CarcassesSharedKnownOn"/>: не зависит от признаков политик. Не прочитаны / старый сервер / поля нет — false (как раньше).</summary>
     public static bool NegativeSalePinKnownOn => _policiesAccount == ServerCapabilities.AccountKey() && _policies is { NegativeSalePin: true };
 
+    /// <summary>2026-12-25 (аудит кассы №16, п. 5): признак negative_sale_pin у сервера есть, а settings/stock/ для этого аккаунта ещё не прочитаны (запуск, смена аккаунта, сбой чтения) —
+    /// неизвестно, требует ли магазин PIN. Признака нет — false (как раньше).</summary>
+    public static bool NegativeSalePinUnknown =>
+        ServerCapabilities.Has(ServerCapabilities.NegativeSalePin) && !(_policiesAccount == ServerCapabilities.AccountKey() && _policies is not null);
+
     /// <summary>Запросить settings/stock/ в фоне (не чаще раза в 5 минут); сбой — прежние данные.</summary>
     public static void RefreshPoliciesInBackground()
     {

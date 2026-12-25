@@ -22,6 +22,11 @@ public sealed class IrregularReceiptEntry
     /// <summary>2026-11-05 (сервер ceba67c, warning below_cost): чек из очереди проведён, но сервер предупредил — позиция продана ниже закупки. Справка для владельца, чек проведён.</summary>
     public const string SoldBelowCost = "sold_below_cost";
 
+    /// <summary>2026-12-25 (аудит кассы №16, п. 2, 3, 5): магазин требует PIN на продажу кассиром в минус (negative_sale_pin), а чек ушёл в очередь без связи с сервером
+    /// (срок ответа, 429, авария, автономно) при нехватке по остатку кассы — досылка с offline: true пройдёт без PIN. Справка владельцу, продажа не останавливается.
+    /// В окне «Некорректные чеки» — в группе «Не хватило остатка».</summary>
+    public const string SoldWithoutPin = "sold_without_pin";
+
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;

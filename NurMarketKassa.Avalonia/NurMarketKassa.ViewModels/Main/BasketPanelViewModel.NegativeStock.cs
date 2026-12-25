@@ -53,6 +53,24 @@ public sealed partial class BasketPanelViewModel
         return pinOk ? "PIN владельца или администратора" : null; // 2026-12-23 (аудит №6, Н-5): сервер принимает и PIN админа и не говорит, чей он
     }
 
+    /// <summary>2026-12-25 (аудит кассы №16, п. 6): PIN принят, а повтор с подтверждением сервер снова отклонил с pin_required (токен не пришёл, сброшен по сроку или смене кассира) —
+    /// кассир видел «не хватает товара», хотя PIN ввёл верно. Теперь отдельный текст «PIN принят, но сервер не принял подтверждение — повторите» и строка в журнал.
+    /// Другие исходы (успех, обычный отказ) не меняются.</summary>
+    public static PosCheckoutResult PinAcceptedButRefusedAgain(PosCheckoutResult result, string approver, bool hadPinToken)
+    {
+        if (result.IsSuccess || !result.InsufficientStock || !result.StockPinRequired)
+            return result;
+        PosLogger.Log($"PAY: после подтверждения ({approver}) сервер снова потребовал PIN на продажу в минус; токен подтверждения {(hadPinToken ? "был отправлен" : "не получен или сброшен")}. Чек остался в кассе.", "WARNING");
+        return PosCheckoutResult.InsufficientStockFailure(PinAcceptedButRefusedText(), result.InsufficientStockNote);
+    }
+
+    public static string PinAcceptedButRefusedText() =>
+        Tr.T("PIN принят, но сервер не принял подтверждение. Чек остался в кассе — нажмите «Оплатить» ещё раз и введите PIN заново.",
+            "PIN кабыл алынды, бирок сервер ырастоону кабыл алган жок. Чек кассада калды — «Төлөө» баскычын дагы басып, PIN кодду кайра киргизиңиз.",
+            "The PIN was accepted, but the server did not accept the confirmation. The receipt is kept in the till — press “Pay” again and re-enter the PIN.",
+            "PIN kabul edildi, ancak sunucu onayı kabul etmedi. Fiş kasada kaldı — «Öde»ye tekrar basın ve PIN'i yeniden girin.",
+            "PIN qabul qilindi, lekin server tasdiqni qabul qilmadi. Chek kassada qoldi — «To'lash» tugmasini yana bosing va PIN kodni qaytadan kiriting.");
+
     private static string CashierForJournal() =>
         !string.IsNullOrWhiteSpace(PosApp.CurrentUserDisplayName) ? PosApp.CurrentUserDisplayName! : PosApp.CurrentUserId ?? "?";
 

@@ -36,8 +36,10 @@ public static class CheckoutRetryPolicy
         !result.IsSuccess && result.InsufficientStock && result.StockPinRequired ? CheckoutRetryAction.AskSaleIntoMinus : CheckoutRetryAction.None;
 
     /// <summary>Путь 1: проверять ли хвост пачки перед отправкой быстрым путём (флаг ещё не стоит, «Продавать без остатка» выключена).</summary>
+    // 2026-12-25 (аудит кассы №16, п. 1): магазин требует PIN на продажу кассиром в минус (negative_sale_pin) — флаг за хвост пачки сервер без PIN не примет и потребует PIN владельца
+    // из-за округления. Кассиру хвост больше флагом не помечается: чек уходит как есть, дальше решает сервер (обычный отказ → окно PIN). Владелец/админ и магазины без настройки — как раньше.
     public static bool ShouldCheckPackTail(bool allowNegativeRequested, JsonObject body) =>
-        !allowNegativeRequested && !NegativeStockPolicy.Enabled && body[NegativeStockPolicy.BodyField] is null;
+        !allowNegativeRequested && !NegativeStockPolicy.Enabled && body[NegativeStockPolicy.BodyField] is null && !NegativeStockPolicy.CashierNeedsPin;
 }
 
 /// <summary>2026-12-24 (аудит кассы №11, п. 5): действие после отказа оплаты по остатку.</summary>

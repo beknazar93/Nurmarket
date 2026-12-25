@@ -274,7 +274,7 @@ public sealed partial class BasketPanelViewModel
                     $"{total:0.00} суммасындагы окуу сатуусу өттү. Акча жана товарлар эсепке алынган жок — чыныгы сатуу да ушундай өтөт.",
                     $"The training sale of {total:0.00} is done. Money and stock were not recorded — a real sale goes the same way.",
                     $"{total:0.00} tutarındaki eğitim satışı tamamlandı. Para ve stok kaydedilmedi — gerçek satış da böyle geçer.",
-                    $"{total:0.00} summalik o'quv sotuvi o'tdi. Pul va tovarlar hisobga olinmadi — haqiqiy sotuv ham shunday o'tadi.");
+                    $"{total:0.00} summalik o'quv sotuvi o'tdi. Pul va mahsulotlar hisobga olinmadi — haqiqiy sotuv ham shunday o'tadi.");
                 TrainingMode.NoteSaleDone();
             }).ConfigureAwait(false);
         }
@@ -783,6 +783,7 @@ public sealed partial class BasketPanelViewModel
                         await _checkoutUiFlow.ShowPaymentProcessingAsync(checkoutVm.EffectiveTotalDue, paymentWait.Snapshot).ConfigureAwait(false);
                         paymentStatusActive = true;
                     }
+                    var hadPinToken = !string.IsNullOrEmpty(OwnerPinConfirm.Current); // 2026-12-25 (аудит кассы №16, п. 6): для журнала, если сервер снова потребует PIN
                     try
                     {
                         result = await _checkout.CheckoutAsync(payRequest).ConfigureAwait(false);
@@ -791,6 +792,7 @@ public sealed partial class BasketPanelViewModel
                     {
                         OwnerPinConfirm.Clear(); // 2026-12-23 (#0019a): токен PIN не одноразовый (5 мин) — забываем сразу после повтора этого чека
                     }
+                    result = PinAcceptedButRefusedAgain(result, approver, hadPinToken); // 2026-12-25 (аудит кассы №16, п. 6)
                     if (result.IsSuccess)
                         _pendingInsufficientStockNotes.Add(SaleIntoMinusJournalNote(approver, shortage));
                 }

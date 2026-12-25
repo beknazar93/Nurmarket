@@ -1584,6 +1584,32 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         };
     }
 
+    /// <summary>2026-12-25 (аудит кассы №16, п. 2, 3, 5): запись «продано в минус без PIN» в «Некорректные чеки» — владелец видит, кто, когда и чего не хватало по остатку кассы.
+    /// Сбой записи — только журнал программы (продажа уже записана в очередь).</summary>
+    internal static void NoteSoldWithoutPin(string entryId, IReadOnlyList<string> shortage, double total, string cartJson, string? reason)
+    {
+        var list = string.Join(", ", shortage);
+        var known = ServerStock.NegativeSalePinKnownOn;
+        PosLogger.Log($"PAY: чек {entryId} кассира ушёл в очередь без проверки сервера при нехватке ({list}); " +
+                      (known ? "магазин требует PIN на продажу в минус" : "настройки склада ещё не прочитаны (PIN мог требоваться)") + " — запись в «Некорректные чеки».", "WARNING");
+        try
+        {
+            IrregularReceiptsStore.Append(new IrregularReceiptEntry
+            {
+                Tag = IrregularReceiptEntry.SoldWithoutPin,
+                CashierName = !string.IsNullOrWhiteSpace(PosApp.CurrentUserDisplayName) ? PosApp.CurrentUserDisplayName : PosApp.CurrentUserId,
+                Note = $"Продано в минус без PIN владельца: чек ушёл в очередь без связи с сервером ({(string.IsNullOrWhiteSpace(reason) ? "нет связи" : reason)})"
+                       + (known ? "" : ", настройки склада ещё не были прочитаны") + $"; по остатку кассы не хватает: {list}; чек {entryId}",
+                Total = total,
+                CartJson = string.IsNullOrWhiteSpace(cartJson) ? "{}" : cartJson,
+            });
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"PAY: запись «продано без PIN» в «Некорректные чеки» не удалась: {ex.Message}", "WARNING");
+        }
+    }
+
     private async Task<PosCheckoutResult> CompleteOfflineCheckoutAsync(
         PosCheckoutRequest request,
         string cartJsonSnapshot,
@@ -1633,6 +1659,11 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             RestoreCartAfterFailedCheckout(cartJsonSnapshot);
             return PosCheckoutResult.Failed(wrongDateText);
         }
+
+        // 2026-12-25 (аудит кассы №16, п. 2, 3, 5): магазин требует PIN на продажу кассиром в минус (или настройки ещё не прочитаны), а чек уходит в очередь мимо проверки сервера
+        // (нет связи, срок ответа, 429, авария, автономно) — досылка с offline: true пройдёт без PIN. Нехватка по остатку кассы считается ДО записи (запись уменьшает остаток),
+        // после записи — строка в «Некорректные чеки» для владельца. Продажа не останавливается. Фон сюда с нехваткой не попадает (BackgroundBlocker), настройки нет — пусто.
+        IReadOnlyList<string> soldWithoutPin = background ? [] : NegativeStockPolicy.ShortageSoldWithoutPin(cartJsonSnapshot, request.AllowNegativeStock);
 
         var isAutonomous = _autonomous.IsCurrentSessionAutonomous;
         var entry = new OfflineSaleEntry
@@ -1711,6 +1742,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             return PosCheckoutResult.Failed(PaymentErrorMessages.ForCashier(ex));
         }
         ApplyOfflineStockDecrement(cartJsonSnapshot);
+        if (soldWithoutPin.Count > 0)
+            NoteSoldWithoutPin(entry.Id, soldWithoutPin, total, cartJsonSnapshot, reason); // 2026-12-25 (аудит кассы №16, п. 2, 3, 5)
         SerialJournal.RecordSale(entry.Id, null, DateTime.Now, cartJsonSnapshot); // 2026-11-12 (ЭЛ2, «Электроника»): серийники офлайн-чека в журнал кассы
         if (isDebt)
             PosLogger.Log($"OFFLINE debt: чек {entry.Id} «в долг» без связи: клиент {entry.ClientId} ({entry.DebtClientName}), в долг {debtAmount:0.00} из {total:0.00}, " +

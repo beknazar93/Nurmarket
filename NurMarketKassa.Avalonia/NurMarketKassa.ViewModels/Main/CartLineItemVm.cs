@@ -74,7 +74,7 @@ public sealed class CartLineItemVm : ViewModelBase
         : Tr.T($"Туша №{CarcassNumber ?? CarcassId}", $"Союш №{CarcassNumber ?? CarcassId}", $"Carcass No. {CarcassNumber ?? CarcassId}", $"Karkas no. {CarcassNumber ?? CarcassId}", $"Tusha №{CarcassNumber ?? CarcassId}");
     // 2026-12-22 (аудит, удобство): без «FIFO»
     public string CarcassTooltip => Tr.T("Выбрать тушу, с которой списать товар (по умолчанию — самая старая, по очереди прихода)", "Товар кайсы союштан чыгарылаарын тандоо (демейки — эң эски, келген кезек боюнча)",
-        "Choose the carcass to write the goods off from (default — the oldest, in delivery order)", "Ürünün hangi karkastan düşeceğini seçin (varsayılan — en eski, giriş sırasıyla)", "Tovar qaysi tushadan chiqarilishini tanlang (odatda — eng eskisi, kirim navbati bo'yicha)");
+        "Choose the carcass to write the goods off from (default — the oldest, in delivery order)", "Ürünün hangi karkastan düşeceğini seçin (varsayılan — en eski, giriş sırasıyla)", "Mahsulot qaysi tushadan chiqarilishini tanlang (odatda — eng eskisi, kirim navbati bo'yicha)");
 
     /// <summary>2026-11-21 («Базар», модуль «Цена по количеству»): «Опт от 10 — 450» — по какой ступени стоит цена строки; пусто — обычная цена.</summary>
     public string PriceNote { get; init; } = "";

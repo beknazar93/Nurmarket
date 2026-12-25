@@ -27,6 +27,47 @@ public static class NegativeStockPolicy
     /// прошла бы без PIN). Добавление товара в чек (<see cref="CanAdd"/>, <see cref="LineLimit"/>) от этого не меняется.</summary>
     public static bool EnabledWithoutPin => Enabled && !CashierNeedsPin;
 
+    /// <summary>2026-12-25 (аудит кассы №16, п. 5): кассиру МОЖЕТ понадобиться PIN — настройка известна и включена, ИЛИ признак negative_sale_pin у сервера есть, а settings/stock/
+    /// ещё не прочитаны (запуск, смена аккаунта, сбой чтения). Только для осторожных решений без окон: фон при возможной нехватке и запись «продано без PIN» в журнал владельца.
+    /// Окно PIN по-прежнему — только когда сервер ответил pin_required (<see cref="CashierNeedsPin"/>). Признака нет / владелец или админ — как <see cref="CashierNeedsPin"/>.</summary>
+    public static bool CashierMayNeedPin =>
+        (ServerStock.NegativeSalePinKnownOn || ServerStock.NegativeSalePinUnknown) && !EmployeeAccessGate.CurrentUserIsOwnerOrAdmin();
+
+    /// <summary>2026-12-25 (аудит кассы №16, п. 5): как <see cref="EnabledWithoutPin"/>, но для решения «фон или ждать сервер»: пока настройки не прочитаны — осторожно (ждать сервер).</summary>
+    public static bool EnabledWithoutPinForBackground => Enabled && !CashierMayNeedPin;
+
+    /// <summary>2026-12-25 (аудит кассы №16, п. 2, 3, 5): чек кассира уходит в очередь без проверки остатка сервером (нет связи, срок ответа, 429, авария, автономно) — досылка
+    /// с offline: true пройдёт и без PIN. Если кассиру может понадобиться PIN и подтверждения на этот чек не было, — что по местному остатку не хватает (иначе пусто).
+    /// Продажу это не останавливает: список нужен для записи в «Некорректные чеки», чтобы владелец увидел продажу в минус без PIN.</summary>
+    public static IReadOnlyList<string> ShortageSoldWithoutPin(string? cartJson, bool allowNegativeStock)
+    {
+        if (allowNegativeStock || !CashierMayNeedPin)
+            return [];
+        try
+        {
+            var body = QuickCheckoutBody.TryBuild(cartJson, "cash", "0", null, null, PosApp.ActiveShiftId, null, false, null, false, out _);
+            return body is null ? [] : LocalShortage(body);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Склад: нехватка для журнала «продано без PIN» не посчитана: {ex.Message}", "WARNING");
+            return [];
+        }
+    }
+
+    /// <summary>Плашка «товар добавлен сверх остатка» (окно кассы). 2026-12-25 (аудит кассы №16, п. 4): магазин требует PIN на продажу кассиром в минус — сразу сказать,
+    /// что при оплате понадобится PIN владельца или администратора (раньше кассир узнавал об этом только у кассы с покупателем). Иначе — текст как раньше.</summary>
+    public static string OverStockAddedToast(string? title)
+    {
+        var text = Tr.T($"«{title}»: остаток будет в минусе.", $"«{title}»: калдык минуста болот.", $"“{title}”: stock will go negative.",
+            $"«{title}»: stok eksiye düşecek.", $"«{title}»: qoldiq minusda bo'ladi.");
+        if (!CashierNeedsPin)
+            return text;
+        return text + " " + Tr.T("При оплате понадобится PIN владельца или администратора.", "Төлөөдө ээсинин же администратордун PIN коду керек болот.",
+            "Payment will need the owner's or administrator's PIN.", "Ödemede sahibin veya yöneticinin PIN'i gerekecek.",
+            "To'lovda egasi yoki administrator PIN kodi kerak bo'ladi.");
+    }
+
     /// <summary>Хватает ли остатка: <paramref name="available"/> — свободно к добавлению (склад − резервы − уже в чеке). Услуге остаток не нужен.
     /// 2026-12-22 (В-1): <paramref name="pieceOption"/> — упаковка товара «поштучно из упаковки»: допуск полштуки (см. <see cref="Tolerance"/>).</summary>
     public static bool HasStock(double available, double qtyToAdd, bool isService, Models.Pos.ProductPackageOption? pieceOption = null) =>

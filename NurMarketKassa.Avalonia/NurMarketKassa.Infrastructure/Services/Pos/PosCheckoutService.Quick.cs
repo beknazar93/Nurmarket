@@ -826,7 +826,8 @@ public sealed partial class PosCheckoutService
         // с запасом (не туша, не комплект, не весовой с неизвестным остатком) — чек уходит в фон как обычно (NegativeStockPolicy.WhyWaitForServerStock).
         // 2026-12-25 (ответ бэкенда #0019a, negative_sale_pin): магазин требует PIN на продажу кассиром в минус — для этого решения настройка считается выключенной
         // (досылка с offline: true прошла бы без PIN). Владелец/админ и магазины без настройки — как было.
-        if (!NegativeStockPolicy.EnabledWithoutPin && NegativeStockPolicy.WhyWaitForServerStock(body) is { } stockWait)
+        // 2026-12-25 (аудит кассы №16, п. 5): и пока settings/stock/ не прочитаны при признаке negative_sale_pin — осторожно, ждём сервер (EnabledWithoutPinForBackground).
+        if (!NegativeStockPolicy.EnabledWithoutPinForBackground && NegativeStockPolicy.WhyWaitForServerStock(body) is { } stockWait)
             return (NegativeStockPolicy.Enabled ? "продажа в минус только по PIN владельца" : "«Продавать без остатка» выключена") + " — остаток проверяет сервер до приёма денег (" + stockWait + ")";
         if (_autonomous.IsCurrentSessionAutonomous || ServerOutageMonitor.IsOutage || OfflineModeHelper.SellLocally)
             return "автономно/авария — офлайн-путь";
