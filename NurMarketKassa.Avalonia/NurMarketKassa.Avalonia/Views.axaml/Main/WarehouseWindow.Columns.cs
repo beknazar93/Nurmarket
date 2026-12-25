@@ -24,7 +24,13 @@ public partial class WarehouseWindow
                 "Ürün listesinin sütunlarını seç", "Mahsulotlar ro'yxati ustunlarini tanlash"),
             () => ProductsColumnsKey,
             HideableProductColumns,
-            ApplyProductColumns);
+            () =>
+            {
+                ApplyProductColumns();
+                FitProductsGrid(ProductsGrid.Bounds.Width); // 2026-12-26: узость пересчитывается по видимым колонкам
+            },
+            // 2026-12-26 (аудит владельца): в узкой таблице «Код / штрихкод» прячется сам — его галочка недоступна, с причиной.
+            key => key == "CodeDisplay" && ProductsGrid.Classes.Contains("row-compact") ? OwnerColumnsMenu.NoRoomText : null);
         button.Margin = new Thickness(0, 0, 0, 6);
         button.IsVisible = ViewTilesRadio.IsChecked != true;
         ViewListRadio.IsCheckedChanged += (_, _) => button.IsVisible = ViewTilesRadio.IsChecked != true;
@@ -51,6 +57,23 @@ public partial class WarehouseWindow
             };
             yield return (key, title);
         }
+    }
+
+    /// <summary>2026-12-26 (аудит владельца: «узкая» считалась вместе со скрытыми колонками — спрятанные «Цена»/«Остаток» всё равно отнимали место у названия):
+    /// колонка входит в расчёт ширины, если её не спрятали владелец, слепая ревизия или права. «Код» в узкой таблице прячется самим расчётом —
+    /// он по-прежнему входит, иначе таблица прыгала бы туда-обратно.</summary>
+    private bool ProductColumnTakesRoom(DataGridColumn column)
+    {
+        if (column.SortMemberPath is not { Length: > 0 } key || column.Width.IsStar)
+            return column.IsVisible;
+        if (OwnerColumnsMenu.IsHidden(ProductsColumnsKey, column))
+            return false;
+        return key switch
+        {
+            "Quantity" => !RevisionStockHidden,
+            "PurchasePrice" => RevisionShowPurchase,
+            _ => true,
+        };
     }
 
     /// <summary>Видимость колонок таблицы товаров: выбор владельца + правила окна (узко, слепая ревизия, права).</summary>

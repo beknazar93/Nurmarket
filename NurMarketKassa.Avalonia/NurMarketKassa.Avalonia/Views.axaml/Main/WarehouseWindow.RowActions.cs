@@ -52,16 +52,23 @@ public partial class WarehouseWindow
     private const string IconDelete = "M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z";
 
     /// <summary>Узкая таблица — только значки (подписи прячет стиль DataGrid.row-compact), колонка уже.</summary>
-    private void ProductsGrid_SizeChanged(object? sender, SizeChangedEventArgs e)
+    private void ProductsGrid_SizeChanged(object? sender, SizeChangedEventArgs e) => FitProductsGrid(e.NewSize.Width);
+
+    /// <summary>2026-12-26 (аудит владельца): расчёт «узкой» таблицы вынесен — его повторяет и «Колонки ▾» (спрятали «Цену» — названию шире без смены размера окна).</summary>
+    private void FitProductsGrid(double gridWidth)
     {
         var columns = ProductsGrid.Columns;
-        if (columns.Count < 2 || e.NewSize.Width <= 0)
+        if (columns.Count < 2 || gridWidth <= 0)
             return;
         double others = 0;
         for (var i = 1; i < columns.Count - 1; i++)
+        {
+            if (!ProductColumnTakesRoom(columns[i]))
+                continue; // 2026-12-26 (аудит владельца): спрятанная колонка места не занимает
             others += columns[i].Width.IsAbsolute ? columns[i].Width.Value : columns[i].ActualWidth;
+        }
         // 32 — рамка таблицы, полоса прокрутки и поля строк.
-        var compact = e.NewSize.Width < NameMinWidth + others + RowActionsWideWidth + 32;
+        var compact = gridWidth < NameMinWidth + others + RowActionsWideWidth + 32;
         ProductsGrid.Classes.Set("row-compact", compact);
         SyncProductsEmpty(); // 2026-11-19: вид пустого состояния зависит от высоты таблицы
         columns[0].MinWidth = compact ? NameMinWidthCompact : NameMinWidth;

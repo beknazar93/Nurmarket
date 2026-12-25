@@ -67,6 +67,20 @@ public sealed class OwnerUx2ColumnsPeriodsUiTests
             var panel = (StackPanel)((ScrollViewer)flyout.Content!).Content!;
             var boxes = panel.Children.OfType<CheckBox>().ToList();
             boxes.Should().HaveCountGreaterThanOrEqualTo(3, "код, цена, остаток (+ себестоимость по правам)");
+            // 2026-12-26 (аудит владельца): в узкой таблице «Код / штрихкод» не помещается — его пункт недоступен, причина в надписи.
+            var code = boxes.Single(b => Equals(b.Tag, "CodeDisplay"));
+            if (grid.Classes.Contains("row-compact"))
+            {
+                code.IsEnabled.Should().BeFalse(tag + " «Код» не помещается");
+                ((string)code.Content!).Should().Contain(OwnerColumnsMenu.NoRoomText, tag);
+                grid.Columns.Single(c => c.SortMemberPath == "CodeDisplay").IsVisible.Should().BeFalse(tag);
+            }
+            else
+            {
+                code.IsEnabled.Should().BeTrue(tag);
+            }
+            if (w <= 1024)
+                grid.Classes.Contains("row-compact").Should().BeTrue("на 1024 таблица узкая " + tag);
             var box = boxes.Single(b => Equals(b.Tag, "PriceValue"));
             box.IsChecked = false;
             UiShot.Settle(6);
