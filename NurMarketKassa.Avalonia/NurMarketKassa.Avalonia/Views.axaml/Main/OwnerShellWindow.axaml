@@ -1291,6 +1291,12 @@
                             </DockPanel>
                         </Border>
 
+                        <!-- 2026-12-25 (сравнение с UMAG, волна 2, п. 1): плитка «Кассы» — сколько на связи из всех и у скольких старая версия;
+                             нажатие — раздел «Кассы магазина». Заполняется в OwnerShellWindow.Devices.cs; сервер без адреса (404) или нет прав (403) — плитки нет. -->
+                        <Border Classes="card" x:Name="DevicesCard" Padding="20,16,20,14" VerticalAlignment="Top" IsVisible="False" Cursor="Hand">
+                            <StackPanel x:Name="DevicesHost" Spacing="6"/>
+                        </Border>
+
                         <!-- 2026-10-05, ТЗ часть 7, п. 2.5: план продаж на месяц (сервер выложил sales-targets 05.10).
                              Заполняется в OwnerShellWindow.SalesPlan.cs; у сервера без адреса карточки нет. -->
                         <Border Classes="card" x:Name="SalesPlanCard" Padding="20,16,20,14" VerticalAlignment="Top" IsVisible="False">
