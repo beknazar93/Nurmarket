@@ -72,6 +72,7 @@ public static class AdvisorSections
         ["analytics"] = new("Аналитика: выручка и оплаты, товары, сезонность, склад, залежавшиеся товары и предложения акций.", Analytics, "read.analytics", "analytics", "Аналитик"),
         ["abc"] = new("ABC-анализ: какие товары приносят больше всего денег (группы A, B, C).", Analytics, "read.analytics", "abc"),
         ["profitcash"] = new("Прибыль и деньги: прибыль (P&L), движение денег, сверка отчётов.", Analytics, "read.analytics", "summary"),
+        ["cashtransfers"] = new("Переводы между кассами и в сейф (модуль «Касса Плюс»): история, новый перевод, отмена; только владелец и админ.", SettingsRight, null, null), // 2026-12-26
         ["investments"] = new("Инвестиции и окупаемость: вложения в магазин, инвесторы, выплаты, срок окупаемости.", SettingsRight, null, null),
         ["losssales"] = new("Продажи в убыток: чеки, где цена со скидкой ниже закупки.", Analytics, "read.analytics", "analytics"),
         ["cashcontrol"] = new("Контроль кассы (платный модуль «ИИ-контроль кассы»): светофор по кассирам, необычные возвраты, скидки и удаления, сводка за вчера.", SettingsRight, null, null), // 2026-12-18

@@ -201,6 +201,9 @@ public static class AdvisorNavRouter
             "abc|авс|abc анализ|авс анализ|abc analizi|abc tahlil|abc analysis|abc-анализ"),
         S("profitcash", "profitcash", "Прибыль и деньги", "Пайда жана акча", "Profit & cash", "Kâr ve nakit", "Foyda va pul",
             "прибыль и деньги|прибыль|прибыли|доход|доходы|деньги|движение денег|пайда жана акча|пайда|киреше|акча|profit and cash|profit|income|cash flow|cash|kar ve nakit|kar|nakit|foyda va pul|foyda|pul"),
+        // 2026-12-26: «Переводы между кассами» (модуль «Касса Плюс») — пункт меню владельца должен быть и в словаре советника (тест реестра).
+        S("cashtransfers", "cashtransfers", "Переводы между кассами", "Кассалар ортосундагы которуулар", "Transfers between cash desks", "Kasalar arası transferler", "Kassalar orasidagi o'tkazmalar",
+            "переводы между кассами|переводы|перевод в сейф|сейф|перевод денег|кассалар ортосундагы которуулар|которуулар|transfers between tills|transfers between cash desks|cash transfers|transfer|safe|kasalar arasi transferler|transfer|kassalar orasidagi o'tkazmalar|o'tkazma|seyf"),
         S("investments", "investments", "Инвестиции и окупаемость", "Инвестициялар жана кайтарым", "Investments and payback", "Yatırımlar ve geri dönüş", "Investitsiyalar va o'zini oqlash",
             "инвестиции|инвестиций|окупаемость|окупаемости|вложения|инвесторы|инвестициялар|investments|investment|payback|yatirimlar|geri donus|investitsiyalar"),
         S("bonusanalytics", "bonusanalytics", "Бонусы", "Бонустар", "Bonuses", "Bonuslar", "Bonuslar",
