@@ -84,7 +84,7 @@ public static class DrawerBreakdownBuilder
         // 2026-10-23 (аудит, круг 8, В-7): строка «Корректировка» — только если |остаток| ≥ 0,01 (копеечный хвост округления не показываем).
         if (Math.Abs(rest) >= 0.01m)
             Row(restLabel ?? Tr.T("Корректировка по данным сервера (возврат/предоплата)", "Сервер маалыматы боюнча оңдоо (кайтаруу/алдын ала төлөм)", "Adjustment from server data (return/prepayment)",
-                    "Sunucu verisine göre düzeltme (iade/ön ödeme)", "Server ma'lumoti bo'yicha tuzatish (qaytarish/oldindan to'lov)"),
+                    "Sunucu verisine göre düzeltme (iade/ön ödeme)", "Server ma'lumotlari bo'yicha tuzatish (qaytarish/oldindan to'lov)"),
                 Math.Abs(rest), rest > 0m ? "+" : "−", tip: Tr.T(
                     "Сервер учёл в сумме по системе то, чего нет в строках выше: возвращённую продажу, предоплаты по долгам, возврат безналом. Ящик под эту строку не подгоняйте — пересчитайте наличные.",
                     "Сервер система боюнча суммага жогорудагы саптарда жок нерселерди эске алды: кайтарылган сатуу, карыздын алдын ала төлөмдөрү, накталайсыз кайтаруу. Кутуну бул сапка тууралабаңыз — накталайды кайра санаңыз.",

@@ -148,7 +148,7 @@ public partial class ProductEditDialog
                 "Бул номер каталогуңузда бар — кайталабоо үчүн ошол товарды ачыңыз. «Коюу» аталышын, маркасын, OEM, кросс-номерлерди жана «ылайыктуу» дегенди алат (абалы башка ошол эле тетик үчүн).",
                 "This number is already in your catalog — to avoid a duplicate, open that product. “Fill in” takes the name, brand, OEM, cross numbers and “fits” (for the same part in another condition).",
                 "Bu numara kataloğunuzda zaten var — kopya olmasın diye o ürünü açın. «Uygula» adı, markayı, OEM, çapraz numaraları ve «uyumlu» bilgisini alır (aynı parçanın başka durumu için).",
-                "Bu raqam katalogingizda bor — takrorlanmasligi uchun o mahsulotni oching. «Qo'yish» nomi, brendi, OEM, kross-raqamlar va «mos keladi»ni oladi (xuddi shu detalning boshqa holati uchun).")
+                "Bu raqam katalogingizda bor — takrorlanmasligi uchun bu mahsulotni oching. «Qo'yish» nomi, brendi, OEM, kross-raqamlar va «mos keladi»ni oladi (xuddi shu detalning boshqa holati uchun).")
             : Tr.T("Аналог по номеру. «Подставить» возьмёт название, OEM, кросс-номера и «подходит к»; марку не трогает — у аналога она своя.",
                 "Номер боюнча аналог. «Коюу» аталышын, OEM, кросс-номерлерди жана «ылайыктуу» дегенди алат; маркага тийбейт — аналогдун өз маркасы бар.",
                 "An analogue by number. “Fill in” takes the name, OEM, cross numbers and “fits”; the brand is left alone — the analogue has its own.",

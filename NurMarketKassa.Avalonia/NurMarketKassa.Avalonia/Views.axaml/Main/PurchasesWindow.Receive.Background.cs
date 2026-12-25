@@ -122,7 +122,7 @@ public partial class PurchasesWindow
                    + (extra.Length > 0 ? "\n" + extra : "")
                    + (job.Errors.Count > 0 ? "\n" + string.Join("\n", job.Errors.Take(4)) : "");
         return "⚠ " + T("Приход не оприходован — откройте «Приходы в фоне»", "Кирүү кабыл алынган жок — «Фондогу кирүүлөрдү» ачыңыз", "The delivery wasn't posted — open “Background receipts”",
-                   "Mal kabul işlenmedi — «Arka plandaki girişler»i açın", "Kirim o'tkazilmadi — «Fondagi kirimlar»ni oching")
+                   "Mal kabul işlenmedi — «Arka plandaki girişler»i açın", "Kirim o'tkazilmadi — «Fonda kirim qilish»ni oching")
                + (job.LastError is { Length: > 0 } err ? ": " + err : "");
     }
 

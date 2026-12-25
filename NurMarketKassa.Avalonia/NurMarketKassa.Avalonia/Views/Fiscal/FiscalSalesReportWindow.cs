@@ -206,9 +206,9 @@ public sealed class FiscalSalesReportWindow : Window, IOwnerSectionRefresh, IOwn
                 $"Фискалдык чексиз сатуулар: {_serverCount}, {PeriodRange.Label(_range.From, _range.To)}.",
                 $"Sales without a fiscal receipt: {_serverCount} for {PeriodRange.Label(_range.From, _range.To)}.",
                 $"Mali fişsiz satış: {_serverCount}, {PeriodRange.Label(_range.From, _range.To)}.",
-                $"Fiskal chekisiz sotuv: {_serverCount}, {PeriodRange.Label(_range.From, _range.To)}.")
+                $"Fiskal chekisiz sotuvlar: {_serverCount} ta, {PeriodRange.Label(_range.From, _range.To)}.")
             + (_truncated ? Tr.T($" Показаны первые {_rows.Count} — выберите период короче.", $" Биринчи {_rows.Count} көрсөтүлдү — мезгилди кыскартыңыз.", $" The first {_rows.Count} are shown — choose a shorter period.",
-                $" İlk {_rows.Count} gösterildi — daha kısa bir dönem seçin.", $" Dastlabki {_rows.Count} ko'rsatildi — qisqaroq davr tanlang.") : "");
+                $" İlk {_rows.Count} gösterildi — daha kısa bir dönem seçin.", $" Dastlabki {_rows.Count} tasi ko'rsatildi — qisqaroq davr tanlang.") : "");
         if (_rows.Count == 0)
         {
             _pager.IsVisible = false;

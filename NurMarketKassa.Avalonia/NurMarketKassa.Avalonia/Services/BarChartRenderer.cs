@@ -498,7 +498,7 @@ public static class BarChartRenderer
         {
             container.Children.Add(new TextBlock
             {
-                Text = Tr.T("Нет продаж за выбранный период", "Тандалган мезгилде сатуу жок", "No sales in the selected period", "Seçilen dönemde satış yok", "Tanlangan davrda sotuv yo'q"),
+                Text = Tr.T("Нет продаж за выбранный период", "Тандалган мезгилде сатуу жок", "No sales in the selected period", "Seçilen dönemde satış yok", "Tanlangan davrda sotuvlar yo'q"),
                 FontSize = 12,
                 Foreground = ThemeInk.Soft,
             });
@@ -705,7 +705,7 @@ public static class BarChartRenderer
         {
             container.Children.Add(new TextBlock
             {
-                Text = Tr.T("Нет продаж за выбранный период", "Тандалган мезгилде сатуу жок", "No sales in the selected period", "Seçilen dönemde satış yok", "Tanlangan davrda sotuv yo'q"),
+                Text = Tr.T("Нет продаж за выбранный период", "Тандалган мезгилде сатуу жок", "No sales in the selected period", "Seçilen dönemde satış yok", "Tanlangan davrda sotuvlar yo'q"),
                 FontSize = 12,
                 Foreground = ThemeInk.Soft,
             });
@@ -849,7 +849,7 @@ public static class BarChartRenderer
 
         AddLegend(ColorValue, valueTitle);
         AddLegend(ColorCumulative, Tr.T("Накопленная доля", "Топтолгон үлүш", "Cumulative share", "Kümülatif pay", "To'plangan ulush"));
-        AddLegend(ColorThreshold, Tr.T("Порог 80 %", "Босого 80 %", "80% threshold", "Eşik %80", "80 % chegarasi"));
+        AddLegend(ColorThreshold, Tr.T("Порог 80 %", "Босого 80 %", "80% threshold", "Eşik %80", "80% chegarasi"));
         container.Children.Add(legend);
     }
 

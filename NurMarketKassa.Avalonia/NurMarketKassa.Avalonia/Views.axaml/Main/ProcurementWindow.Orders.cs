@@ -115,7 +115,7 @@ public sealed partial class ProcurementWindow
             {
                 if (!await _confirm(T("Отменить заказ?", "Заказды жокко чыгарабызбы?", "Cancel the order?", "Sipariş iptal edilsin mi?", "Buyurtma bekor qilinsinmi?"),
                         T($"Заказ {order.Number} будет отмечен «Отменён», товар из него перестанет считаться «в пути».", $"{order.Number} заказы «Жокко чыгарылды» деп белгиленет, андагы товар «жолдо» болуп саналбайт.",
-                            $"Order {order.Number} will be marked “Cancelled” and its goods will no longer count as “in transit”.", $"{order.Number} siparişi «İptal edildi» olarak işaretlenir, içindeki ürünler «yolda» sayılmaz.", $"{order.Number} buyurtma «Bekor qilindi» deb belgilanadi, undagi tovar «yo'lda» hisoblanmaydi.")).ConfigureAwait(true))
+                            $"Order {order.Number} will be marked “Cancelled” and its goods will no longer count as “in transit”.", $"{order.Number} siparişi «İptal edildi» olarak işaretlenir, içindeki ürünler «yolda» sayılmaz.", $"{order.Number} buyurtma «Bekor qilindi» deb belgilanadi, undagi mahsulot «yo'lda» hisoblanmaydi.")).ConfigureAwait(true))
                     return;
                 PurchasesStore.SetOrderStatus(order.Id, "cancelled");
                 ProcurementDataLoader.Invalidate();
@@ -486,7 +486,7 @@ public sealed partial class ProcurementWindow
         var question = T($"Отправить заказ на {sum} поставщику «{s.Supplier.Name}»?", $"«{s.Supplier.Name}» жеткирүүчүсүнө {sum} заказ жөнөтөбүзбү?", $"Send an order for {sum} to the supplier “{s.Supplier.Name}”?",
             $"«{s.Supplier.Name}» tedarikçisine {sum} tutarında sipariş gönderilsin mi?", $"«{s.Supplier.Name}» yetkazib beruvchisiga {sum} lik buyurtma yuborilsinmi?");
         var hint = T("Откроется WhatsApp с готовым текстом — отправляете вы сами. Заказ отметится «Отправлен», а товар из него будет считаться «в пути».", "WhatsApp даяр текст менен ачылат — жөнөтүүнү өзүңүз жасайсыз. Заказ «Жөнөтүлдү» деп белгиленет, андагы товар «жолдо» деп эсептелет.",
-            "WhatsApp opens with a ready text — you send it yourself. The order is marked “Sent” and its goods count as “in transit”.", "WhatsApp hazır metinle açılır — göndermeyi siz yaparsınız. Sipariş «Gönderildi» olur, ürünler «yolda» sayılır.", "WhatsApp tayyor matn bilan ochiladi — yuborishni o'zingiz qilasiz. Buyurtma «Yuborildi» deb belgilanadi, undagi tovar «yo'lda» hisoblanadi.");
+            "WhatsApp opens with a ready text — you send it yourself. The order is marked “Sent” and its goods count as “in transit”.", "WhatsApp hazır metinle açılır — göndermeyi siz yaparsınız. Sipariş «Gönderildi» olur, ürünler «yolda» sayılır.", "WhatsApp tayyor matn bilan ochiladi — yuborishni o'zingiz qilasiz. Buyurtma «Yuborildi» deb belgilanadi, undagi mahsulot «yo'lda» hisoblanadi.");
         if (!await _confirm(T("Отправить заказ?", "Заказды жөнөтөбүзбү?", "Send the order?", "Sipariş gönderilsin mi?", "Buyurtma yuborilsinmi?"), question + "\n\n" + hint).ConfigureAwait(true))
             return;
         if (SaveDraft(r) is not { } order)

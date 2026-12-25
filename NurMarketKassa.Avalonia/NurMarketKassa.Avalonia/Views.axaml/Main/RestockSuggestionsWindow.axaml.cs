@@ -207,7 +207,7 @@ public partial class RestockSuggestionsWindow : Window, IOwnerSection
         $"Алгач эртерээк бүтө турганы. «Канча буйрутма берүү» — калдыкты эсепке алып, {_coverDays} күндүк сатууга жетиштүү болушу үчүн. «Сунушталган буйрутмада» эсеп жеткирүүчү боюнча камдык запас менен жүрөт — сандар айырмалуу болушу мүмкүн.",
         $"What runs out first comes first. «How much to order» covers {_coverDays} days of sales, counting current stock. «Recommended order» calculates per supplier with a safety stock — numbers may differ.",
         $"Önce en erken bitecek olanlar. «Ne kadar sipariş» — mevcut stok dahil {_coverDays} günlük satışa yetecek miktar. «Önerilen sipariş» tedarikçi bazında güvenlik stoğuyla hesaplar — sayılar farklı olabilir.",
-        $"Avval tezroq tugaydiganlari. «Qancha buyurtma qilish» — qoldiqni hisobga olib, {_coverDays} kunlik sotuvga yetadigan miqdor. «Tavsiya etilgan buyurtma»da hisob yetkazib beruvchi bo‘yicha va xavfsizlik zaxirasi bilan — raqamlar farq qilishi mumkin.");
+        $"Avval tezroq tugaydiganlari. «Qancha buyurtma qilish» — qoldiqni hisobga olib, {_coverDays} kunlik sotuvga yetadigan miqdor. «Tavsiya etilgan buyurtma»da hisob yetkazib beruvchi bo'yicha va xavfsizlik zaxirasi bilan — raqamlar farq qilishi mumkin.");
 
     private void ReorderSearch_TextChanged(object? sender, TextChangedEventArgs e) => ApplyReorderFilter();
 

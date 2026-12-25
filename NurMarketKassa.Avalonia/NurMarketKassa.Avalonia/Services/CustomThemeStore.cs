@@ -266,7 +266,7 @@ public static class CustomThemeStore
                 $"Өз темалар файлы бузулган. Темалар акыркы көчүрмөдөн калыбына келтирилди ({restored.Count}); бузулган файл custom-themes.json.bad деп жанына сакталды.",
                 $"The custom themes file was damaged. Themes were restored from the last backup ({restored.Count}); the damaged file is kept next to it as custom-themes.json.bad.",
                 $"Özel temalar dosyası bozulmuş. Temalar son yedekten geri yüklendi ({restored.Count}); bozuk dosya yanına custom-themes.json.bad olarak kaydedildi.",
-                $"O'z mavzulari fayli buzilgan. Mavzular oxirgi nusxadan tiklandi ({restored.Count}); buzilgan fayl yoniga custom-themes.json.bad nomi bilan saqlandi.")
+                $"O'z mavzularingiz fayli shikastlangan. Mavzular oxirgi nusxadan tiklandi ({restored.Count}); buzilgan fayl yonida custom-themes.json.bad sifatida saqlandi.")
             : Tr.T("Файл своих тем был повреждён и не читается. Его копия сохранена рядом как custom-themes.json.bad — пришлите её в поддержку, темы можно вернуть.",
                 "Өз темалар файлы бузулган жана окулбайт. Анын көчүрмөсү custom-themes.json.bad деп жанына сакталды — колдоого жөнөтүңүз, темаларды кайтарууга болот.",
                 "The custom themes file was damaged and cannot be read. A copy is kept next to it as custom-themes.json.bad — send it to support, the themes can be recovered.",

@@ -145,7 +145,7 @@ public sealed class SunmiLcdSettingsCard : Border
         string brush;
         if (!SunmiLcdService.IsEnabled)
         {
-            text = T("○ Встроенный экран покупателя Sunmi — выключен", "○ Sunmi камтылган экраны — өчүрүлгөн", "○ Built-in Sunmi screen — off", "○ Sunmi dahili ekranı — kapalı", "○ Sunmi o'rnatilgan ekrani — o'chirilgan");
+            text = T("○ Встроенный экран покупателя Sunmi — выключен", "○ Sunmi камтылган экраны — өчүрүлгөн", "○ Built-in Sunmi screen — off", "○ Sunmi dahili ekranı — kapalı", "○ Sunmi o'rnatilgan xaridor ekrani — o'chirilgan");
             brush = "BrushTextSoft";
         }
         else if (SunmiLcdService.LastShowOk is { } ok)

@@ -90,7 +90,7 @@ public partial class ScalesPluWindow
         {
             StatusText.Text = notes.Count > 0
                 ? Tr.T("Не отправлено — исправьте: ", "Жөнөтүлгөн жок — оңдоңуз: ", "Not sent — fix: ", "Gönderilmedi — düzeltin: ", "Yuborilmadi — tuzating: ") + string.Join(" · ", notes.Take(3)) + (notes.Count > 3 ? $" (+{notes.Count - 3})" : "")
-                : Tr.T("Нечего отправлять — отметьте весовые товары.", "Жөнөтө турган эч нерсе жок — салмактуу товарларды белгилеңиз.", "Nothing to send — tick weighed goods.", "Gönderilecek bir şey yok — tartılı ürünleri işaretleyin.", "Yuboradigan narsa yo‘q — vaznli tovarlarni belgilang.");
+                : Tr.T("Нечего отправлять — отметьте весовые товары.", "Жөнөтө турган эч нерсе жок — салмактуу товарларды белгилеңиз.", "Nothing to send — tick weighed goods.", "Gönderilecek bir şey yok — tartılı ürünleri işaretleyin.", "Yuboradigan narsa yo‘q — vaznli mahsulotlarni belgilang.");
             return;
         }
         var skippedNote = notes.Count == 0 ? "" : " " + Tr.T($"Пропущено: {notes.Count} (см. строки таблицы).", $"Өткөрүлдү: {notes.Count} (таблица саптарын караңыз).", $"Skipped: {notes.Count} (see table rows).", $"Atlandı: {notes.Count} (tablo satırlarına bakın).", $"O‘tkazib yuborildi: {notes.Count} (jadval qatorlariga qarang).");
@@ -103,7 +103,7 @@ public partial class ScalesPluWindow
                 $"Сыноо пакет: {dry.Total} товар {MassaKScaleService.ExchangeLogPath} журналына жазылды (DRY-TX саптары). Таразага эч нерсе жөнөтүлгөн жок.",
                 $"Trial packet: {dry.Total} products written to the log {MassaKScaleService.ExchangeLogPath} (DRY-TX lines). Nothing was sent to the scale.",
                 $"Deneme paketi: {dry.Total} ürün {MassaKScaleService.ExchangeLogPath} günlüğüne yazıldı (DRY-TX satırları). Tartıya hiçbir şey gönderilmedi.",
-                $"Sinov paketi: {dry.Total} tovar {MassaKScaleService.ExchangeLogPath} jurnaliga yozildi (DRY-TX qatorlari). Taroziga hech narsa yuborilmadi.") + skippedNote;
+                $"Sinov paketi: {dry.Total} mahsulot {MassaKScaleService.ExchangeLogPath} jurnaliga yozildi (DRY-TX qatorlari). Taroziga hech narsa yuborilmadi.") + skippedNote;
             return;
         }
 
@@ -117,7 +117,7 @@ public partial class ScalesPluWindow
                     $"Кассадагы Масса-К протоколу жандуу таразада АЗЫРЫНЧА ТЕКШЕРИЛГЕН ЭМЕС. Касса {scale.Host}:{scale.Port} дарегине {items.Count} товарды жеке жазуулар менен жазат (тараза справочниги өчүрүлбөйт). Жөнөткөндөн кийин таразадан аталышын, баасын текшерип, этикетка басыңыз. Жөнөтөбүзбү?",
                     $"The Massa-K protocol in the till is NOT YET VERIFIED on live scales. The till will write {items.Count} product(s) as single records (the scale's directory is not erased) to {scale.Host}:{scale.Port}. After sending, check the name and price on the scale and print a label. Send?",
                     $"Kasadaki Massa-K protokolü canlı tartıda HENÜZ DOĞRULANMADI. Kasa {items.Count} ürünü tek kayıtlar halinde {scale.Host}:{scale.Port} adresine yazacak (tartının rehberi silinmez). Gönderdikten sonra tartıda adı ve fiyatı kontrol edip etiket basın. Gönderilsin mi?",
-                    $"Kassadagi Massa-K protokoli jonli tarozida HALI TEKSHIRILMAGAN. Kassa {items.Count} ta tovarni alohida yozuvlar bilan {scale.Host}:{scale.Port} manziliga yozadi (tarozi ma’lumotnomasi o‘chirilmaydi). Yuborgandan keyin tarozida nomi va narxini tekshirib, yorliq chop eting. Yuborilsinmi?"),
+                    $"Kassadagi Massa-K protokoli jonli tarozida HALI TEKSHIRILMAGAN. Kassa {items.Count} ta mahsulotni alohida yozuvlar bilan {scale.Host}:{scale.Port} manziliga yozadi (tarozi ma’lumotnomasi o‘chirilmaydi). Yuborgandan keyin tarozida nomi va narxini tekshirib, yorliq chop eting. Yuborilsinmi?"),
                 Tr.T("Отправить", "Жөнөтүү", "Send", "Gönder", "Yuborish"),
                 Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish")).ConfigureAwait(true);
             if (!ok)
@@ -175,7 +175,7 @@ public partial class ScalesPluWindow
                     $"Тараза кабыл алды: {result.Total} ичинен {result.Accepted}. Товарды таразадан текшериңиз (аталышы, баасы), этикетка басыңыз; баары туура болсо — «Масса-К таразасынын жөндөөлөрүндө» «текшерилди» деп белгилеңиз.",
                     $"Accepted by the scale: {result.Accepted} of {result.Total}. Check the product on the scale (name, price) and print a label; if all is right, tick “verified” in “Massa-K scale settings”.",
                     $"Tartı kabul etti: {result.Accepted} / {result.Total}. Ürünü tartıda kontrol edin (ad, fiyat) ve etiket basın; her şey doğruysa «Massa-K tartı ayarları»nda «doğrulandı» işaretleyin.",
-                    $"Tarozi qabul qildi: {result.Total} dan {result.Accepted}. Tovarni tarozida tekshiring (nomi, narxi) va yorliq chop eting; hammasi to‘g‘ri bo‘lsa — «Massa-K tarozi sozlamalari»da «tekshirildi» deb belgilang.") + skippedNote + movedNote;
+                    $"Tarozi qabul qildi: {result.Total} dan {result.Accepted}. Mahsulotni tarozida tekshiring (nomi, narxi) va yorliq chop eting; hammasi to‘g‘ri bo‘lsa — «Massa-K tarozi sozlamalari»da «tekshirildi» deb belgilang.") + skippedNote + movedNote;
             }
             else
             {

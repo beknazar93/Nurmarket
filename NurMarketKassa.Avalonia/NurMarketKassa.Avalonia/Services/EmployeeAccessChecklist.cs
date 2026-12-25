@@ -95,7 +95,7 @@ internal static class EmployeeAccessChecklist
         // 2026-10-28: поля из схемы сервера (EmployeeUpdate) и Б-16 (can_use_pos) — только если сервер их вернул.
         var extra = new List<(string Key, string Label, bool? Value)>
         {
-            ("use_pos", Tr.T("Работа на кассе (продажи, смены)", "Кассада иштөө (сатуу, сменалар)", "Work at the till (sales, shifts)", "Kasada çalışma (satış, vardiya)", "Kassada ishlash (sotuv, smenalar)"), flags.CanUsePos),
+            ("use_pos", Tr.T("Работа на кассе (продажи, смены)", "Кассада иштөө (сатуу, сменалар)", "Work at the till (sales, shifts)", "Kasada çalışma (satış, vardiya)", "Kassada ishlash (sotuvlar, smenalar)"), flags.CanUsePos),
             // 2026-11-13 (живая проверка доступов, ошибка 6): право «Продажа ниже закупки» — как на сайте; владелец и администратор имеют его по роли.
             ("sell_below_cost", Tr.T("Продажа ниже закупки (владелец и админ — всегда)", "Сатып алуу баасынан төмөн сатуу (ээси жана админ — дайыма)", "Selling below cost (owner and admin always can)", "Alış fiyatının altında satış (sahip ve yönetici her zaman)", "Xarid narxidan past sotish (egasi va admin — doim)"),
                 flags.SellBelowCostShown ? flags.CanSellBelowCost ?? false : (bool?)null),
@@ -125,7 +125,7 @@ internal static class EmployeeAccessChecklist
         {
             ["discount"] = Tr.T("Кассир сможет давать скидку на чек и позицию.", "Кассир чекке жана позицияга арзандатуу бере алат.", "The cashier can give discounts on a receipt or item.", "Kasiyer fişe veya ürüne indirim verebilir.", "Kassir chek va pozitsiyaga chegirma bera oladi."),
             ["editprice"] = Tr.T("Кассир сможет менять цену товара прямо в чеке.", "Кассир товардын баасын чекте өзгөртө алат.", "The cashier can change an item's price in the receipt.", "Kasiyer fişte ürün fiyatını değiştirebilir.", "Kassir chekda tovar narxini o'zgartira oladi."),
-            ["sell_below_cost"] = Tr.T("Можно продать с убытком: дешевле закупочной цены.", "Зыян менен сатууга болот: сатып алуу баасынан арзан.", "Selling at a loss: cheaper than the purchase price.", "Zararına satış: alış fiyatından ucuza.", "Zarar bilan sotish mumkin: xarid narxidan arzon."),
+            ["sell_below_cost"] = Tr.T("Можно продать с убытком: дешевле закупочной цены.", "Зыян менен сатууга болот: сатып алуу баасынан арзан.", "Selling at a loss: cheaper than the purchase price.", "Zararına satış: alış fiyatından ucuza.", "Zarar bilan sotish mumkin: xarid narxidan arzonroq."),
             ["delcart"] = Tr.T("Кассир сможет убирать позиции из чека до оплаты.", "Кассир төлөөгө чейин позицияларды өчүрө алат.", "The cashier can remove items before payment.", "Kasiyer ödemeden önce ürünleri silebilir.", "Kassir to'lovdan oldin pozitsiyalarni o'chira oladi."),
             ["edit_salary"] = Tr.T("Сотрудник сможет менять чужие зарплаты.", "Кызматкер башкалардын эмгек акысын өзгөртө алат.", "The employee can change others' salaries.", "Personel başkalarının maaşını değiştirebilir.", "Xodim boshqalarning ish haqini o'zgartira oladi."),
         };

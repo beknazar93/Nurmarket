@@ -379,7 +379,7 @@ public sealed class SuppliersWindow : Window, IOwnerSection
             SetStatus(failed == 0 ? null
                 : T($"Долг не получен у {failed} поставщик(ов) — нажмите «Обновить».", $"{failed} жеткирүүчүнүн карызы алынган жок — «Жаңыртууну» басыңыз.",
                     $"Couldn't get the debt of {failed} supplier(s) — press “Refresh”.", $"{failed} tedarikçinin borcu alınamadı — «Yenile»ye basın.",
-                    $"{failed} ta yetkazib beruvchining qarzi olinmadi — «Yangilash»ni bosing."));
+                    $"{failed} ta yetkazib beruvchidan qarz olinmadi — «Yangilash»ni bosing."));
             RenderKpi();
             Render();
             _card?.UpdateSummary(_summaries.GetValueOrDefault(_card.SupplierId));

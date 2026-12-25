@@ -294,7 +294,7 @@ public sealed partial class PurchasesWindow
             if (fieldsOpen)
                 s.Comment.Focus();
         };
-        Avalonia.Automation.AutomationProperties.SetName(moreFields, T("Комментарий и номер ЭСФ", "Комментарий жана ЭСФ номери", "Comment and ESF number", "Yorum ve ESF numarası", "Izoh va ESF raqami"));
+        Avalonia.Automation.AutomationProperties.SetName(moreFields, T("Комментарий и номер ЭСФ", "Комментарий жана ЭСФ номери", "Comment and ESF number", "Yorum ve ESF numarası", "Izoh va EHF raqami"));
         s.Comment.TextChanged += (_, _) => ApplyHeaderFields();
         s.Esf.TextChanged += (_, _) => ApplyHeaderFields();
         s.Comment.LostFocus += (_, _) => ApplyHeaderFields();
@@ -566,7 +566,7 @@ public sealed partial class PurchasesWindow
         var landedButton = UiKit.Ghost(this, T("Доп. расходы…", "Кошумча чыгым…", "Extra costs…", "Ek masraf…", "Qo'shimcha xarajat…"));
         landedButton.Height = 48;
         landedButton.Margin = new Thickness(0, 0, 10, 0);
-        Avalonia.Automation.AutomationProperties.SetName(landedButton, T("Доп. расходы прихода: доставка, грузчики", "Кирүүнүн кошумча чыгымдары: жеткирүү, жүк ташуучулар", "Extra delivery costs: delivery, loaders", "Ek giriş masrafları: nakliye, hamal", "Kirimning qo'shimcha xarajatlari: yetkazib berish, yuk tashuvchilar"));
+        Avalonia.Automation.AutomationProperties.SetName(landedButton, T("Доп. расходы прихода: доставка, грузчики", "Кирүүнүн кошумча чыгымдары: жеткирүү, жүк ташуучулар", "Extra delivery costs: delivery, loaders", "Ek giriş masrafları: nakliye, hamal", "Kirimning qo'shimcha xarajatlari: yetkazib berish, yukchilar"));
         landedButton.Click += async (_, _) => await ReceiveLandedAsync(s).ConfigureAwait(true);
         Grid.SetColumn(landedButton, 2);
         footer.Children.Add(landedButton);

@@ -43,7 +43,7 @@ public static class ExpiredWriteOff
             if (items.Count == 0)
             {
                 PosDialogs.Info(owner, Tr.T("Просроченных товаров с остатком нет — списывать нечего.", "Калдыгы бар мөөнөтү өткөн товар жок — эсептен чыгаруучу эч нерсе жок.",
-                    "No expired products with stock — nothing to write off.", "Stokta süresi geçmiş ürün yok — düşülecek bir şey yok.", "Qoldig'i bor muddati o'tgan mahsulot yo'q — hisobdan chiqariladigan narsa yo'q."));
+                    "No expired products with stock — nothing to write off.", "Stokta süresi geçmiş ürün yok — düşülecek bir şey yok.", "Qoldig'i bor muddati o'tgan mahsulotlar yo'q — hisobdan chiqaradigan hech narsa yo'q."));
                 return 0;
             }
 

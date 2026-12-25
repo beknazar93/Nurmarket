@@ -226,7 +226,7 @@ internal sealed class AndroidApkUpdateService : IAppUpdateService
                 $"аппаратта орун аз: бош {freeMb} МБ, жаңыртууга {needMb} МБ керек — керексиз файлдарды же тиркемелерди өчүрүп, кайталаңыз",
                 $"not enough storage: {freeMb} MB free, the update needs {needMb} MB — delete unneeded files or apps and try again",
                 $"cihazda yer az: {freeMb} MB boş, güncelleme için {needMb} MB gerekli — gereksiz dosya veya uygulamaları silip tekrar deneyin",
-                $"qurilmada joy kam: {freeMb} MB bo'sh, yangilanish uchun {needMb} MB kerak — keraksiz fayl yoki ilovalarni o'chirib, qayta urining"));
+                $"qurilmada joy kam: {freeMb} MB bo'sh, yangilanish uchun {needMb} MB kerak — keraksiz fayl yoki ilovalarni o'chirib, qayta urinib ko'ring"));
         }
         var request = new DownloadManager.Request(Android.Net.Uri.Parse(release.ApkUrl));
         request.SetTitle("NurCRM " + release.Text);
@@ -262,7 +262,7 @@ internal sealed class AndroidApkUpdateService : IAppUpdateService
                     {
                         var reason = cursor.GetInt(cursor.GetColumnIndex(DownloadManager.ColumnReason));
                         throw new InvalidOperationException(Tr.T($"загрузка не удалась (код {reason})", $"жүктөө ишке ашкан жок (код {reason})",
-                            $"download failed (code {reason})", $"indirme başarısız (kod {reason})", $"yuklab olish muvaffaqiyatsiz (kod {reason})"));
+                            $"download failed (code {reason})", $"indirme başarısız (kod {reason})", $"yuklab olish muvaffaqiyatsiz tugadi (kod {reason})"));
                     }
                 }
             }

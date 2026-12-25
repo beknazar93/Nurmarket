@@ -24,7 +24,7 @@ internal static class EmployeeFieldValidation
     }
 
     public static string EmailError => Tr.T("Проверьте Email: он должен быть вида name@mail.com.", "Email текшериңиз: name@mail.com түрүндө болушу керек.",
-        "Check the email: it must look like name@mail.com.", "E-postayı kontrol edin: name@mail.com biçiminde olmalı.", "Emailni tekshiring: name@mail.com ko'rinishida bo'lishi kerak.");
+        "Check the email: it must look like name@mail.com.", "E-postayı kontrol edin: name@mail.com biçiminde olmalı.", "Email'ni tekshiring: u name@mail.com ko'rinishida bo'lishi kerak.");
 
     public static string PhoneError => Tr.T("Проверьте телефон: только цифры, + и пробелы, от 7 до 15 цифр.", "Телефонду текшериңиз: цифралар, + жана боштук, 7–15 цифра.",
         "Check the phone: digits, + and spaces only, 7 to 15 digits.", "Telefonu kontrol edin: yalnızca rakam, + ve boşluk, 7–15 hane.", "Telefonni tekshiring: faqat raqam, + va bo'shliq, 7–15 raqam.");

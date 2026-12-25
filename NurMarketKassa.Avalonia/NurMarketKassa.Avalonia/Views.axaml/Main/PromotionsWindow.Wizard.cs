@@ -855,7 +855,7 @@ public sealed partial class PromotionsWindow
             if (from == to)
                 return Fail(T("Часы «с» и «до» совпадают — укажите разные или оставьте оба пустыми (весь день).", "«Башталышы» жана «аягы» бирдей — башка жазыңыз же экөөнү тең бош калтырыңыз (күнү бою).",
                     "“From” and “until” are the same — set different ones or leave both empty (all day).", "«Başlangıç» ve «bitiş» aynı — farklı girin veya ikisini de boş bırakın (tüm gün).",
-                    "«Dan» va «gacha» bir xil — boshqasini kiriting yoki ikkalasini bo'sh qoldiring (kun bo'yi)."), _timeToBox, out error, out field);
+                    "«Dan» va «gacha» bir xil — har xil vaqtni kiriting yoki ikkalasini bo'sh qoldiring (kun bo'yi)."), _timeToBox, out error, out field);
         }
         _draft.StartsAt = start;
         _draft.EndsAt = end;

@@ -1169,7 +1169,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
         Toggle(cart, T("Самовывоз", "Өзү алып кетүү", "Pickup", "Gel-al", "Olib ketish"), "cart.delivery.pickup");
         Toggle(cart, T("Доставка", "Жеткирүү", "Delivery", "Teslimat", "Yetkazib berish"), "cart.delivery.delivery");
         // 2026-11-08 (ответ Умара 08.11, п.38 Б-94): «Примерить в магазине»; по умолчанию включено — выключить можно только явным false.
-        var tryOn = new CheckBox { Content = T("Разрешить примерку в магазине (товар в резерве на 24 часа, доставка 0)", "Дүкөндө кийип көрүүгө уруксат (товар 24 саат резервде, жеткирүү 0)", "Allow trying on in the store (item held for 24 hours, delivery 0)", "Mağazada denemeye izin ver (ürün 24 saat rezervde, teslimat 0)", "Do'konda kiyib ko'rishga ruxsat (mahsulot 24 soat zaxirada, yetkazish 0)"), IsChecked = Get("cart.delivery.try_on") is null || Flag("cart.delivery.try_on") };
+        var tryOn = new CheckBox { Content = T("Разрешить примерку в магазине (товар в резерве на 24 часа, доставка 0)", "Дүкөндө кийип көрүүгө уруксат (товар 24 саат резервде, жеткирүү 0)", "Allow trying on in the store (item held for 24 hours, delivery 0)", "Mağazada denemeye izin ver (ürün 24 saat rezervde, teslimat 0)", "Do'konda kiyib ko'rishga ruxsat (mahsulot 24 soat zaxirada, yetkazib berish 0)"), IsChecked = Get("cart.delivery.try_on") is null || Flag("cart.delivery.try_on") };
         Use(tryOn, CheckBox.ForegroundProperty, "BrushText");
         tryOn.IsCheckedChanged += (_, _) => Set("cart.delivery.try_on", JsonValue.Create(tryOn.IsChecked == true));
         cart.Children.Add(tryOn);
@@ -1322,7 +1322,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
                     "Yayınlanamadı — düzenleyicideki mesaja bakın.", "E'lon qilib bo'lmadi — muharrirdagi xabarga qarang.")
                 : T($"Опубликовано (версия {_version}); новый вид — на market.nurcrm.kg.", $"Жарыяланды (версия {_version}); жаңы көрүнүш — market.nurcrm.kg дарегинде.",
                     $"Published (version {_version}); the new look is on market.nurcrm.kg.", $"Yayınlandı (sürüm {_version}); yeni görünüm market.nurcrm.kg'de.",
-                    $"E'lon qilindi (versiya {_version}); yangi ko'rinish market.nurcrm.kg da."));
+                    $"E'lon qilindi (versiya {_version}); yangi ko'rinish: market.nurcrm.kg."));
         }
         if (done.Count > 0)
             PosLogger.Log($"Редактор сайта: команда Нур Советника выполнена ({done.Count}).", "INFO");

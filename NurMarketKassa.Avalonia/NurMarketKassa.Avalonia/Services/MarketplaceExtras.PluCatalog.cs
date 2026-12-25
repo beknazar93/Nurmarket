@@ -28,7 +28,7 @@ public static partial class MarketplaceExtras
                 "Салмактуу товар: бирдиги «кг» (же «Салмактуу товар» күйгүзүлгөн) жана карточканын «PLU коду (таразалар үчүн)» талаасындагы номер",
                 "A weighed product: unit “kg” (or “Weighed product” switched on) and a number in the “PLU code (for scales)” field of its card",
                 "Tartılı ürün: birimi «kg» (veya «Tartılı ürün» açık) ve kartındaki «PLU kodu (tartılar için)» alanında numara",
-                "Vaznli tovar: birligi «kg» (yoki «Vaznli tovar» yoqilgan) va kartadagi «PLU kodi (tarozilar uchun)» maydonida raqam"),
+                "Vaznli mahsulot: birligi «kg» (yoki «Vaznli mahsulot» yoqilgan) va kartadagi «PLU kodi (tarozilar uchun)» maydonida raqam"),
             T("Тот же номер, что на весах: бейдж только повторяет PLU из карточки, на весы он ничего не отправляет",
                 "Таразадагы номер менен бирдей: белги карточкадагы PLU'ну гана кайталайт, таразага эч нерсе жөнөтпөйт",
                 "The same number as on the scale: the badge only repeats the PLU from the card and sends nothing to the scale",
@@ -72,17 +72,17 @@ public static partial class MarketplaceExtras
                 "Ашыкча эч нерсе жок: даана товарларда жана PLU жок товарларда белги чыкпайт, ал эми модулду өчүрсөңүз — каталог мурдагыдай болуп калат",
                 "Nothing extra: piece products and products without a PLU show no badge, and with the module off the catalog is exactly as it was",
                 "Gereksiz bir şey yok: adetli ürünlerde ve PLU'su olmayanlarda rozet çıkmaz, modülü kapatırsanız katalog eskisi gibi olur",
-                "Ortiqcha hech narsa yo'q: donali tovarlarda va PLU siz tovarlarda belgi chiqmaydi, modulni o'chirsangiz — katalog avvalgidek bo'lib qoladi"),
+                "Ortiqcha hech narsa yo'q: donali mahsulotlarda va PLU siz mahsulotlarda belgi chiqmaydi, modulni o'chirsangiz — katalog avvalgidek bo'lib qoladi"),
             T("Номер берётся из поля «PLU код (для весов)» в карточке товара: поменяли там — бейдж обновился на плитке",
                 "Номер товардын карточкасындагы «PLU коду (таразалар үчүн)» талаасынан алынат: ошол жерде өзгөрттүңүз — белги плиткада жаңыланат",
                 "The number comes from the “PLU code (for scales)” field of the product card: change it there and the badge on the tile updates",
                 "Numara ürün kartındaki «PLU kodu (tartılar için)» alanından alınır: orada değiştirirseniz kutucuktaki rozet güncellenir",
-                "Raqam tovar kartasidagi «PLU kodi (tarozilar uchun)» maydonidan olinadi: u yerda o'zgartirdingiz — plitkadagi belgi yangilanadi"),
+                "Raqam mahsulot kartasidagi «PLU kodi (tarozilar uchun)» maydonidan olinadi: u yerda o'zgartirdingiz — plitkadagi belgi yangilanadi"),
         ],
         Frames =
         [
             new(1, T("Вкладка «Весовые»: у товаров с PLU номер виден на плитке, рядом с фото", "«Салмактуу» өтмөгү: PLU бар товарларда номер плиткада, сүрөттүн жанында көрүнөт",
-                "The “Weighed” tab: products with a PLU show the number on the tile, next to the photo", "«Tartılı» sekmesi: PLU'su olan ürünlerde numara kutucukta, fotoğrafın yanında görünür", "«Vaznli» yorlig'i: PLU si bor tovarlarda raqam plitkada, surat yonida ko'rinadi")),
+                "The “Weighed” tab: products with a PLU show the number on the tile, next to the photo", "«Tartılı» sekmesi: PLU'su olan ürünlerde numara kutucukta, fotoğrafın yanında görünür", "«Vaznli» yorlig'i: PLU si bor mahsulotlarda raqam plitkada, surat yonida ko'rinadi")),
             new(2, T("В списке номер стоит рядом с названием, в одной строке", "Тизмеде номер аталыштын жанында, бир сапта турат",
                 "In the list the number sits next to the name, in the same row", "Listede numara adın yanında, aynı satırda durur", "Ro'yxatda raqam nomning yonida, bir qatorda turadi")),
             new(3, T("Набрали «12» — сыр с PLU 12 стоит первым в списке", "«12» терилди — PLU 12 болгон быштак тизмеде биринчи турат",
@@ -91,7 +91,7 @@ public static partial class MarketplaceExtras
                 "Where the number comes from: the “PLU code (for scales)” field in the product card", "Numara nereden: ürün kartındaki «PLU kodu (tartılar için)» alanı", "Raqam qayerdan: tovar kartasidagi «PLU kodi (tarozilar uchun)» maydoni")),
             new(5, T("Вид «Карточки»: бейдж на углу фото", "«Карточкалар» көрүнүшү: белги сүрөттүн бурчунда", "The “Cards” layout: the badge on the photo corner", "«Kartlar» görünümü: rozet fotoğrafın köşesinde", "«Kartochkalar» ko'rinishi: belgi surat burchagida")),
             new(6, T("Вид «Минимал»: тот же номер на крупной плитке", "«Минимал» көрүнүшү: ошол эле номер чоң плиткада", "The “Minimal” layout: the same number on a large tile", "«Minimal» görünümü: aynı numara büyük kutucukta", "«Minimal» ko'rinishi: xuddi shu raqam katta plitkada")),
-            new(7, T("У штучных товаров бейджа нет — ничего лишнего", "Даана товарларда белги жок — ашыкча эч нерсе жок", "Piece products have no badge — nothing extra", "Adetli ürünlerde rozet yok — gereksiz bir şey yok", "Donali tovarlarda belgi yo'q — ortiqcha hech narsa yo'q")),
+            new(7, T("У штучных товаров бейджа нет — ничего лишнего", "Даана товарларда белги жок — ашыкча эч нерсе жок", "Piece products have no badge — nothing extra", "Adetli ürünlerde rozet yok — gereksiz bir şey yok", "Donali mahsulotlarda belgi yo'q — ortiqcha hech narsa yo'q")),
         ],
     };
 }

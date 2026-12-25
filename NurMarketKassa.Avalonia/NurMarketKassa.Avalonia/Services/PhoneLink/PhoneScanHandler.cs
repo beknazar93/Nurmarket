@@ -192,7 +192,7 @@ public sealed class PhoneScanHandler
             if (!buffer.Add(stored, name))
                 return PhoneLinkReply.Fail(PhoneLinkCodes.Busy, Tr.T("Накопитель сканов не принял код: он полон или не записан. Перенесите накопленное.",
                     "Скан топтогуч кодду кабыл алган жок: толгон же жазылган жок. Топтолгонду которуңуз.", "The scan collector did not accept the code: it is full or could not be saved. Transfer what is collected.",
-                    "Okutma biriktirici kodu kabul etmedi: dolu veya yazılamadı. Birikenleri aktarın.", "Skan to'plagich kodni qabul qilmadi: to'lgan yoki yozilmadi. To'planganini ko'chiring."), echo);
+                    "Okutma biriktirici kodu kabul etmedi: dolu veya yazılamadı. Birikenleri aktarın.", "Skaner to'plagich kodni qabul qilmadi: to'lgan yoki yozilmadi. To'planganini ko'chiring."), echo);
             lock (_gate)
             {
                 Remember(phone, seq);

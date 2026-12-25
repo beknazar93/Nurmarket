@@ -972,7 +972,7 @@ public sealed class TariffCustomWindow : Window
                 _attemptKey = null; // сервер ответил по существу — следующая попытка новая
             PosLogger.Log($"Тариф «Своё»: заявка не отправлена: {ex.Message}", "WARNING");
             ShowError(TariffApi.Describe(ex) + (_attemptKey is null ? "" : "\n" + T("Можно нажать «Отправить заявку» ещё раз — заявка не задвоится.", "«Өтүнүч жөнөтүү» баскычын дагы бир жолу басса болот — өтүнүч эки эсе болбойт.",
-                "You can press “Send request” again — the request will not be duplicated.", "«Talep gönder»e tekrar basabilirsiniz — talep ikiye katlanmaz.", "«Ariza yuborish»ni yana bosish mumkin — ariza ikkilanmaydi.")));
+                "You can press “Send request” again — the request will not be duplicated.", "«Talep gönder»e tekrar basabilirsiniz — talep ikiye katlanmaz.", "«Ariza yuborish»ni yana bosish mumkin — ariza takrorlanmaydi.")));
             if (ex is ApiException { StatusCode: 403 or 409 })
                 Lock(ex is ApiException { StatusCode: 409 });
         }

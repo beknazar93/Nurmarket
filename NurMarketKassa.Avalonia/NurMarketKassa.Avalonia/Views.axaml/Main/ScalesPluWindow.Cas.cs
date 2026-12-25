@@ -217,7 +217,7 @@ public partial class ScalesPluWindow
                 $"Кассадагы CAS протоколу жандуу таразада АЗЫРЫНЧА ТЕКШЕРИЛГЕН ЭМЕС. Касса {scale.Host}:{scale.Port} дарегине {records.Count} товарды PLU карточкалары менен жазат (таразанын эстутуму өчүрүлбөйт, бөлүмдөр менен форматтар өзгөрбөйт). Жөнөткөндөн кийин таразадан аталышын, баасын текшерип, сыноо этикеткасын басыңыз. Жөнөтөбүзбү?",
                 $"The CAS protocol in the till is NOT YET VERIFIED on live scales. The till will write {records.Count} product(s) as PLU cards to {scale.Host}:{scale.Port} (the scale memory is not erased, departments and formats are not changed). After sending, check the name and price on the scale and print a trial label. Send?",
                 $"Kasadaki CAS protokolü canlı tartıda HENÜZ DOĞRULANMADI. Kasa {records.Count} ürünü PLU kartları olarak {scale.Host}:{scale.Port} adresine yazacak (tartı belleği silinmez, reyonlar ve biçimler değişmez). Gönderdikten sonra tartıda adı ve fiyatı kontrol edip deneme etiketi basın. Gönderilsin mi?",
-                $"Kassadagi CAS protokoli jonli tarozida HALI TEKSHIRILMAGAN. Kassa {records.Count} ta tovarni PLU kartochkalari sifatida {scale.Host}:{scale.Port} manziliga yozadi (tarozi xotirasi o‘chirilmaydi, bo‘limlar va formatlar o‘zgarmaydi). Yuborgandan keyin tarozida nomi va narxini tekshirib, sinov yorlig‘ini chop eting. Yuborilsinmi?"),
+                $"Kassadagi CAS protokoli jonli tarozida HALI TEKSHIRILMAGAN. Kassa {records.Count} ta mahsulotni PLU kartochkalari sifatida {scale.Host}:{scale.Port} manziliga yozadi (tarozi xotirasi o‘chirilmaydi, bo‘limlar va formatlar o‘zgarmaydi). Yuborgandan keyin tarozida nomi va narxini tekshirib, sinov yorlig‘ini chop eting. Yuborilsinmi?"),
             Tr.T("Отправить", "Жөнөтүү", "Send", "Gönder", "Yuborish"),
             Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish")).ConfigureAwait(true);
         if (!confirmed)
@@ -273,7 +273,7 @@ public partial class ScalesPluWindow
                     $"Тараза кабыл алды: {records.Count} ичинен {result.Sent}. Жандуу CAS таразасында жөнөтүү азырынча текшерилген эмес — товарды таразадан караңыз (аталышы, баасы), сыноо этикеткасын басып, кассада сканерлеңиз. Алмашуу журналы: {CasScaleService.ExchangeLogPath}.",
                     $"Accepted by the scale: {result.Sent} of {records.Count}. Sending to a live CAS scale has not been verified yet — look at the item on the scale (name, price), print a trial label and scan it at the till. Exchange log: {CasScaleService.ExchangeLogPath}.",
                     $"Tartı kabul etti: {result.Sent} / {records.Count}. Canlı CAS tartıya gönderim henüz doğrulanmadı — ürüne tartıda bakın (ad, fiyat), deneme etiketi basıp kasada okutun. İletişim günlüğü: {CasScaleService.ExchangeLogPath}.",
-                    $"Tarozi qabul qildi: {records.Count} dan {result.Sent}. Jonli CAS taroziga yuborish hali tekshirilmagan — tovarni tarozida ko‘ring (nomi, narxi), sinov yorlig‘ini chop etib, kassada skanerlang. Almashuv jurnali: {CasScaleService.ExchangeLogPath}.")
+                    $"Tarozi qabul qildi: {records.Count} dan {result.Sent}. Jonli CAS taroziga yuborish hali tekshirilmagan — mahsulotni tarozida ko‘ring (nomi, narxi), sinov yorlig‘ini chop etib, kassada skanerlang. Almashuv jurnali: {CasScaleService.ExchangeLogPath}.")
                     + " " + CasDepartmentNote(s.Department) + movedNote + _codeReplaceNote;
             }
             else
@@ -353,7 +353,7 @@ public partial class ScalesPluWindow
                 $"Сакталган саптар: {records.Count}. CL-Works'то: «Файл → Импорт → CSV», товарларды текшерип, андан кийин «Обмен данными → Передать данные». Файл форматы жандуу CL-Works'то текшерилген эмес — биринчи жолу бир-эки товар жүктөңүз.",
                 $"Rows saved: {records.Count}. In CL-Works: “File → Import → CSV”, check the goods, then “Data exchange → Send data”. The file format has not been verified on a live CL-Works — load one or two items the first time.",
                 $"Kaydedilen satır: {records.Count}. CL-Works'te: «Dosya → İçe aktar → CSV», ürünleri kontrol edin, sonra «Veri alışverişi → Verileri gönder». Dosya biçimi canlı CL-Works'te doğrulanmadı — ilk seferde bir-iki ürün yükleyin.",
-                $"Saqlangan qatorlar: {records.Count}. CL-Works da: «Fayl → Import → CSV», tovarlarni tekshiring, so‘ng «Ma’lumot almashuvi → Ma’lumotlarni uzatish». Fayl formati jonli CL-Works da tekshirilmagan — birinchi marta bir-ikki tovar yuklang.")
+                $"Saqlangan qatorlar: {records.Count}. CL-Works da: «Fayl → Import → CSV», mahsulotlarni tekshiring, so‘ng «Ma’lumot almashuvi → Ma’lumotlarni uzatish». Fayl formati jonli CL-Works da tekshirilmagan — birinchi marta bir-ikki mahsulot yuklang.")
             + (problems.Count > 0 ? Tr.T($" Пропущено с ошибками: {problems.Count}.", $" Ката менен өткөрүлдү: {problems.Count}.", $" Skipped with errors: {problems.Count}.", $" Hatayla atlandı: {problems.Count}.", $" Xato bilan o‘tkazib yuborildi: {problems.Count}.") : "")
             + (priceNote.Length > 0 ? " ⚠ " + priceNote : "");
     }

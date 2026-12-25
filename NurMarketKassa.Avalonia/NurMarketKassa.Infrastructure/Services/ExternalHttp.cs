@@ -36,5 +36,5 @@ public static class ExternalHttp
         $"{service} {seconds} сек ичинде жооп берген жок — интернетти текшерип, кийинчерээк кайталаңыз.",
         $"{service} did not respond within {seconds} s — check your internet and try again later.",
         $"{service} {seconds} sn içinde yanıt vermedi — internetinizi kontrol edip daha sonra tekrar deneyin.",
-        $"{service} {seconds} soniyada javob bermadi — internetni tekshirib, keyinroq qayta urinib ko‘ring.");
+        $"{service} {seconds} soniyada javob bermadi — internetni tekshirib, keyinroq qayta urinib ko'ring.");
 }

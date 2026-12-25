@@ -782,7 +782,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 "«Басып чыгаруу» жана «Тараза» өтмөктөрү ушул программанын жөндөөлөрүн өзгөртөт (этикеткалар, баа жазгычтар, накладныйлар; этикеткалуу таразага товар жөнөтүү). Кассанын чек принтери, COM тараза жана сатып алуучунун экраны кассанын компьютеринде коюлат.",
                 "The “Print” and “Scales” tabs change this program's settings (labels, price tags, invoices; sending goods to label scales). The till's receipt printer, COM scales and customer display are set on the till PC.",
                 "«Yazdır» ve «Tartılar» sekmeleri bu programın ayarlarını değiştirir (etiket, fiyat etiketi, fatura; ürünleri etiketli tartıya gönderme). Kasanın fiş yazıcısı, COM tartı ve müşteri ekranı kasa bilgisayarında ayarlanır.",
-                "«Chop etish» va «Tarozilar» varaqlari ushbu dasturning sozlamalarini o'zgartiradi (yorliq, narx teglari, nakladnoylar; tovarlarni yorliqli tarozilarga yuborish). Kassaning chek printeri, COM tarozi va xaridor ekrani kassa kompyuterida sozlanadi.");
+                "«Chop etish» va «Tarozilar» varaqlari ushbu dasturning sozlamalarini o'zgartiradi (yorliq, narx teglari, nakladnoylar; mahsulotlarni yorliqli tarozilarga yuborish). Kassaning chek printeri, COM tarozi va xaridor ekrani kassa kompyuterida sozlanadi.");
         }
 
         /// <summary>2026-11-01 («дизайн верхних кнопок»): вкладки настроек — ВСЕГДА один ровный ряд (раньше при нехватке ширины — два неровных

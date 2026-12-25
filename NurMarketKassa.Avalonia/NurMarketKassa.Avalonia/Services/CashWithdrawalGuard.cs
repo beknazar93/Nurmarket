@@ -33,7 +33,7 @@ internal static class CashWithdrawalGuard
             $"Кассада болгону {MoneyText.Amount(have)} сом бар — {MoneyText.Amount(amount)} сом алууга болбойт.",
             $"There is only {MoneyText.Amount(have)} som in the till — {MoneyText.Amount(amount)} som cannot be taken out.",
             $"Kasada yalnızca {MoneyText.Amount(have)} som var — {MoneyText.Amount(amount)} som çekilemez.",
-            $"Kassada faqat {MoneyText.Amount(have)} so'm bor — {MoneyText.Amount(amount)} so'm olib bo'lmaydi.");
+            $"Kassada atigi {MoneyText.Amount(have)} so'm bor — {MoneyText.Amount(amount)} so'm olib bo'lmaydi.");
     }
 
     /// <summary>Вопрос перед изъятием: сумма и сколько останется в кассе.</summary>

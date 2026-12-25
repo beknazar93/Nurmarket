@@ -54,7 +54,7 @@ public sealed partial class ProcurementWindow
             {
                 TextWrapping = TextWrapping.Wrap,
                 Text = T($"Перенести {offer.Count} товаров к «{offer.SupplierName}»: экономия {MoneyText.Som(offer.TotalSaving)}", $"{offer.Count} товарды «{offer.SupplierName}» жеткирүүчүсүнө которуу: үнөмдөө {MoneyText.Som(offer.TotalSaving)}",
-                    $"Move {offer.Count} items to “{offer.SupplierName}”: save {MoneyText.Som(offer.TotalSaving)}", $"{offer.Count} ürünü «{offer.SupplierName}» firmasına taşı: {MoneyText.Som(offer.TotalSaving)} tasarruf", $"{offer.Count} ta tovarni «{offer.SupplierName}» ga ko'chirish: {MoneyText.Som(offer.TotalSaving)} tejam"),
+                    $"Move {offer.Count} items to “{offer.SupplierName}”: save {MoneyText.Som(offer.TotalSaving)}", $"{offer.Count} ürünü «{offer.SupplierName}» firmasına taşı: {MoneyText.Som(offer.TotalSaving)} tasarruf", $"{offer.Count} ta mahsulotni «{offer.SupplierName}» ga ko'chirish: {MoneyText.Som(offer.TotalSaving)} tejam"),
             }));
             var move = SectionCards.Primary(T("Перенести", "Которуу", "Move", "Taşı", "Ko'chirish"));
             move.Margin = new Thickness(12, 0, 0, 0);
@@ -131,7 +131,7 @@ public sealed partial class ProcurementWindow
                 $"Сатып алуу баасы кеминде {Q(snap.Settings.RisePercent)} % жана {MoneyText.Som(snap.Settings.RiseMinSum)} өскөн товарларды, ошондой эле «акырындап» өсүүнү (удаа бир нече жолу кымбаттоо) көрсөтөбүз. Сатуу баасы өзү өзгөрбөйт — чечимди сиз кабыл аласыз.",
                 $"We show products whose purchase price rose by at least {Q(snap.Settings.RisePercent)} % and {MoneyText.Som(snap.Settings.RiseMinSum)}, and “creeping” rises (several increases in a row). The selling price does not change by itself — you decide.",
                 $"Alış fiyatı en az %{Q(snap.Settings.RisePercent)} ve {MoneyText.Som(snap.Settings.RiseMinSum)} artan ürünleri ve «sürekli» artışı (art arda birkaç zam) gösteriyoruz. Satış fiyatı kendiliğinden değişmez — karar sizin.",
-                $"Xarid narxi kamida {Q(snap.Settings.RisePercent)} % va {MoneyText.Som(snap.Settings.RiseMinSum)} oshgan tovarlarni hamda «sekin» o'sishni (ketma-ket bir necha qimmatlashish) ko'rsatamiz. Sotuv narxi o'zi o'zgarmaydi — qaror sizniki."),
+                $"Xarid narxi kamida {Q(snap.Settings.RisePercent)} % va {MoneyText.Som(snap.Settings.RiseMinSum)} oshgan mahsulotlarni hamda «sekin» o'sishni (ketma-ket bir necha qimmatlashish) ko'rsatamiz. Sotuv narxi o'zi o'zgarmaydi — qaror sizniki."),
         }));
         if (rises.Count == 0)
         {

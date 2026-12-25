@@ -66,7 +66,7 @@ public partial class ScalesPluWindow
                      $"PLU {value} азыр {holderNames} товарында. Аны «{row.Name}» товарына койсоңуз, {holderNames} башка номер алат — анын эски этикеткалары товарлар таразага кайра жөнөтүлүп, этикеткалар кайра басылмайынча «{row.Name}» болуп өтөт.",
                      $"PLU {value} now belongs to {holderNames}. If you give it to “{row.Name}”, {holderNames} gets another number — its old shelf labels will ring up as “{row.Name}” until the goods are re-sent to the scale and the labels reprinted.",
                      $"PLU {value} şu an {holderNames} ürününde. Bunu «{row.Name}» ürününe verirseniz {holderNames} başka bir numara alır — ürünler tartıya yeniden gönderilip etiketler yeniden basılana kadar eski raf etiketleri «{row.Name}» olarak okunur.",
-                     $"PLU {value} hozir {holderNames} da. Uni «{row.Name}» ga bersangiz, {holderNames} boshqa raqam oladi — tovarlar taroziga qayta yuborilib, yorliqlar qayta chop etilmaguncha uning eski yorliqlari «{row.Name}» bo‘lib o‘tadi."),
+                     $"PLU {value} hozir {holderNames} da. Uni «{row.Name}» ga bersangiz, {holderNames} boshqa raqam oladi — mahsulotlar taroziga qayta yuborilib, yorliqlar qayta chop etilmaguncha uning eski yorliqlari «{row.Name}» bo‘lib o‘tadi."),
                 Tr.T($"Отдать PLU {value}", $"PLU {value} берүү", $"Give PLU {value}", $"PLU {value} ver", $"PLU {value} berish"),
                 enterCancels: true), null).ConfigureAwait(true) == true; // владелец окна — активное («Кнопки весов» поверх «Весов»)
             if (!agree)
@@ -212,7 +212,7 @@ public partial class ScalesPluWindow
                        "Баскычты басып товарды тандаңыз — касса баскычты «Таразага жөнөтүү» учурунда жазат.",
                        "Press a key and choose a product — the till writes the key on “Send to scale”.",
                        "Bir tuşa basıp ürün seçin — kasa tuşu «Tartıya gönder» sırasında yazar.",
-                       "Tugmani bosing va tovarni tanlang — kassa tugmani «Taroziga yuborish» paytida yozadi."),
+                       "Tugmani bosing va mahsulotni tanlang — kassa tugmani «Taroziga yuborish» paytida yozadi."),
         };
         var countBox = new NumericUpDown { Minimum = 1, Maximum = KeyIsPlu ? Math.Min(240, MaxPlu) : MaxHotkey, Increment = 1, FormatString = "0", Value = KeyCount, Width = 140, Classes = { "modal-field" } };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 6, 0, 0) };

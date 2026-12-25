@@ -70,11 +70,11 @@ public sealed class EmployeeDetailDialog : Window
             ? EmployeeAccessGate.IsShortCode(action, employee)
                 ? Tr.T("Короткий код — замените на 6 цифр", "Кыска код — 6 цифрага алмаштырыңыз",
                     "Short code — replace it with 6 digits", "Kısa kod — 6 haneli bir kodla değiştirin",
-                    "Qisqa kod — 6 raqamga almashtiring")
+                    "Qisqa kod — 6 ta raqamga almashtiring")
                 : Tr.T("Код задан — введите новый (6 цифр), чтобы заменить", "Код коюлган — алмаштыруу үчүн жаңысын киргизиңиз (6 цифра)",
                     "Code is set — type a new one (6 digits) to replace it", "Kod ayarlı — değiştirmek için yenisini girin (6 hane)",
-                    "Kod o'rnatilgan — almashtirish uchun yangisini kiriting (6 raqam)")
-            : Tr.T("Код не задан (6 цифр)", "Код коюлган эмес (6 цифра)", "No code set (6 digits)", "Kod ayarlanmadı (6 hane)", "Kod o'rnatilmagan (6 raqam)");
+                    "Kod o'rnatilgan — almashtirish uchun yangisini kiriting (6 ta raqam)")
+            : Tr.T("Код не задан (6 цифр)", "Код коюлган эмес (6 цифра)", "No code set (6 digits)", "Kod ayarlanmadı (6 hane)", "Kod o'rnatilmagan (6 ta raqam)");
 
         // 2026-10-22 (модалки, пакет 4): что с кодом сейчас — строкой под полем (длинная подсказка в самом поле
         // обрезалась на ky), в поле — только «6 цифр».
@@ -98,12 +98,12 @@ public sealed class EmployeeDetailDialog : Window
                 var valid = EmployeeAccessGate.IsSixDigits(text);
                 EmployeeAccessGate.SetPendingCode(action, employee, valid ? text : null);
                 SectionCards.ShowError(codeError, text.Length > 0 && !valid
-                    ? Tr.T("Код — 6 цифр", "Код — 6 цифра", "The code must be 6 digits", "Kod 6 haneli olmalı", "Kod — 6 raqam")
+                    ? Tr.T("Код — 6 цифр", "Код — 6 цифра", "The code must be 6 digits", "Kod 6 haneli olmalı", "Kod — 6 ta raqam")
                     : null);
                 clearButton.IsVisible = EmployeeAccessGate.HasCode(action, employee);
                 // 2026-10-18: набран верный новый код — пометка «короткий код» в подсказке больше не нужна.
                 state.Text = valid
-                    ? Tr.T("Новый код (6 цифр)", "Жаңы код (6 цифра)", "New code (6 digits)", "Yeni kod (6 hane)", "Yangi kod (6 raqam)")
+                    ? Tr.T("Новый код (6 цифр)", "Жаңы код (6 цифра)", "New code (6 digits)", "Yeni kod (6 hane)", "Yangi kod (6 ta raqam)")
                     : CodeWatermark(action);
             };
             clearButton.Click += (_, _) =>
@@ -167,7 +167,7 @@ public sealed class EmployeeDetailDialog : Window
                         $"«{who}» чын эле өчүрүлсүнбү? Анын бул кассадагы кирүү коддору жоголот.",
                         $"Really delete “{who}”? Their access codes on this till will be lost.",
                         $"«{who}» gerçekten silinsin mi? Bu kasadaki erişim kodları kaybolacak.",
-                        $"«{who}» rostdan o'chirilsinmi? Uning bu kassadagi kirish kodlari yo'qoladi.")
+                        $"«{who}» rostdan ham o'chirilsinmi? Uning bu kassadagi kirish kodlari o'chib ketadi.")
                     : Tr.T($"Точно удалить «{who}»? Сотрудник будет удалён и на сайте app.nurcrm.kg — войти под ним больше не получится. Это нельзя отменить.",
                         $"«{who}» чын эле өчүрүлсүнбү? Кызматкер app.nurcrm.kg сайтынан да өчүрүлөт — анын аккаунту менен мындан ары кирүүгө болбойт. Муну артка кайтарууга болбойт.",
                         $"Really delete “{who}”? The employee will also be deleted on app.nurcrm.kg and will no longer be able to sign in. This cannot be undone.",

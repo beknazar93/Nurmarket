@@ -143,7 +143,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         Avalonia.Automation.AutomationProperties.SetName(quick, T("Быстрая приёмка — приход одной суммой", "Тез кабыл алуу — бир сумма менен кирүү", "Quick receiving — a delivery as one amount", "Hızlı mal kabul — tek tutarlık giriş", "Tezkor qabul — bitta summadagi kirim"));
         ToolTip.SetTip(quick, T("Приход одной суммой, без товаров: остаток не меняется, деньги и долг поставщику записываются", "Бир сумма менен кирүү, товарсыз: калдык өзгөрбөйт, акча жана жеткирүүчүгө карыз жазылат",
             "A delivery as one amount, without goods: the stock does not change, money and the supplier debt are recorded", "Tek tutarlık giriş, ürünsüz: stok değişmez, para ve tedarikçi borcu kaydedilir",
-            "Bitta summadagi kirim, mahsulotsiz: qoldiq o'zgarmaydi, pul va yetkazib beruvchi qarzi yoziladi"));
+            "Bitta summadagi kirim, mahsulotsiz: qoldiq o'zgarmaydi, pul va yetkazib beruvchining qarzi yoziladi"));
         quick.Margin = new Thickness(8, 0, 0, 0);
         quick.Click += async (_, _) => await QuickReceiptDialog.OpenAsync(this).ConfigureAwait(true);
         Grid.SetColumn(quick, 5);
@@ -1193,7 +1193,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             "Бир сумма менен кирүү: кампадагы калдык өзгөргөн жок. Акча жана карыз жазылган, документтин өзү ушул компьютерде гана көрүнөт.",
             "A delivery as one amount: the stock did not change. Money and debt are recorded; the document itself is visible only on this computer.",
             "Tek tutarlık giriş: stok değişmedi. Para ve borç kaydedildi, belgenin kendisi yalnızca bu bilgisayarda görünür.",
-            "Bitta summadagi kirim: ombordagi qoldiq o'zgarmadi. Pul va qarz yozilgan, hujjatning o'zi faqat shu kompyuterda ko'rinadi."));
+            "Bitta summadagi kirim: ombordagi qoldiq o'zgarmadi. Pul va qarz yozilgan, hujjatning o'zi esa faqat shu kompyuterda ko'rinadi."));
         PurchaseNumberUi.AttachCopyMenu(shell, q.Number);
         return shell;
     }

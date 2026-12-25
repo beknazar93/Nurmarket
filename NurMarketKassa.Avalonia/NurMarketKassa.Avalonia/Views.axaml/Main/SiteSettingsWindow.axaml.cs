@@ -226,7 +226,7 @@ public partial class SiteSettingsWindow : Window, IOwnerSection
             $"Витринадагы дүкөндүн аталышы («{name}») жана дүкөндүн дареги NurCRMде (Менин компаниям) өзгөрөт — программа аларга тийбейт. Витринада кампадагы бардык товарлар NurCRMдеги баасы, арзандатуусу жана сүрөтү менен көрсөтүлөт: товарды витринадан кампадан алып салуу менен гана алууга болот.",
             $"The store name on the showcase (“{name}”) and the store address are changed in NurCRM (My company) — the program doesn't touch them. The showcase lists all warehouse products with their price, discount and photo from NurCRM: a product can only be removed from the showcase by removing it from the warehouse.",
             $"Vitrindeki mağaza adı («{name}») ve mağaza adresi NurCRM'de (Şirketim) değiştirilir — program bunlara dokunmaz. Vitrinde depodaki tüm ürünler NurCRM'deki fiyatı, indirimi ve fotoğrafıyla gösterilir: bir ürün vitrinden yalnızca depodan kaldırılarak çıkarılabilir.",
-            $"Vitrinadagi do'kon nomi («{name}») va do'kon manzili NurCRMda (Mening kompaniyam) o'zgartiriladi — dastur ularga tegmaydi. Vitrinada ombordagi barcha mahsulotlar NurCRMdagi narxi, chegirmasi va rasmi bilan ko'rsatiladi: mahsulotni vitrinadan faqat ombordan olib tashlab olib tashlash mumkin.");
+            $"Vitrinadagi do'kon nomi («{name}») va do'kon manzili NurCRM'da (Mening kompaniyam) o'zgartiriladi — dastur ularga tegmaydi. Vitrinada ombordagi barcha mahsulotlar NurCRM'dagi narxi, chegirmasi va rasmi bilan ko'rsatiladi: mahsulotni vitrinadan faqat ombordan olib tashlab chiqarib yuborish mumkin.");
 
         var editable = _settings != null && _accessError == null;
         SlugBox.IsEnabled = editable && !_saving;

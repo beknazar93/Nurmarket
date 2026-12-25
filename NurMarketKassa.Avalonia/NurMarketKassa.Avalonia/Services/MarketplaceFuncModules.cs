@@ -26,7 +26,7 @@ internal static class MarketplaceFuncModules
             "Supplier orders, quick one-total receiving and consignment", "Tedarikçi siparişleri, tek tutarla hızlı kabul ve konsinye", "Yetkazib beruvchilarga buyurtma, bitta summada tez qabul va konsignatsiya")),
         [FuncModuleIds.Branches] = new("lan", "#1D4ED8", MarketplaceGroup.Warehouse, () => T(
             "Перемещение товаров между филиалами и остатки по точкам", "Филиалдар ортосунда товар жылдыруу жана түйүндөр боюнча калдыктар",
-            "Stock transfers between branches and stock by location", "Şubeler arası stok transferi ve noktalara göre stok", "Filiallar o'rtasida tovar ko'chirish va nuqtalar bo'yicha qoldiq")),
+            "Stock transfers between branches and stock by location", "Şubeler arası stok transferi ve noktalara göre stok", "Filiallar o'rtasida mahsulot ko'chirish va nuqtalar bo'yicha qoldiq")),
         [FuncModuleIds.LabelsScales] = new("label-outline", "#4D7C0F", MarketplaceGroup.Warehouse, () => T(
             // 2026-12-12 (решение владельца): на «Старте» одни весы бесплатны — модуль даёт несколько весов, свои шаблоны этикеток и ценников, штрихкоды
             // 2026-12-16 (решение владельца: «весы на кассу в маркетплейс»): модуль открывает и отправку товаров на весы прямо из кассы

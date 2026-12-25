@@ -90,7 +90,7 @@ public sealed class DebtRepaymentsView : UserControl
         if (rows.Count > MaxRows)
             _body.Children.Add(Text(Tr.T($"Показаны последние {MaxRows} из {rows.Count}. Суммы выше — по всем.", $"Акыркы {MaxRows} көрсөтүлдү, баары {rows.Count}. Жогорудагы суммалар — баары боюнча.",
                 $"Showing the last {MaxRows} of {rows.Count}. Totals above cover all of them.", $"Son {MaxRows} gösteriliyor, toplam {rows.Count}. Yukarıdaki toplamlar tümünü kapsar.",
-                $"Oxirgi {MaxRows} ta ko'rsatildi, jami {rows.Count}. Yuqoridagi summalar barchasi bo'yicha."), 12, "BrushTextSoft"));
+                $"Oxirgi {MaxRows} tasi ko'rsatildi: {rows.Count} ta. Yuqoridagi summalar barchasi bo'yicha."), 12, "BrushTextSoft"));
     }
 
     private static string WayText(DebtRepayRow row) => row.Way switch

@@ -379,7 +379,7 @@ public sealed partial class MeatCounterWindow
             _bestHost.Children.Add(Soft(new ThemedText("NurFontCaption")
             {
                 TextWrapping = TextWrapping.Wrap,
-                Text = Tr.T($"Показаны первые {BestLimit} из {rows.Count}.", $"Алгачкы {BestLimit} / {rows.Count} көрсөтүлдү.", $"Showing the first {BestLimit} of {rows.Count}.", $"{rows.Count} içinden ilk {BestLimit} gösteriliyor.", $"{rows.Count} tadan dastlabki {BestLimit} ta ko'rsatildi."),
+                Text = Tr.T($"Показаны первые {BestLimit} из {rows.Count}.", $"Алгачкы {BestLimit} / {rows.Count} көрсөтүлдү.", $"Showing the first {BestLimit} of {rows.Count}.", $"{rows.Count} içinden ilk {BestLimit} gösteriliyor.", $"{rows.Count} tadan dastlabki {BestLimit} tasi ko'rsatildi."),
             }));
     }
 

@@ -69,7 +69,7 @@ internal sealed class AndroidPrinterTransport : IPlatformPrinterTransport
                 // 2026-12-11: встроенный принтер Sunmi при выключенном Bluetooth печатает через службу принтера — порт доступен.
                 if (IsBuiltInPort(port) && AndroidSunmiPrinterService.IsCandidate
                     && Adapter is not { IsEnabled: true } && AndroidSunmiPrinterService.IsAvailable())
-                    return new(true, Tr.T("● Встроенный принтер (служба Sunmi, без Bluetooth)", "● Камтылган принтер (Sunmi кызматы, Bluetooth'сүз)", "● Built-in printer (Sunmi service, no Bluetooth)", "● Dahili yazıcı (Sunmi hizmeti, Bluetooth'suz)", "● Ichki printer (Sunmi xizmati, Bluetooth'siz)"), "sunmi");
+                    return new(true, Tr.T("● Встроенный принтер (служба Sunmi, без Bluetooth)", "● Камтылган принтер (Sunmi кызматы, Bluetooth'сүз)", "● Built-in printer (Sunmi service, no Bluetooth)", "● Dahili yazıcı (Sunmi hizmeti, Bluetooth'suz)", "● Ichki printer (Sunmi xizmati, Bluetooth yo'q)"), "sunmi");
                 _probeOnly = true; // 2026-12-10: проверка порта в настройках окно Bluetooth не открывает
                 BluetoothDevice? device;
                 try { device = FindBluetoothDevice(port); }
@@ -173,7 +173,7 @@ internal sealed class AndroidPrinterTransport : IPlatformPrinterTransport
                     "Bluetooth'ту күйгүзүңүз — Sunmi'нин камтылган принтери ал аркылуу иштейт. Android терезесинде «Уруксат берүү» баскычын басыңыз.",
                     "Turn on Bluetooth — the built-in Sunmi printer works through it. Tap \"Allow\" in the Android prompt.",
                     "Bluetooth'u açın — Sunmi'nin yerleşik yazıcısı onun üzerinden çalışır. Android penceresinde \"İzin ver\"e dokunun.",
-                    "Bluetooth'ni yoqing — Sunmi'ning o'rnatilgan printeri u orqali ishlaydi. Android oynasida \"Ruxsat berish\"ni bosing."));
+                    "Bluetooth'ni yoqing — Sunmi'ning ichki printeri u orqali ishlaydi. Android oynasida «Ruxsat berish»ni bosing."));
             }
             throw new InvalidOperationException(Tr.T("Bluetooth выключен — включите его в настройках Android.", "Bluetooth өчүк — Android жөндөөлөрүнөн күйгүзүңүз.", "Bluetooth is off — turn it on in Android settings.", "Bluetooth kapalı — Android ayarlarından açın.", "Bluetooth o'chiq — Android sozlamalarida yoqing."));
         }

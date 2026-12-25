@@ -300,7 +300,7 @@ public static class ClientMailing
             $"Туулган күнү алдыдагы {s.BirthdayDaysAhead} күндө. Серверде кардардын картасында дата жок — аны оң жактан жазыңыз, эстеп калат.",
             $"Birthday within {s.BirthdayDaysAhead} days. The customer card on the server has no date — enter it on the right and it will be remembered.",
             $"Doğum günü önümüzdeki {s.BirthdayDaysAhead} gün içinde. Sunucudaki müşteri kartında tarih yok — sağdan girin, hatırlanır.",
-            $"Tug'ilgan kun keyingi {s.BirthdayDaysAhead} kun ichida. Serverda mijoz kartasida sana yo'q — o'ng tomonda kiriting, eslab qolinadi."),
+            $"Tug'ilgan kun yaqin {s.BirthdayDaysAhead} kun ichida. Serverdagi mijoz kartasida sana yo'q — uni o'ng tomonda ko'rsating, u eslab qolinadi."),
         _ => T("Все клиенты, у кого есть телефон.", "Телефону бар бардык кардарлар.", "All customers who have a phone.", "Telefonu olan tüm müşteriler.", "Telefoni bor barcha mijozlar."),
     };
 

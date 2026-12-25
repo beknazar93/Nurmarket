@@ -28,7 +28,7 @@ public static class BarcodePrintAccess
         "«Штрих-код басып чыгаруу» укугу жок. Ээсинен аны app.nurcrm.kg сайтында күйгүзүүнү сураныңыз: Кызматкерлер → сиздин кызматкер → Укуктар → «Штрих-код басып чыгаруу».",
         "No “Barcode printing” permission. Ask the owner to turn it on at app.nurcrm.kg: Employees → your employee → Permissions → “Barcode printing”.",
         "«Barkod yazdırma» izni yok. Sahibinden app.nurcrm.kg sitesinde açmasını isteyin: Personel → personeliniz → Erişimler → «Barkod yazdırma».",
-        "«Shtrix-kod chop etish» huquqi yo'q. Egasidan uni app.nurcrm.kg saytida yoqishni so'rang: Xodimlar → sizning xodimingiz → Huquqlar → «Shtrix-kod chop etish».");
+        "«Shtrix-kod chop etish» huquqi yo'q. Egasidan buni app.nurcrm.kg saytida yoqishini so'rang: Xodimlar → sizning xodimingiz → Huquqlar → «Shtrix-kod chop etish».");
 
     public static string DeniedHint => Tr.T("Нет права «Печать штрих-кодов»", "«Штрих-код басып чыгаруу» укугу жок", "No “Barcode printing” permission", "«Barkod yazdırma» izni yok", "«Shtrix-kod chop etish» huquqi yo'q");
 

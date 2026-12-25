@@ -1099,7 +1099,7 @@ public sealed class VariantEditorWindow : Window
 
     private async Task ShowLabelPreviewAsync(List<LabelJob> active, LabelTemplate template)
     {
-        var dlg = new Window { Title = Tr.T("Предпросмотр этикеток", "Этикеткаларды алдын ала көрүү", "Label preview", "Etiket önizleme", "Yorliq oldindan ko'rish") };
+        var dlg = new Window { Title = Tr.T("Предпросмотр этикеток", "Этикеткаларды алдын ала көрүү", "Label preview", "Etiket önizleme", "Yorliqlarni oldindan ko'rish") };
         SectionCards.AsModal(dlg, 512);
         var list = new StackPanel { Spacing = 12 };
         foreach (var job in active.Take(6))
@@ -1124,7 +1124,7 @@ public sealed class VariantEditorWindow : Window
             list.Children.Add(Soft(Tr.T($"Показаны первые 6 из {active.Count}.", $"{active.Count} ичинен биринчи 6 көрсөтүлдү.", $"First 6 of {active.Count} shown.", $"{active.Count} etiketten ilk 6 gösteriliyor.", $"{active.Count} tadan dastlabki 6 tasi ko'rsatilgan.")));
         var close = SectionCards.Cancel(Tr.T("Закрыть", "Жабуу", "Close", "Kapat", "Yopish"));
         close.Click += (_, _) => dlg.Close();
-        dlg.Content = SectionCards.Shell(Tr.T("Предпросмотр этикеток", "Этикеткаларды алдын ала көрүү", "Label preview", "Etiket önizleme", "Yorliq oldindan ko'rish"),
+        dlg.Content = SectionCards.Shell(Tr.T("Предпросмотр этикеток", "Этикеткаларды алдын ала көрүү", "Label preview", "Etiket önizleme", "Yorliqlarni oldindan ko'rish"),
             _productTitle, new ScrollViewer { MaxHeight = 420, Content = list }, SectionCards.Buttons(close));
         await dlg.ShowDialog(this).ConfigureAwait(true);
     }

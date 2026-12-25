@@ -44,7 +44,7 @@ public partial class ScalesPluWindow
             "Тараза баскычы кайсы товарды чакырат — A4 басып чыгаруу же Word.",
             "Which scale key calls which product — print on A4 or Word.",
             "Hangi tartı tuşu hangi ürünü çağırır — A4 yazdırma veya Word.",
-            "Qaysi tarozi tugmasi qaysi tovarni chaqiradi — A4 chop etish yoki Word."));
+            "Qaysi tarozi tugmasi qaysi mahsulotni chaqiradi — A4 chop etish yoki Word."));
         _fillingShowCombo = true;
         try
         {

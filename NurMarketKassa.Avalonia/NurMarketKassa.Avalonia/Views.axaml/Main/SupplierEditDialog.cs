@@ -135,7 +135,7 @@ public sealed class SupplierEditDialog : Window
 
         Content = SectionCards.Shell(Title,
             prefillNote is { Length: > 0 } && existing is null
-                ? prefillNote + T(". Проверьте поля и допишите телефон.", ". Талааларды текшерип, телефонду толуктаңыз.", ". Check the fields and add the phone.", ". Alanları kontrol edin ve telefonu ekleyin.", ". Maydonlarni tekshiring va telefonni kiriting.")
+                ? prefillNote + T(". Проверьте поля и допишите телефон.", ". Талааларды текшерип, телефонду толуктаңыз.", ". Check the fields and add the phone.", ". Alanları kontrol edin ve telefonu ekleyin.", ". Maydonlarni tekshiring va telefon raqamini kiriting.")
                 : T("Те же поля, что на сайте: название и телефон, ниже — реквизиты для накладных и акта сверки.",
                 "Сайттагыдай талаалар: аталышы жана телефону, төмөндө — накладной жана салыштыруу актысы үчүн реквизиттер.",
                 "The same fields as on the website: name and phone, below — details for invoices and reconciliation.",
@@ -297,7 +297,7 @@ public sealed class SupplierEditDialog : Window
                             "Байланышсыз жеткирүүчүнү өзгөртүү мүмкүн эмес (сервер жооп бербейт). Киргизилгени терезеде калды — интернет пайда болгондо «Сактоо» басыңыз.",
                             "A supplier can't be changed without a connection (the server isn't responding). What you typed is kept in the window — press “Save” when the internet is back.",
                             "Bağlantı olmadan tedarikçi değiştirilemez (sunucu yanıt vermiyor). Girdikleriniz pencerede duruyor — internet gelince «Kaydet»e basın.",
-                            "Aloqasiz yetkazib beruvchini o'zgartirib bo'lmaydi (server javob bermayapti). Kiritilgan narsa oynada qoldi — internet paydo bo'lganda «Saqlash»ni bosing."))
+                            "Aloqasiz yetkazib beruvchini o'zgartirib bo'lmaydi (server javob bermayapti). Kiritilgan ma'lumot oynada saqlandi — internet paydo bo'lganda «Saqlash»ni bosing."))
                 : T("Не сохранено: ", "Сакталган жок: ", "Not saved: ", "Kaydedilmedi: ", "Saqlanmadi: ")
                   + (ex is OperationCanceledException ? T("сервер не ответил", "сервер жооп берген жок", "the server didn't respond", "sunucu yanıt vermedi", "server javob bermadi")
                       : ex is InvalidOperationException ? ex.Message : ServerTelegramBotApi.DescribeFields(ex)));

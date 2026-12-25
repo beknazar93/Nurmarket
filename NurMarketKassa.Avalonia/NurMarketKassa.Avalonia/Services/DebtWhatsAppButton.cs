@@ -88,7 +88,7 @@ internal sealed class DebtWhatsAppButton : Button
         : string.IsNullOrWhiteSpace(phone)
             ? Tr.T("У клиента нет телефона. Добавьте номер в карточке клиента — кнопка «WA» станет активной.", "Кардардын телефону жок. Кардардын картасына номер кошуңуз — «WA» баскычы иштейт.",
                 "The customer has no phone. Add a number in the customer card and the “WA” button will work.", "Müşterinin telefonu yok. Müşteri kartına numara ekleyin — «WA» düğmesi açılır.",
-                "Mijozning telefoni yo'q. Mijoz kartasiga raqam qo'shing — «WA» tugmasi ishlaydi.")
+                "Mijozning telefoni yo'q. Mijoz kartasiga raqam qo'shing — «WA» tugmasi faollashadi.")
             : Tr.T("Номер клиента не похож на телефонный (нужен вид +996 700 123 456 или 0700 123 456). Исправьте его в карточке клиента.",
                 "Кардардын номери телефонго окшобойт (+996 700 123 456 же 0700 123 456 түрүндө болушу керек). Аны кардардын картасында оңдоңуз.",
                 "The customer's number doesn't look like a phone number (use +996 700 123 456 or 0700 123 456). Fix it in the customer card.",

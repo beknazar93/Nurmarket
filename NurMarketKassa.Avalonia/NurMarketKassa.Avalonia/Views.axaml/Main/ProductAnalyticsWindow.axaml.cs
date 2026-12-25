@@ -423,7 +423,7 @@ public sealed class ProductAnalyticsWindow : Window
                        "күн болду — ордунда жатабы, баасын түшүрүү убагы келдиби, текшериңиз.",
                        "days — check that it is still on the shelf and whether it is time to mark it down.",
                        "gün geçti — ürün rafta mı ve indirim zamanı gelmiş mi kontrol edin.",
-                       "kun sotilmagan — javonda borligini tekshiring, balki narxini tushirish kerak.")));
+                       "kun sotilmagan — tokchada borligini tekshiring, balki narxini tushirish kerak.")));
         }
 
         // «Что это значит» ни о чём не говорило: по заголовку непонятно, что внутри. В карточке
@@ -655,7 +655,7 @@ public sealed class ProductAnalyticsWindow : Window
                 "Сервер жооп берген жок — төмөндө бул компьютердин тарыхы боюнча гана (толук эмес болушу мүмкүн, бүт чекке арзандатуу кемитилген эмес). Кийинчерээк «Жаңылоо» басыңыз.",
                 "The server did not respond — below are figures from this computer's history only (they may be incomplete; the whole-receipt discount is not subtracted). Press “Refresh” later.",
                 "Sunucu yanıt vermedi — aşağıdaki rakamlar yalnızca bu bilgisayarın geçmişinden (eksik olabilir, fişin tamamına indirim düşülmedi). Daha sonra «Yenile»ye basın.",
-                "Server javob bermadi — quyida faqat shu kompyuter tarixi bo'yicha (to'liq bo'lmasligi mumkin, butun chekka chegirma ayirilmagan). Keyinroq «Yangilash»ni bosing.");
+                "Server javob bermadi — quyida faqat shu kompyuter tarixi bo'yicha (to'liq bo'lmasligi mumkin, butun chekka chegirma ayirilmagan). Keyinroq «Yangilash» tugmasini bosing.");
         if (lines is null)
             return Tr.T("Сервер не ответил — продажи за период показать не из чего (своей истории продаж у этого компьютера нет). Нажмите «Обновить» позже.",
                 "Сервер жооп берген жок — мезгилдеги сатууларды көрсөтүүгө маалымат жок (бул компьютердин өз сатуу тарыхы жок). Кийинчерээк «Жаңылоо» басыңыз.",

@@ -322,7 +322,7 @@ public partial class AccountView : UserControl
                     $"«Эски шарттар боюнча» жеңилдиги «Стартта» иштебейт. Акылуу болду: {closed}. Керектүүсүн Маркетплейстен туташтырыңыз — айлык баасы абонплатага кошулат.",
                     $"The “old terms” benefit does not apply on “Start”. These became paid: {closed}. Connect what you need in the Marketplace — the monthly price is added to the subscription fee.",
                     $"«Eski koşullar» avantajı «Start»ta geçerli değil. Ücretli oldu: {closed}. İhtiyacınız olanı Marketplace'ten bağlayın — aylık fiyat abonelik ücretine eklenir.",
-                    $"«Eski shartlar» imtiyozi «Start»da amal qilmaydi. Pullik bo'ldi: {closed}. Kerakligini Marketpleysdan ulang — oylik narx abonent to'loviga qo'shiladi."),
+                    $"«Eski shartlar» imtiyozi «Start»da amal qilmaydi. Pullik bo'lganlar: {closed}. Kerakligini Marketpleysdan ulang — oylik narx abonent to'loviga qo'shiladi."),
                 Foreground = ThemeBrush("BrushWarning", Brushes.DarkOrange), TextWrapping = TextWrapping.Wrap,
             });
     }

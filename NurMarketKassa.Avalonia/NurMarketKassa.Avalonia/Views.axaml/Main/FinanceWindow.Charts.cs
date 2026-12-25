@@ -662,7 +662,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 ? Tr.T("За сегодня продаж нет", "Бүгүн сатуу жок", "No sales today", "Bugün satış yok", "Bugun sotuv yo'q")
                 : single
                     ? Tr.T("За выбранный день продаж нет", "Тандалган күнү сатуу жок", "No sales for the selected day", "Seçilen gün için satış yok", "Tanlangan kunda sotuv yo'q")
-                    : Tr.T("За выбранный период продаж нет", "Тандалган мезгилде сатуу жок", "No sales for the selected period", "Seçilen dönemde satış yok", "Tanlangan davrda sotuv yo'q");
+                    : Tr.T("За выбранный период продаж нет", "Тандалган мезгилде сатуу жок", "No sales for the selected period", "Seçilen dönemde satış yok", "Tanlangan davrda sotuvlar yo'q");
             EmptyPeriodWeekButton.Content = Tr.T("Показать неделю", "Жумасын көрсөтүү", "Show the week", "Haftayı göster", "Haftani ko'rsatish");
             EmptyPeriodWeekButton.IsVisible = single;
         }

@@ -385,7 +385,7 @@ public partial class StaffTimesheetWindow : Window, IOwnerSectionExcel, IOwnerSe
                 $"Текшериңиз: 16 сааттан узун смена — {longShifts} (смена жабылбай калган болушу мүмкүн, саат көбөйтүлгөн).",
                 $"Check: shifts longer than 16 h — {longShifts} (a shift may have been left open, hours are overstated).",
                 $"Kontrol edin: 16 saatten uzun vardiya — {longShifts} (vardiya açık unutulmuş olabilir, saatler fazla).",
-                $"Tekshiring: 16 soatdan uzun smena — {longShifts} (smena yopilmay qolgan bo'lishi mumkin, soatlar oshirilgan).");
+                $"Tekshiring: 16 soatdan uzun smena — {longShifts} ta (smena yopilmay qolgan bo'lishi mumkin, soatlar oshirilgan).");
         return text;
     }
 

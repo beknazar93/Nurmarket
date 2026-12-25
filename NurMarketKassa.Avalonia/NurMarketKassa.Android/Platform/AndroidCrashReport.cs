@@ -169,7 +169,7 @@ public class CrashActivity : Activity
                 "Программа ката менен жабылды",
                 "The program closed because of an error",
                 "Program bir hata nedeniyle kapandı",
-                "Dastur xato tufayli yopildi"),
+                "Dastur xatolik tufayli yopildi"),
             TextSize = 20,
         };
         title.SetTypeface(null, Android.Graphics.TypefaceStyle.Bold);

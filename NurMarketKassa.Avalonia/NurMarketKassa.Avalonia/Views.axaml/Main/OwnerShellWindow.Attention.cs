@@ -266,7 +266,7 @@ public partial class OwnerShellWindow
                         "Байланышсыз жасалган чектер, кирүүлөр, жаңы товарлар жана операциялар жөнөтүлүүнү күтүп жатат.",
                         "Receipts, receivings, new products and operations made offline are waiting to be sent.",
                         "Bağlantısız yapılan fişler, mal kabulleri, yeni ürünler ve işlemler gönderilmeyi bekliyor.",
-                        "Aloqasiz qilingan cheklar, kirimlar, yangi tovarlar va amallar yuborilishini kutmoqda.")
+                        "Aloqasiz qilingan cheklar, kirimlar, yangi mahsulotlar va amallar yuborilishini kutmoqda.")
                     + (_attnUnsentTill > 0
                         ? "\n" + Tr.T($"Из них в кассе этого компьютера: {_attnUnsentTill}", $"Анын ичинде ушул компьютердин кассасында: {_attnUnsentTill}",
                             $"Of them in this computer's till: {_attnUnsentTill}", $"Bunlardan bu bilgisayarın kasasında: {_attnUnsentTill}", $"Shundan shu kompyuter kassasida: {_attnUnsentTill}")

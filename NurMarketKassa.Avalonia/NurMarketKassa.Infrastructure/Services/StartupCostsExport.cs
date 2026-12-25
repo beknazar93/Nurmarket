@@ -79,7 +79,7 @@ public static class StartupCostsExport
                         "none — recent profit is not positive or there is too little data", "yok — son aylardaki kâr pozitif değil veya veri az", "yo'q — so'nggi oylardagi foyda musbat emas yoki ma'lumot kam")));
             if (meta.Amortize)
                 rows.Add((Tr.T($"Амортизация: вложения списываются равномерно на {meta.AmortMonths} мес., списано к сегодня", $"Амортизация: салымдар {meta.AmortMonths} айга бирдей эсептен чыгат, бүгүнкүгө чейин",
-                    $"Amortization: spread evenly over {meta.AmortMonths} months, written off to date", $"Amortisman: {meta.AmortMonths} aya eşit dağıtılır, bugüne kadar", $"Amortizatsiya: {meta.AmortMonths} oyga teng bo'linadi, bugungacha"), Money(p.AmortizedToDate)));
+                    $"Amortization: spread evenly over {meta.AmortMonths} months, written off to date", $"Amortisman: {meta.AmortMonths} aya eşit dağıtılır, bugüne kadar", $"Amortizatsiya: {meta.AmortMonths} oyga teng taqsimlanadi, bugungacha"), Money(p.AmortizedToDate)));
         }
         return rows;
     }

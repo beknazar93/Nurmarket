@@ -366,7 +366,7 @@ public sealed partial class SyncService
                     $"{remaining} more receipt(s) are waiting: the confirmation lasts 5 minutes — press “Confirm sending…” and enter the PIN again.",
                     $"{remaining} fiş daha bekliyor: onay 5 dakika geçerli — «Göndermeyi onayla…»ya basıp PIN'i yeniden girin.",
                     $"Yana {remaining} ta chek kutmoqda: tasdiqlash 5 daqiqa amal qiladi — «Yuborishni tasdiqlash…»ni bosib, PIN ni qayta kiriting.")
-                : Tr.T($"Ещё {remaining} чек. не тронуты.", $"Дагы {remaining} чек тийилген жок.", $"{remaining} more receipt(s) were not touched.", $"{remaining} fiş daha dokunulmadı.", $"Yana {remaining} ta chek tegilmadi."));
+                : Tr.T($"Ещё {remaining} чек. не тронуты.", $"Дагы {remaining} чек тийилген жок.", $"{remaining} more receipt(s) were not touched.", $"{remaining} fiş daha dokunulmadı.", $"Yana {remaining} ta chek tegmadi."));
         if (!string.IsNullOrWhiteSpace(lastFailure))
             parts.Add(lastFailure!);
         return string.Join(" ", parts);

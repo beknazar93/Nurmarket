@@ -87,7 +87,7 @@ internal static class AutoUpdateUi
         $"{version} жаңыртуусу даяр, касса бош турат. {seconds} секундадан кийин орнотулат, касса кайра ачылат. Смена жана кечиктирилген чектер сакталат. «Кийинчерээк» — кечеңдетүү.",
         $"Update {version} is ready and the till is idle. Installing in {seconds} s, the till will restart. The shift and held receipts are kept. «Later» postpones it.",
         $"{version} güncellemesi hazır, kasa boşta. {seconds} sn sonra kurulacak, kasa yeniden başlayacak. Vardiya ve bekletilen fişler korunur. «Sonra» — ertele.",
-        $"{version} yangilanishi tayyor, kassa bo'sh. {seconds} soniyadan keyin o'rnatiladi, kassa qayta ishga tushadi. Smena va kechiktirilgan cheklar saqlanadi. «Keyinroq» — kechiktirish.");
+        $"{version} yangilanishi tayyor, kassa bo'sh turibdi. {seconds} soniyadan keyin o'rnatiladi, kassa qayta ishga tushadi. Smena va kechiktirilgan cheklar saqlanadi. «Keyinroq» — kechiktirish.");
 
     private static Window? MainWindowOrNull() =>
         (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is { IsVisible: true } w ? w : null;
@@ -154,7 +154,7 @@ internal static class AutoUpdateUi
                     "Азыр жаңыртууга болбойт: чекте товарлар бар, төлөм жүрүп жатат же жөнөтүлбөгөн сатуулар бар. Жаңыртуу кийинчерээк орнотулат.",
                     "Can't update right now: the receipt has items, a payment is in progress or sales are not sent yet. The update will install later.",
                     "Şu an güncellenemez: fişte ürün var, ödeme sürüyor veya gönderilmemiş satışlar var. Güncelleme daha sonra kurulacak.",
-                    "Hozir yangilab bo'lmaydi: chekda mahsulotlar bor, to'lov ketmoqda yoki yuborilmagan sotuvlar bor. Yangilanish keyinroq o'rnatiladi."), warning: true);
+                    "Hozir yangilab bo'lmaydi: chekda mahsulotlar bor, to'lov ketmoqda yoki yuborilmagan sotuvlar mavjud. Yangilanish keyinroq o'rnatiladi."), warning: true);
                 return;
             }
 
@@ -204,7 +204,7 @@ internal static class AutoUpdateUi
         {
             MainStatusViewModel.TryShowInfoToast(Tr.T("Скачиваем обновление в фоне — это не мешает работе.",
                 "Жаңыртуу фондо жүктөлүүдө — иштөөгө тоскоол болбойт.", "Downloading the update in the background — you can keep working.",
-                "Güncelleme arka planda indiriliyor — çalışmanıza engel olmaz.", "Yangilanish fonda yuklanmoqda — ishga xalaqit bermaydi."));
+                "Güncelleme arka planda indiriliyor — çalışmanıza engel olmaz.", "Yangilanish fonda yuklanmoqda — bu ishga xalaqit bermaydi."));
             var ok = await c.EnsureDownloadedAsync(null, manual: true).ConfigureAwait(true);
             if (!ok || c.DownloadedVersion is not { } version)
             {
@@ -212,7 +212,7 @@ internal static class AutoUpdateUi
                     "Жаңыртууну жүктөө мүмкүн болгон жок. Кийинчерээк же Жөндөөлөр → Жаңыртуулар аркылуу кайра аракет кылыңыз.",
                     "Could not download the update. Try again later or in Settings → Updates.",
                     "Güncelleme indirilemedi. Daha sonra veya Ayarlar → Güncellemeler'den tekrar deneyin.",
-                    "Yangilanishni yuklab bo'lmadi. Keyinroq yoki Sozlamalar → Yangilanishlar orqali qayta urinib ko'ring."), warning: true);
+                    "Yangilanishni yuklab bo'lmadi. Keyinroq yoki Sozlamalar → Yangilanishlar orqali yana urinib ko'ring."), warning: true);
                 return;
             }
 

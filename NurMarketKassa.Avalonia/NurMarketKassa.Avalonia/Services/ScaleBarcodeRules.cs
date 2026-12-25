@@ -275,7 +275,7 @@ internal static class ScaleBarcodeRules
                 "касса окубайт: маани 0 — этикеткада сумма жок (баалар таразага жүктөлгөн эмес)",
                 "the till cannot read it: value 0 — the label has no amount (prices are not loaded into the scale)",
                 "kasa okuyamaz: değer 0 — etikette tutar yok (fiyatlar tartıya yüklenmemiş)",
-                "kassa o‘qiy olmaydi: qiymat 0 — yorliqda summa yo‘q (narxlar taroziga yuklanmagan)"));
+                "kassa o'qiy olmaydi: qiymat 0 — yorliqda summa yo'q (narxlar taroziga yuklanmagan)"));
         }
         var what = parsed.Kind == WeightBarcodeValueKind.Weight
             ? Kg(parsed.Value)
@@ -341,7 +341,7 @@ internal static class ScaleBarcodeRules
         if (code.Length != 13)
         {
             error = Tr.T($"Нужно 13 цифр штрихкода, а введено {code.Length}.", $"Штрих-коддун 13 саны керек, киргизилгени {code.Length}.",
-                $"A barcode needs 13 digits; {code.Length} entered.", $"Barkod 13 hane olmalı; {code.Length} girildi.", $"Shtrix-kod 13 raqam bo‘lishi kerak, kiritilgani {code.Length}.");
+                $"A barcode needs 13 digits; {code.Length} entered.", $"Barkod 13 hane olmalı; {code.Length} girildi.", $"Shtrix-kod 13 raqam bo'lishi kerak, kiritilgani {code.Length}.");
             return null;
         }
         if (code[0] != '2')
@@ -359,7 +359,7 @@ internal static class ScaleBarcodeRules
                 "Акыркы (текшерүү) сан туура келбейт — штрих-код туура киргизилгенин текшериңиз.",
                 "The last (check) digit does not match — check the barcode was entered correctly.",
                 "Son (kontrol) hane tutmuyor — barkodun doğru girildiğini kontrol edin.",
-                "Oxirgi (nazorat) raqam mos kelmaydi — shtrix-kod to‘g‘ri kiritilganini tekshiring.");
+                "Oxirgi (nazorat) raqam mos kelmaydi — shtrix-kod to'g'ri kiritilganini tekshiring.");
             return null;
         }
 

@@ -133,7 +133,7 @@ internal static class ImportFileBridge
                 $"«{name}» файлы {MaxCopyBytes / 1048576} МБ чоң. Кичирээк файл тандаңыз (жарнама үчүн кыска видео же сүрөт).",
                 $"The file “{name}” is larger than {MaxCopyBytes / 1048576} MB. Choose a smaller file (a short video or a picture for ads).",
                 $"«{name}» dosyası {MaxCopyBytes / 1048576} MB'tan büyük. Daha küçük bir dosya seçin (reklam için kısa video veya görsel).",
-                $"«{name}» fayli {MaxCopyBytes / 1048576} MB dan katta. Kichikroq fayl tanlang (reklama uchun qisqa video yoki rasm)."),
+                $"«{name}» fayli {MaxCopyBytes / 1048576} MB dan katta. Kichikroq fayl tanlang (reklama uchun — qisqa video yoki rasm)."),
             Tr.T("Файл слишком большой", "Файл өтө чоң", "File is too large", "Dosya çok büyük", "Fayl juda katta")));
     }
 

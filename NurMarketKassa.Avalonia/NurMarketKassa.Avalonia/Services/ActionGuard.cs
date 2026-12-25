@@ -42,7 +42,7 @@ public static class ActionGuard
                         "Байланыш жок: улуунун PIN коду текшерилген жок. Смена жабылат, жетишпестик журналга жазылды — ээси менен ырастаңыз.",
                         "No connection: the senior's PIN was not checked. The shift is closing; the shortage is logged — confirm it with the owner.",
                         "Bağlantı yok: yetkili PIN'i doğrulanamadı. Vardiya kapanıyor, eksik deftere yazıldı — sahibiyle onaylayın.",
-                        "Aloqa yo'q: katta xodimning PIN kodi tekshirilmadi. Smena yopiladi, kamomad jurnalga yozildi — egasi bilan tasdiqlang."), isWarning: true);
+                        "Aloqa yo'q: katta xodimning PIN kodi tekshirilmadi. Smena yopiladi, kamomad jurnalga yozildi — buni egasi bilan tasdiqlang."), isWarning: true);
                 return true;
             }
             FraudMonitor.OnPin(action, value, granted, subject);

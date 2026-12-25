@@ -16,7 +16,7 @@ public static class TransferSummaryText
             $"Позиция: {positions} · саны: {q}",
             $"Items: {positions} · quantity: {q}",
             $"Kalem: {positions} · miktar: {q}",
-            $"Pozitsiya: {positions} · miqdor: {q}");
+            $"Pozitsiyalar: {positions} · miqdor: {q}");
         if (positions <= 0)
             return head;
 

@@ -459,7 +459,7 @@ public partial class TelegramBotSetupWindow : Window
                 $"Ботко {code} кодун ӨЗҮҢҮЗДҮН Telegram'дан жөнөтүңүз: бот менен жеке чатка — сандарды гана (же «Ботумду ачуу» баскычын басыңыз), дүкөндүн тобуна — /code {code}. Код 10 мүнөт жарактуу. Күтүп жатам…",
                 $"Send the code {code} to the bot from YOUR Telegram: in a private chat with the bot — just the digits (or press “Open my bot”), in the shop group — /code {code}. The code is valid for 10 minutes. Waiting…",
                 $"{code} kodunu bota KENDİ Telegram'ınızdan gönderin: botla özel sohbette — sadece rakamlar (veya «Botumu aç»a basın), mağaza grubunda — /code {code}. Kod 10 dakika geçerli. Bekliyorum…",
-                $"{code} kodini botga O'Z Telegram'ingizdan yuboring: bot bilan shaxsiy chatga — faqat raqamlar (yoki «Botimni ochish»ni bosing), do'kon guruhiga — /code {code}. Kod 10 daqiqa amal qiladi. Kutyapman…");
+                $"{code} kodini O'Z Telegram'ingizdan botga yuboring: bot bilan shaxsiy chatga — faqat raqamlar (yoki «Botimni ochish»ni bosing), do'kon guruhiga — /code {code}. Kod 10 daqiqa amal qiladi. Kutyapman…");
             var result = await completion.ConfigureAwait(true);
             _ownerCode = null;
             if (!result.Ok || result.ChatId == null)

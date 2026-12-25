@@ -521,7 +521,7 @@ public sealed class AbcSectionView : UserControl
                 ? Tr.T($"Вклад каждого — первые {shown} из {slice.Rows.Count}", $"Ар биринин салымы — алгачкы {shown} / {slice.Rows.Count}", $"Each item's contribution — top {shown} of {slice.Rows.Count}",
                     $"Her birinin katkısı — ilk {shown} / {slice.Rows.Count}", $"Har birining hissasi — birinchi {shown} / {slice.Rows.Count}")
                 : Tr.T($"Вклад каждого — все {slice.Rows.Count}", $"Ар биринин салымы — баары {slice.Rows.Count}", $"Each item's contribution — all {slice.Rows.Count}",
-                    $"Her birinin katkısı — tümü {slice.Rows.Count}", $"Har birining hissasi — barchasi {slice.Rows.Count}");
+                    $"Her birinin katkısı — tümü {slice.Rows.Count}", $"Har birining hissasi — barchasi {slice.Rows.Count} ta");
 
             var rightTitle = stock
                 ? Tr.T("Стоимость остатка", "Калдыктын наркы", "Inventory value", "Stok değeri", "Qoldiq qiymati")

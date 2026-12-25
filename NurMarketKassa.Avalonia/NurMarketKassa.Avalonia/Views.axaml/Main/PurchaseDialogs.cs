@@ -507,7 +507,7 @@ public sealed class PurchaseReceiptDialog : Window
         }
         var supplierDocText = PurchaseNumberUi.SupplierDocText(r.SupplierDocNumber, r.SupplierDocDate);
         if (supplierDocText.Length > 0)
-            Line(T("Накладная поставщика", "Жеткирүүчүнүн накладнойу", "Supplier invoice", "Tedarikçi faturası", "Yetkazib beruvchi yuk xati"), r.SupplierDocNumber + (r.SupplierDocDate is { } sd ? " · " + sd.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : ""));
+            Line(T("Накладная поставщика", "Жеткирүүчүнүн накладнойу", "Supplier invoice", "Tedarikçi faturası", "Yetkazib beruvchining yuk xati"), r.SupplierDocNumber + (r.SupplierDocDate is { } sd ? " · " + sd.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : ""));
         if (r.EsfNumber.Length > 0) // 2026-11-26 (ТОП-15 п. 4)
             Line(T("№ ЭСФ", "ЭСФ №", "ESF no.", "ESF no.", "ESF №"), r.EsfNumber);
         Line(T("Поставщик", "Жеткирүүчү", "Supplier", "Tedarikçi", "Yetkazib beruvchi"), r.SupplierName);
@@ -571,7 +571,7 @@ public sealed class PurchaseReceiptDialog : Window
                     "Накладнойдун баштапкы файлы сакталган эмес: NurCRM сервери кирүү файлын сактабайт, ал эми бул касса накладнойду файл менен жүктөгөн эмес. Төмөндөн кирүүнүн PDF жүктөп алса болот.",
                     "The original invoice file is not saved: the NurCRM server does not keep a file for a receipt, and this till did not load the invoice from a file. You can download the receipt PDF below.",
                     "Orijinal fatura dosyası kaydedilmedi: NurCRM sunucusu giriş için dosya saklamaz, bu kasa da faturayı dosyadan yüklemedi. Aşağıdan giriş PDF'ini indirebilirsiniz.",
-                    "Yuk xatining asl fayli saqlanmagan: NurCRM serveri kirim uchun fayl saqlamaydi, bu kassa esa yuk xatini fayldan yuklamagan. Quyidan kirim PDF'ini yuklab olish mumkin.");
+                    "Yuk xatining asl fayli saqlanmagan: NurCRM serveri kirim faylini saqlamaydi, bu kassa esa yuk xatini fayldan yuklamagan. Quyidan kirim PDF faylini yuklab olish mumkin.");
                 fileRow.Children.Add(fileNote);
             }
             panel.Children.Add(fileRow);

@@ -20,7 +20,7 @@ public static class ThemeReadability
             var variant = i.Dark
                 ? Tr.T("тёмный", "караңгы", "dark", "koyu", "qorong'i")
                 : Tr.T("светлый", "жарык", "light", "açık", "yorug'");
-            return $"• {i.What} ({variant}): {i.Ratio:0.0}:1, " + Tr.T($"нужно от {i.Min:0.#}:1", $"{i.Min:0.#}:1 же андан жогору керек", $"needs at least {i.Min:0.#}:1", $"en az {i.Min:0.#}:1 gerekir", $"kamida {i.Min:0.#}:1 kerak");
+            return $"• {i.What} ({variant}): {i.Ratio:0.0}:1, " + Tr.T($"нужно от {i.Min:0.#}:1", $"{i.Min:0.#}:1 же андан жогору керек", $"needs at least {i.Min:0.#}:1", $"en az {i.Min:0.#}:1 gerekir", $"kamida {i.Min:0.#} : 1 kerak");
         }).ToList();
         if (issues.Count > maxLines)
             lines.Add(Tr.T($"…и ещё {issues.Count - maxLines}", $"…дагы {issues.Count - maxLines}", $"…and {issues.Count - maxLines} more", $"…ve {issues.Count - maxLines} tane daha", $"…yana {issues.Count - maxLines} ta"));

@@ -38,8 +38,8 @@ public static partial class MarketplaceDemos
             Step(T("3. В кассе отсканируйте этикетку", "3. Кассада этикетканы сканерлеңиз", "3. At the till, scan the label", "3. Kasada etiketi okutun", "3. Kassada etiketkani skanerlang"),
                 FoodTill(),
                 Input(T("Штрихкод", "Штрихкод", "Barcode", "Barkod", "Shtrixkod"), "2012004026040", true),
-                Note(T("Касса читает код товара и вес прямо из штрихкода", "Касса товардын кодун жана салмакты штрихкоддон түз окуйт", "The till reads the product code and weight right from the barcode", "Kasa ürün kodunu ve ağırlığı doğrudan barkoddan okur", "Kassa tovar kodi va vaznni to'g'ridan-to'g'ri shtrixkoddan o'qiydi"))),
-            Step(T("4. Товар и вес уже в чеке — вводить ничего не нужно", "4. Товар жана салмак чекте — эч нерсе киргизбейсиз", "4. The product and weight are in the receipt — nothing to type", "4. Ürün ve ağırlık fişte — bir şey yazmanız gerekmez", "4. Tovar va vazn chekda — hech narsa kiritish shart emas"),
+                Note(T("Касса читает код товара и вес прямо из штрихкода", "Касса товардын кодун жана салмакты штрихкоддон түз окуйт", "The till reads the product code and weight right from the barcode", "Kasa ürün kodunu ve ağırlığı doğrudan barkoddan okur", "Kassa mahsulot kodi va vaznni to'g'ridan-to'g'ri shtrixkoddan o'qiydi"))),
+            Step(T("4. Товар и вес уже в чеке — вводить ничего не нужно", "4. Товар жана салмак чекте — эч нерсе киргизбейсиз", "4. The product and weight are in the receipt — nothing to type", "4. Ürün ve ağırlık fişte — bir şey yazmanız gerekmez", "4. Mahsulot va vazn chekda — hech narsa kiritish shart emas"),
                 FoodTill(),
                 Row(T("Сыр «Голландский»", "«Голландиялык» быштак", "Dutch cheese", "Hollanda peyniri", "«Gollandiya» pishlog'i"), "260,40", MockTone.Normal, true, "0,420 " + FoodKg() + " × 620"),
                 Total(FoodTotal(), "260,40")),
@@ -47,9 +47,9 @@ public static partial class MarketplaceDemos
         () =>
         [
             Gain("scale-balance", T("Весы и касса вместе", "Таразы жана касса бирге", "Scale and till together", "Terazi ve kasa birlikte", "Tarozi va kassa birga"),
-                T("Товары с PLU уходят на весы, а этикетка с весов читается в кассе.", "PLU товарлар таразыга кетет, таразынын этикеткасы кассада окулат.", "Products with PLU go to the scale and its label is read at the till.", "PLU'lu ürünler tartıya gider, terazi etiketi kasada okunur.", "PLU tovarlar tarozilarga ketadi, tarozi etiketkasi kassada o'qiladi.")),
+                T("Товары с PLU уходят на весы, а этикетка с весов читается в кассе.", "PLU товарлар таразыга кетет, таразынын этикеткасы кассада окулат.", "Products with PLU go to the scale and its label is read at the till.", "PLU'lu ürünler tartıya gider, terazi etiketi kasada okunur.", "PLU mahsulotlar tarozilarga ketadi, tarozi etiketkasi kassada o'qiladi.")),
             Gain("barcode-scan", T("Без ввода веса", "Салмак киргизүүсүз", "No typing the weight", "Ağırlık yazmadan", "Vaznni kiritmasdan"),
-                T("Касса сама берёт товар и вес из штрихкода — кассир ничего не набирает.", "Касса товарды жана салмакты штрихкоддон өзү алат — кассир эч нерсе терпейт.", "The till takes the product and weight from the barcode — the cashier types nothing.", "Kasa ürünü ve ağırlığı barkoddan alır — kasiyer bir şey yazmaz.", "Kassa tovar va vaznni shtrixkoddan oladi — kassir hech narsa kiritmaydi.")),
+                T("Касса сама берёт товар и вес из штрихкода — кассир ничего не набирает.", "Касса товарды жана салмакты штрихкоддон өзү алат — кассир эч нерсе терпейт.", "The till takes the product and weight from the barcode — the cashier types nothing.", "Kasa ürünü ve ağırlığı barkoddan alır — kasiyer bir şey yazmaz.", "Kassa mahsulot va vaznni shtrixkoddan oladi — kassir hech narsa kiritmaydi.")),
             Gain("printer-outline", T("Популярные модели весов", "Белгилүү таразы моделдери", "Popular scale models", "Yaygın terazi modelleri", "Mashhur tarozi modellari"),
                 T("Работает со Штрих, Rongta, CAS, Масса-К и TM-30F.", "Штрих, Rongta, CAS, Масса-К жана TM-30F менен иштейт.", "Works with Shtrikh, Rongta, CAS, Massa-K and TM-30F.", "Shtrikh, Rongta, CAS, Massa-K ve TM-30F ile çalışır.", "Shtrix, Rongta, CAS, Massa-K va TM-30F bilan ishlaydi.")),
         ]);
@@ -62,7 +62,7 @@ public static partial class MarketplaceDemos
                 Row(T("Йогурт клубничный", "Кулпунай йогурт", "Strawberry yogurt", "Çilekli yoğurt", "Qulupnayli yogurt"), "24 " + T("шт", "даана", "pcs", "adet", "dona")),
                 Input(T("Срок годности", "Жарактуулук мөөнөтү", "Expiry date", "Son kullanma tarihi", "Yaroqlilik muddati"), "25.11.2026", true),
                 Input(T("Партия", "Партия", "Batch", "Parti", "Partiya"), "П-0412")),
-            Step(T("2. В окне «Партии» у товара видны остатки по срокам", "2. Товардагы «Партиялар» терезесинде мөөнөттөр боюнча калдыктар көрүнөт", "2. The product's “Batches” window shows stock by expiry date", "2. Ürünün «Partiler» penceresinde süreye göre stok görünür", "2. Tovarning «Partiyalar» oynasida muddatlar bo'yicha qoldiq ko'rinadi"),
+            Step(T("2. В окне «Партии» у товара видны остатки по срокам", "2. Товардагы «Партиялар» терезесинде мөөнөттөр боюнча калдыктар көрүнөт", "2. The product's “Batches” window shows stock by expiry date", "2. Ürünün «Partiler» penceresinde süreye göre stok görünür", "2. Mahsulotning «Partiyalar» oynasida muddatlar bo'yicha qoldiq ko'rinadi"),
                 T("Партии: йогурт", "Партиялар: йогурт", "Batches: yogurt", "Partiler: yoğurt", "Partiyalar: yogurt"),
                 Row("П-0398 · " + T("до", "чейин", "until", "şu tarihe kadar", "gacha") + " 18.11", "6 " + T("шт", "даана", "pcs", "adet", "dona"), MockTone.Bad, true),
                 Row("П-0412 · " + T("до", "чейин", "until", "şu tarihe kadar", "gacha") + " 25.11", "24 " + T("шт", "даана", "pcs", "adet", "dona"), MockTone.Warn),
@@ -81,9 +81,9 @@ public static partial class MarketplaceDemos
         () =>
         [
             Gain("calendar-range", T("Помнит срок каждого прихода", "Ар бир келген мөөнөттү эстейт", "Remembers each delivery's date", "Her girişin tarihini hatırlar", "Har bir kirim muddatini eslaydi"),
-                T("Срок годности и партия записываются при приёмке и видны у товара.", "Жарактуулук мөөнөтү жана партия кабыл алууда жазылат, товардан көрүнөт.", "Expiry date and batch are saved on receiving and shown on the product.", "Son kullanma tarihi ve parti mal kabulde kaydedilir, üründe görünür.", "Yaroqlilik muddati va partiya qabul qilishda yoziladi, tovarda ko'rinadi.")),
+                T("Срок годности и партия записываются при приёмке и видны у товара.", "Жарактуулук мөөнөтү жана партия кабыл алууда жазылат, товардан көрүнөт.", "Expiry date and batch are saved on receiving and shown on the product.", "Son kullanma tarihi ve parti mal kabulde kaydedilir, üründe görünür.", "Yaroqlilik muddati va partiya qabul qilishda yoziladi, mahsulotda ko'rinadi.")),
             Gain("eye-check-outline", T("Предупреждение о просрочке", "Мөөнөтү өткөнү тууралуу эскертүү", "Warning about expired goods", "Süresi geçenler için uyarı", "Muddati o'tganlar haqida ogohlantirish"),
-                T("Просроченный товар не продадут по ошибке: касса спросит «Продать всё равно?».", "Мөөнөтү өткөн товар жаңылыштык менен сатылбайт: касса «Баары бир сатабызбы?» деп сурайт.", "Expired goods are not sold by mistake: the till asks “Sell anyway?”.", "Süresi geçen ürün yanlışlıkla satılmaz: kasa «Yine de satılsın mı?» diye sorar.", "Muddati o'tgan tovar xato sotilmaydi: kassa «Baribir sotamizmi?» deb so'raydi.")),
+                T("Просроченный товар не продадут по ошибке: касса спросит «Продать всё равно?».", "Мөөнөтү өткөн товар жаңылыштык менен сатылбайт: касса «Баары бир сатабызбы?» деп сурайт.", "Expired goods are not sold by mistake: the till asks “Sell anyway?”.", "Süresi geçen ürün yanlışlıkla satılmaz: kasa «Yine de satılsın mı?» diye sorar.", "Muddati o'tgan mahsulot xato sotilmaydi: kassa «Baribir sotamizmi?» deb so'raydi.")),
             Gain("history", T("Остатки по партиям", "Партиялар боюнча калдык", "Stock by batch", "Partilere göre stok", "Partiyalar bo'yicha qoldiq"),
                 T("В окне «Партии» видно, что и до какой даты лежит на складе.", "«Партиялар» терезесинде эмне жана кайсы датага чейин кампада жатканы көрүнөт.", "The “Batches” window shows what is in stock and until when.", "«Partiler» penceresinde neyin ne zamana kadar depoda olduğu görünür.", "«Partiyalar» oynasida nima va qaysi sanagacha omborda turgani ko'rinadi.")),
         ]);
@@ -91,7 +91,7 @@ public static partial class MarketplaceDemos
         // ── Быстрые товары ──
         d["quick_items"] = new(() =>
         [
-            Step(T("1. Чек пуст — вверху крупные кнопки ходовых товаров", "1. Чек бош — жогорку жагында эң көп сатылган товарлардын чоң баскычтары", "1. The receipt is empty — big buttons of best sellers on top", "1. Fiş boş — üstte çok satan ürünlerin büyük düğmeleri", "1. Chek bo'sh — tepada ko'p sotiladigan tovarlarning katta tugmalari"),
+            Step(T("1. Чек пуст — вверху крупные кнопки ходовых товаров", "1. Чек бош — жогорку жагында эң көп сатылган товарлардын чоң баскычтары", "1. The receipt is empty — big buttons of best sellers on top", "1. Fiş boş — üstte çok satan ürünlerin büyük düğmeleri", "1. Chek bo'sh — tepada ko'p sotiladigan mahsulotlarning katta tugmalari"),
                 FoodTill(),
                 Tiles(-1, T("Хлеб", "Нан", "Bread", "Ekmek", "Non"), T("Пакет", "Пакет", "Bag", "Poşet", "Paket"), T("Вода 0,5 л", "Суу 0,5 л", "Water 0.5 l", "Su 0,5 l", "Suv 0,5 l"), T("Яйца", "Жумуртка", "Eggs", "Yumurta", "Tuxum")),
                 Note(T("Чек пуст — добавьте товар одной кнопкой", "Чек бош — товарды бир баскыч менен кошуңуз", "The receipt is empty — add an item with one button", "Fiş boş — ürünü tek düğmeyle ekleyin", "Chek bo'sh — tovarni bitta tugma bilan qo'shing"))),
@@ -114,7 +114,7 @@ public static partial class MarketplaceDemos
         () =>
         [
             Gain("flash-outline", T("Товар одним касанием", "Товар бир тийүү менен", "An item in one tap", "Ürün tek dokunuşla", "Tovar bitta bosishda"),
-                T("Ходовые товары — крупными кнопками на пустом чеке.", "Эң көп сатылган товарлар — бош чекте чоң баскычтар менен.", "Best sellers as big buttons on an empty receipt.", "Çok satan ürünler boş fişte büyük düğmelerle.", "Ko'p sotiladigan tovarlar bo'sh chekda katta tugmalar bilan.")),
+                T("Ходовые товары — крупными кнопками на пустом чеке.", "Эң көп сатылган товарлар — бош чекте чоң баскычтар менен.", "Best sellers as big buttons on an empty receipt.", "Çok satan ürünler boş fişte büyük düğmelerle.", "Ko'p sotiladigan mahsulotlar bo'sh chekda katta tugmalar bilan.")),
             Gain("gesture-tap", T("Без поиска и штрихкода", "Издөөсүз жана штрихкодсуз", "No search or barcode", "Arama ve barkod yok", "Qidirish va shtrixkodsiz"),
                 T("Хлеб, воду и пакет пробивают прямо с экрана — быстрее очередь.", "Нанды, сууну жана пакетти түз экрандан тандайт — кезек тезирээк өтөт.", "Bread, water and bags are rung up right from the screen — a faster queue.", "Ekmek, su ve poşet doğrudan ekrandan okutulur — kuyruk hızlanır.", "Non, suv va paket to'g'ridan-to'g'ri ekrandan tanlanadi — navbat tezlashadi.")),
             Gain("eye-outline", T("Блок можно скрыть", "Блокту жашырууга болот", "The block can be hidden", "Blok gizlenebilir", "Blokni yashirish mumkin"),
@@ -126,17 +126,17 @@ public static partial class MarketplaceDemos
         // ── PLU весовых товаров в каталоге (2026-11-28) ──
         d["plu_catalog"] = new(() =>
         [
-            Step(T("1. В карточке весового товара укажите PLU — как на весах", "1. Салмактуу товардун карточкасында PLU кодун көрсөтүңүз — таразадагыдай", "1. In the weighed product's card set the PLU — as on the scale", "1. Tartılı ürünün kartında PLU girin — terazideki gibi", "1. Vaznli tovar kartasida PLU ni kiriting — tarozidagidek"),
+            Step(T("1. В карточке весового товара укажите PLU — как на весах", "1. Салмактуу товардун карточкасында PLU кодун көрсөтүңүз — таразадагыдай", "1. In the weighed product's card set the PLU — as on the scale", "1. Tartılı ürünün kartında PLU girin — terazideki gibi", "1. Vaznli mahsulot kartasida PLU ni kiriting — tarozidagidek"),
                 FoodCard(),
                 Input(T("Название", "Аталышы", "Name", "Ad", "Nomi"), T("Сыр «Голландский»", "«Голландиялык» быштак", "Dutch cheese", "Hollanda peyniri", "«Gollandiya» pishlog'i")),
                 Chips(1, T("шт", "даана", "pcs", "adet", "dona"), FoodKg()),
                 Input("PLU", "12", true)),
-            Step(T("2. В каталоге кассы у весового товара появился бейдж «PLU 12»", "2. Кассанын каталогунда салмактуу товарда «PLU 12» белгиси пайда болду", "2. In the till catalog the weighed product shows a “PLU 12” badge", "2. Kasa kataloğunda tartılı üründe «PLU 12» rozeti göründü", "2. Kassa katalogida vaznli tovarda «PLU 12» belgisi paydo bo'ldi"),
+            Step(T("2. В каталоге кассы у весового товара появился бейдж «PLU 12»", "2. Кассанын каталогунда салмактуу товарда «PLU 12» белгиси пайда болду", "2. In the till catalog the weighed product shows a “PLU 12” badge", "2. Kasa kataloğunda tartılı üründe «PLU 12» rozeti göründü", "2. Kassa katalogida vaznli mahsulotda «PLU 12» belgisi paydo bo'ldi"),
                 FoodTill(),
                 Row(T("Сыр «Голландский»", "«Голландиялык» быштак", "Dutch cheese", "Hollanda peyniri", "«Gollandiya» pishlog'i"), "620", MockTone.Normal, true, "PLU 12"),
                 Row(T("Колбаса докторская", "Докторская колбаса", "Doctor's sausage", "Doktor sucuğu", "Doktorskaya kolbasa"), "540", MockTone.Normal, false, "PLU 15"),
                 Row(T("Макароны 450 г", "Макарон 450 г", "Pasta 450 g", "Makarna 450 g", "Makaron 450 g"), "85")),
-            Step(T("3. Не помните товар — наберите PLU в поиске: он первый в списке", "3. Товарды эстебесеңиз — издөөгө PLU терип коюңуз: ал тизмеде биринчи", "3. Do not remember the item — type the PLU in the search: it comes first", "3. Ürünü hatırlamıyorsanız — aramaya PLU yazın: listede ilk sırada", "3. Tovarni eslamasangiz — qidiruvga PLU ni yozing: u ro'yxatda birinchi"),
+            Step(T("3. Не помните товар — наберите PLU в поиске: он первый в списке", "3. Товарды эстебесеңиз — издөөгө PLU терип коюңуз: ал тизмеде биринчи", "3. Do not remember the item — type the PLU in the search: it comes first", "3. Ürünü hatırlamıyorsanız — aramaya PLU yazın: listede ilk sırada", "3. Mahsulotni eslamasangiz — qidiruvga PLU ni yozing: u ro'yxatda birinchi"),
                 FoodTill(),
                 Input(T("Поиск", "Издөө", "Search", "Arama", "Qidiruv"), "12", true),
                 Row(T("Сыр «Голландский»", "«Голландиялык» быштак", "Dutch cheese", "Hollanda peyniri", "«Gollandiya» pishlog'i"), "620", MockTone.Good, true, "PLU 12"),
@@ -150,9 +150,9 @@ public static partial class MarketplaceDemos
         () =>
         [
             Gain("image-outline", T("Видно фото и название", "Сүрөт жана аталыш көрүнөт", "Photo and name in view", "Fotoğraf ve ad görünür", "Surat va nom ko'rinadi"),
-                T("Рядом с фото весового товара стоит заметный бейдж с его PLU.", "Салмактуу товардун сүрөтүнүн жанында анын PLU коду бар көзгө урунган белги турат.", "A clear badge with its PLU stands next to the weighed product's photo.", "Tartılı ürünün fotoğrafının yanında PLU'sunu gösteren belirgin bir rozet durur.", "Vaznli tovar surati yonida uning PLU kodi bor ko'zga tashlanadigan belgi turadi.")),
+                T("Рядом с фото весового товара стоит заметный бейдж с его PLU.", "Салмактуу товардун сүрөтүнүн жанында анын PLU коду бар көзгө урунган белги турат.", "A clear badge with its PLU stands next to the weighed product's photo.", "Tartılı ürünün fotoğrafının yanında PLU'sunu gösteren belirgin bir rozet durur.", "Vaznli mahsulot surati yonida uning PLU kodi bor ko'zga tashlanadigan belgi turadi.")),
             Gain("magnify", T("Поиск по номеру", "Номер боюнча издөө", "Search by number", "Numarayla arama", "Raqam bo'yicha qidiruv"),
-                T("Число в поиске, равное PLU весового товара, ставит его первым в списке.", "Издөөдөгү салмактуу товардын PLU кодуна барабар сан аны тизмеде биринчи коёт.", "A number in the search equal to a weighed product's PLU puts it first in the list.", "Aramadaki, tartılı ürünün PLU'suna eşit sayı onu listede başa alır.", "Qidiruvdagi vaznli tovarning PLU siga teng son uni ro'yxatda birinchi qo'yadi.")),
+                T("Число в поиске, равное PLU весового товара, ставит его первым в списке.", "Издөөдөгү салмактуу товардын PLU кодуна барабар сан аны тизмеде биринчи коёт.", "A number in the search equal to a weighed product's PLU puts it first in the list.", "Aramadaki, tartılı ürünün PLU'suna eşit sayı onu listede başa alır.", "Qidiruvdagi vaznli mahsulotning PLU siga teng son uni ro'yxatda birinchi qo'yadi.")),
             Gain("eye-outline", T("Штучные — без изменений", "Даана товарлар — өзгөрүүсүз", "Piece items unchanged", "Adetli ürünler değişmez", "Donali tovarlar o'zgarmaydi"),
                 T("У штучных товаров и товаров без PLU ничего не появляется; выключили — всё как было.", "Даана товарларда жана PLU жок товарларда эч нерсе чыкпайт; өчүрсөңүз — баары мурдагыдай.", "Piece items and items without a PLU show nothing; turn it off and all is as before.", "Adetli ürünlerde ve PLU'su olmayanlarda hiçbir şey görünmez; kapatınca her şey eskisi gibi.", "Donali tovarlarda va PLU siz tovarlarda hech narsa chiqmaydi; o'chirsangiz — hammasi avvalgidek.")),
         ]);
@@ -207,7 +207,7 @@ public static partial class MarketplaceDemos
         () =>
         [
             Gain("ruler-square", T("Метры, литры, тонны", "Метр, литр, тонна", "Metres, litres, tonnes", "Metre, litre, ton", "Metr, litr, tonna"),
-                T("Товар продаётся не только штуками, но и в м, м², м³, л и т.", "Товар даана менен гана эмес, м, м², м³, л жана т менен да сатылат.", "A product sells not only by pieces but also in m, m², m³, l and t.", "Ürün yalnızca adetle değil, m, m², m³, l ve t ile de satılır.", "Tovar faqat dona bilan emas, m, m², m³, l va t bilan ham sotiladi.")),
+                T("Товар продаётся не только штуками, но и в м, м², м³, л и т.", "Товар даана менен гана эмес, м, м², м³, л жана т менен да сатылат.", "A product sells not only by pieces but also in m, m², m³, l and t.", "Ürün yalnızca adetle değil, m, m², m³, l ve t ile de satılır.", "Mahsulot faqat dona bilan emas, m, m², m³, l va t bilan ham sotiladi.")),
             Gain("counter", T("Количество — дробное", "Саны — бөлчөк", "A fractional quantity", "Kesirli miktar", "Miqdor — kasr"),
                 T("2,5 м кабеля или 3,5 л краски — одной строкой чека.", "2,5 м кабель же 3,5 л боёк — чектин бир сабы менен.", "2.5 m of cable or 3.5 l of paint — one receipt line.", "2,5 m kablo veya 3,5 l boya — fişin tek satırı.", "2,5 m kabel yoki 3,5 l bo'yoq — chekning bitta qatori.")),
             Gain("cash", T("Сумма считается сама", "Сумма өзү эсептелет", "The amount calculates itself", "Tutar kendiliğinden hesaplanır", "Summa o'zi hisoblanadi"),
@@ -217,7 +217,7 @@ public static partial class MarketplaceDemos
         // ── Упаковки ──
         d["packages"] = new(() =>
         [
-            Step(T("1. В карточке товара задайте штрихкод коробки и количество", "1. Товардын карточкасында куттун штрихкодун жана санын коюңуз", "1. In the product card set the box barcode and quantity", "1. Ürün kartında kutu barkodunu ve adedi girin", "1. Tovar kartasida quti shtrixkodi va sonini kiriting"),
+            Step(T("1. В карточке товара задайте штрихкод коробки и количество", "1. Товардын карточкасында куттун штрихкодун жана санын коюңуз", "1. In the product card set the box barcode and quantity", "1. Ürün kartında kutu barkodunu ve adedi girin", "1. Mahsulot kartasida quti shtrixkodi va sonini kiriting"),
                 FoodCard(),
                 Input(T("Штрихкод коробки", "Кутунун штрихкоду", "Box barcode", "Kutu barkodu", "Quti shtrixkodi"), "4601234567890"),
                 Input(T("Кол-во в упаковке", "Таңгактагы саны", "Pieces per package", "Paketteki adet", "Qadoqdagi soni"), "200", true),
@@ -238,7 +238,7 @@ public static partial class MarketplaceDemos
         () =>
         [
             Gain("package-variant-closed", T("Коробка = N штук", "Куту = N даана", "A box = N pieces", "Kutu = N adet", "Quti = N dona"),
-                T("Коробку саморезов ×200 или мешок цемента ведёте одним товаром.", "×200 шуруп кутусун же цемент баштыгын бир товар катары жүргүзөсүз.", "A box of screws ×200 or a bag of cement is kept as one product.", "×200 vida kutusu veya çimento çuvalı tek ürün olarak tutulur.", "×200 shurup qutisi yoki sement qopini bitta tovar sifatida yuritasiz.")),
+                T("Коробку саморезов ×200 или мешок цемента ведёте одним товаром.", "×200 шуруп кутусун же цемент баштыгын бир товар катары жүргүзөсүз.", "A box of screws ×200 or a bag of cement is kept as one product.", "×200 vida kutusu veya çimento çuvalı tek ürün olarak tutulur.", "×200 shurup qutisi yoki sement qopini bitta mahsulot sifatida yuritasiz.")),
             Gain("barcode-scan", T("Один скан — все штуки", "Бир сканер — бардык даана", "One scan — all pieces", "Tek okutma — tüm adetler", "Bitta skan — barcha dona"),
                 T("Скан коробки кладёт в чек сразу всё количество одной строкой.", "Куту сканери чекке бүт санды бир сап менен салат.", "Scanning a box puts the whole quantity in the receipt in one line.", "Kutuyu okutmak tüm adedi fişe tek satırda ekler.", "Qutini skanerlash butun sonni chekka bitta qatorda qo'shadi.")),
             Gain("counter", T("Повторный скан — ещё коробка", "Кайра сканерлөө — дагы куту", "A repeat scan — another box", "Tekrar okutma — bir kutu daha", "Qayta skan — yana quti"),
@@ -256,7 +256,7 @@ public static partial class MarketplaceDemos
                 FoodCard(),
                 Row(T("Плитка 30×30", "Плитка 30×30", "Tile 30×30", "Fayans 30×30", "Plitka 30×30"), "520", MockTone.Normal, false, T("Розница", "Чекене", "Retail", "Perakende", "Chakana")),
                 Input(T("Оптовая цена", "Дүң баасы", "Wholesale price", "Toptan fiyat", "Ulgurji narx"), "480", true)),
-            Step(T("3. Выбран этот клиент — товары идут по оптовой цене", "3. Бул кардар тандалды — товарлар дүң баада кетет", "3. This client is chosen — items go at the wholesale price", "3. Bu müşteri seçildi — ürünler toptan fiyatla gider", "3. Shu mijoz tanlandi — tovarlar ulgurji narxda ketadi"),
+            Step(T("3. Выбран этот клиент — товары идут по оптовой цене", "3. Бул кардар тандалды — товарлар дүң баада кетет", "3. This client is chosen — items go at the wholesale price", "3. Bu müşteri seçildi — ürünler toptan fiyatla gider", "3. Shu mijoz tanlandi — mahsulotlar ulgurji narxda ketadi"),
                 FoodTill(),
                 Note(T("Цена прораба", "Прораб баасы", "Foreman price", "Usta fiyatı", "Prorab narxi"), MockTone.Accent),
                 Row(T("Плитка 30×30", "Плитка 30×30", "Tile 30×30", "Fayans 30×30", "Plitka 30×30"), "480", MockTone.Normal, true, T("было 520", "520 болчу", "was 520", "520'ydi", "520 edi")),
@@ -274,7 +274,7 @@ public static partial class MarketplaceDemos
             Gain("tag-text-outline", T("Плашка «Цена прораба»", "«Прораб баасы» белгиси", "A “Foreman price” label", "«Usta fiyatı» etiketi", "«Prorab narxi» yozuvi"),
                 T("В чеке видно, что цена особая, — вопросов у клиента не возникает.", "Чекте баа өзгөчө экени көрүнөт — кардарда суроо болбойт.", "The receipt shows the price is special — no questions from the client.", "Fişte fiyatın özel olduğu görünür — müşterinin sorusu kalmaz.", "Chekda narx alohida ekani ko'rinadi — mijozda savol qolmaydi.")),
             Gain("account-group-outline", T("Остальные — по рознице", "Калгандар — чекене баада", "Everyone else at retail", "Diğerleri perakende", "Qolganlar — chakana"),
-                T("Товары без оптовой цены и прочие клиенты идут по обычной рознице.", "Дүң баасы жок товарлар жана башка кардарлар кадимки чекене баада кетет.", "Items without a wholesale price and other clients go at the usual retail.", "Toptan fiyatı olmayan ürünler ve diğer müşteriler normal perakende fiyatta gider.", "Ulgurji narxi yo'q tovarlar va boshqa mijozlar odatdagi chakana narxda ketadi.")),
+                T("Товары без оптовой цены и прочие клиенты идут по обычной рознице.", "Дүң баасы жок товарлар жана башка кардарлар кадимки чекене баада кетет.", "Items without a wholesale price and other clients go at the usual retail.", "Toptan fiyatı olmayan ürünler ve diğer müşteriler normal perakende fiyatta gider.", "Ulgurji narxi yo'q mahsulotlar va boshqa mijozlar odatdagi chakana narxda ketadi.")),
         ]);
 
         // ── Уровни цен ──
@@ -304,7 +304,7 @@ public static partial class MarketplaceDemos
         () =>
         [
             Gain("layers-outline", T("Несколько цен на товар", "Бир товарга бир нече баа", "Several prices per product", "Bir ürüne birkaç fiyat", "Bitta tovarga bir necha narx"),
-                T("Розница, «прораб», «СТО / мастер» и «опт» — у одного товара.", "Чекене, «прораб», «СТО / уста» жана «дүң» — бир товарда.", "Retail, “foreman”, “service / mechanic” and “wholesale” on one product.", "Perakende, «usta», «servis / usta» ve «toptan» tek üründe.", "Chakana, «prorab», «STO / usta» va «ulgurji» — bitta tovarda.")),
+                T("Розница, «прораб», «СТО / мастер» и «опт» — у одного товара.", "Чекене, «прораб», «СТО / уста» жана «дүң» — бир товарда.", "Retail, “foreman”, “service / mechanic” and “wholesale” on one product.", "Perakende, «usta», «servis / usta» ve «toptan» tek üründe.", "Chakana, «prorab», «STO / usta» va «ulgurji» — bitta mahsulotda.")),
             Gain("account-group-outline", T("Уровень у клиента", "Кардарда деңгээл", "A level on the client", "Müşteride seviye", "Mijozda daraja"),
                 T("Клиенту отмечается его уровень один раз — дальше цены подставляются сами.", "Кардарга деңгээли бир жолу белгиленет — андан ары баа өзү коюлат.", "A client's level is marked once — prices are filled in afterwards by themselves.", "Müşterinin seviyesi bir kez işaretlenir — fiyatlar sonra kendiliğinden gelir.", "Mijozga uning darajasi bir marta belgilanadi — keyin narxlar o'zi qo'yiladi.")),
             Gain("sale", T("Без споров о цене", "Баа боюнча талашсыз", "No arguments about price", "Fiyat tartışması yok", "Narx bo'yicha bahssiz"),

@@ -212,7 +212,7 @@ public static class AnalyticsChartRenderer
                  {
                      (colorValue, valueLegend),
                      (colorCumulative, Tr.T("Накопленная доля", "Топтолгон үлүш", "Cumulative share", "Kümülatif pay", "Jamlangan ulush")),
-                     (colorThreshold, Tr.T("Порог 80 %", "80 % босогосу", "80 % threshold", "%80 eşiği", "80 % chegarasi")),
+                     (colorThreshold, Tr.T("Порог 80 %", "80 % босогосу", "80 % threshold", "%80 eşiği", "80% chegarasi")),
                  })
         {
             using var swatch = new SolidBrush(color);

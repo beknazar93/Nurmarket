@@ -320,7 +320,7 @@ public sealed class StockTurnoverWindow : Window
             $"Бардык товарлар көрсөтүлгөн жок: {n} сап жүктөлдү — бул чек. Отчётту категория, издөө же «кыймылы барлар гана» менен тарылтыңыз.",
             $"Not all products are shown: {n} rows loaded — that is the limit. Narrow the report by category, search or “moved only”.",
             $"Tüm ürünler gösterilmiyor: {n} satır yüklendi — bu sınır. Raporu kategori, arama veya «yalnızca hareketli» ile daraltın.",
-            $"Barcha mahsulotlar ko'rsatilmadi: {n} qator yuklandi — bu chegara. Hisobotni kategoriya, qidiruv yoki «faqat harakatdagilar» bilan toraytiring.");
+            $"Barcha mahsulotlar ko'rsatilmadi: {n} ta qator yuklandi — bu limit. Hisobotni kategoriya, qidiruv yoki «faqat harakatdagilar» bilan toraytiring.");
     }
 
     /// <summary>2026-12-22: фильтр сменили, пока шла загрузка, — после неё загрузить ещё раз (раньше смена терялась).</summary>

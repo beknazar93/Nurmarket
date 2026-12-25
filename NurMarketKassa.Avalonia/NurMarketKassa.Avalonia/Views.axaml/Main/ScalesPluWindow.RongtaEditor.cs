@@ -34,7 +34,7 @@ public partial class ScalesPluWindow
             "Тармактан жаңы Rongta таразаларын табуу, этикетканы чычкан менен тартуу, баалар, баскычтар жана жөндөөлөрдү өзгөртүү. Ар бир жазуудан мурун касса таразанын көчүрмөсүн өзү сактайт; таразадагы товарлар өчүрүлбөйт.",
             "Find new Rongta scales on the network, draw the label with the mouse, change prices, keys and settings. Before every write the till saves a copy of the scale; goods on the scale are not deleted.",
             "Ağdaki yeni Rongta tartıları bulun, etiketi fareyle çizin, fiyatları, tuşları ve ayarları değiştirin. Her yazmadan önce kasa tartının kopyasını kaydeder; tartıdaki ürünler silinmez.",
-            "Tarmoqdagi yangi Rongta tarozilarini toping, yorliqni sichqoncha bilan chizing, narxlar, tugmalar va sozlamalarni o‘zgartiring. Har bir yozishdan oldin kassa tarozining nusxasini saqlaydi; tarozidagi tovarlar o‘chirilmaydi."));
+            "Tarmoqdagi yangi Rongta tarozilarini toping, yorliqni sichqoncha bilan chizing, narxlar, tugmalar va sozlamalarni o‘zgartiring. Har bir yozishdan oldin kassa tarozining nusxasini saqlaydi; tarozidagi mahsulotlar o‘chirilmaydi."));
         _rongtaEditorButton.IsVisible = IsRongta;
     }
 

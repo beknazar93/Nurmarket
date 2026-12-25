@@ -318,7 +318,7 @@ public sealed partial class PromotionsWindow : Window, IOwnerSection
             "Биринчисин түзүңүз: мисалы, сууга «2 сатып ал — 1 ал» же эртең менен сүт азыктарына −15 %. Касса арзандатууну өзү эсептейт, бул жерде канча чек бергени көрүнөт.",
             "Create the first one: e.g. “Buy 2, get 1” on water or −15 % on dairy in the mornings. The till calculates the discount itself, and here you'll see how many receipts it gave.",
             "İlkini oluşturun: örneğin suya «2 al 1 kazan» veya sabahları süt ürünlerine −%15. Kasa indirimi kendisi hesaplar, burada kaç fiş verdiği görünür.",
-            "Birinchisini yarating: masalan, suvga «2 ta ol — 1 ta ol» yoki ertalab sut mahsulotlariga −15 %. Kassa chegirmani o'zi hisoblaydi, bu yerda nechta chek berganini ko'rasiz."));
+            "Birinchisini yarating: masalan, suvga «2 ta ol — 1 ta ol» yoki ertalab sut mahsulotlariga −15 %. Kassa chegirmani o'zi hisoblaydi va bu yerda nechta chek bergani ko'rinib turadi."));
         text.Margin = new Thickness(0, 8, 0, 14);
         var create = UiKit.Primary(this, T("Новая акция", "Жаңы акция", "New promotion", "Yeni kampanya", "Yangi aksiya"));
         create.HorizontalAlignment = HorizontalAlignment.Center;

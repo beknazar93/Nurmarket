@@ -364,7 +364,7 @@ public partial class App : Application
             {
                 "today" when snap.Get("yesterday") is { } y => Tr.T("Вчера: ", "Кечээ: ", "Yesterday: ", "Dün: ", "Kecha: ") + OwnerPeriodStats.Money(y.Revenue),
                 "week" when snap.Compare("week_vs_prev") is { } c => Tr.T("7 полных дней к прошлым 7: ", "7 толук күн мурунку 7ге: ", "Last 7 full days vs previous 7: ",
-                    "Son 7 tam gün önceki 7'ye göre: ", "Oxirgi 7 to'liq kun oldingi 7 ga: ") + Pct(c.RevenueDeltaPercent),
+                    "Son 7 tam gün önceki 7'ye göre: ", "Oxirgi 7 to'liq kun oldingi 7 kunga: ") + Pct(c.RevenueDeltaPercent),
                 "month" when snap.Compare("month_vs_prev") is { } c => Tr.T("К тем же дням прошлого месяца: ", "Өткөн айдын ошол күндөрүнө: ", "Vs the same days last month: ",
                     "Geçen ayın aynı günlerine göre: ", "O'tgan oyning shu kunlariga: ") + Pct(c.RevenueDeltaPercent),
                 _ => null,
@@ -486,7 +486,7 @@ public partial class App : Application
                     $"Дүкөндүн түрү сайтта өзгөртүлдү: {title}. Меню жаңыртылды; ачык терезелер кайра ишке киргизгенден кийин кайра курулат.",
                     $"The store type was changed on the website: {title}. The menu is updated; open windows will rebuild after a restart.",
                     $"Mağaza türü sitede değiştirildi: {title}. Menü güncellendi; açık pencereler yeniden başlatmadan sonra yenilenir.",
-                    $"Do'kon turi saytda o'zgartirildi: {title}. Menyu yangilandi; ochiq oynalar qayta ishga tushgandan keyin qayta quriladi."));
+                    $"Do'kon turi saytda o'zgartirildi: {title}. Menyu yangilandi; ochiq oynalar qayta ishga tushgandan keyin qayta tuziladi."));
             });
             AppDomain.CurrentDomain.ProcessExit += (_, _) =>
             {
@@ -822,7 +822,7 @@ public partial class App : Application
                     PosLogger.Log("PIN владельца при запуске не принят — показан экран входа с паролем.", "SECURITY");
                     NurMarketKassa.ViewModels.AuthViewModel.StartupLogin = result.Session.Login; // 2026-11-06 (Л4-19): после «Отмена» Email на экране входа уже подставлен
                     NurMarketKassa.ViewModels.AuthViewModel.StartupNotice = Tr.T("На этом ПК стоит касса — войдите с паролем владельца", "Бул ПКда касса бар — ээсинин сырсөзү менен кириңиз",
-                        "A till is installed on this PC — sign in with the owner password", "Bu bilgisayarda kasa var — sahip şifresiyle girin", "Bu kompyuterda kassa bor — egasi paroli bilan kiring");
+                        "A till is installed on this PC — sign in with the owner password", "Bu bilgisayarda kasa var — sahip şifresiyle girin", "Bu kompyuterda kassa o'rnatilgan — egasi paroli bilan kiring");
                     ShowLoginWindow(desktop, splash);
                     return;
                 }

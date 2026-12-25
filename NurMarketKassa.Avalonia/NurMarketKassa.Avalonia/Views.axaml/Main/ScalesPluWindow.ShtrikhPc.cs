@@ -28,7 +28,7 @@ public partial class ScalesPluWindow
             $"Таразада үтүрдөн кийин {decimals} белгиде баанын чеги — {max} сом: баасы жогору товар жазылбайт, касса эскертет.",
             $"The price limit on the scale with {decimals} decimals is {max} som: a product priced higher is not written, the till will warn.",
             $"Tartıda virgülden sonra {decimals} hanede fiyat sınırı {max} som: daha pahalı ürün yazılmaz, kasa uyarır.",
-            $"Tarozida verguldan keyin {decimals} xonada narx chegarasi — {max} so‘m: narxi yuqori tovar yozilmaydi, kassa ogohlantiradi.");
+            $"Tarozida verguldan keyin {decimals} xonada narx chegarasi — {max} so‘m: narxi yuqori mahsulot yozilmaydi, kassa ogohlantiradi.");
     }
 
     private static string ShtrikhPcSubtitle() => ShtrikhPcSubtitleBase() + " " + ShtrikhPcPriceLimitHint(ShtrikhPcSettings.Current.PriceDecimals) + " " + Tr.T(
@@ -36,14 +36,14 @@ public partial class ScalesPluWindow
         "Таразанын башкы экраны өзүн-өзү тейлөө сценарийинен курулат (Shared\\SelfScenario): касса аны жүктөлгөн товарлардан кайра түзөт. Сүрөтсүз товар — аты бар боз плитка.",
         "The scale's main screen is built from the self-service scenario (Shared\\SelfScenario): the till rebuilds it from the uploaded goods. A product without a picture is a grey tile with its name.",
         "Tartının ana ekranı self-servis senaryosundan kurulur (Shared\\SelfScenario): kasa onu yüklenen ürünlerden yeniden kurar. Resimsiz ürün adlı gri karodur.",
-        "Tarozining bosh ekrani o‘z-o‘ziga xizmat ssenariysidan quriladi (Shared\\SelfScenario): kassa uni yuklangan tovarlardan qayta quradi. Rasmsiz tovar — nomli kulrang plitka.");
+        "Tarozining bosh ekrani o‘z-o‘ziga xizmat ssenariysidan quriladi (Shared\\SelfScenario): kassa uni yuklangan mahsulotlardan qayta quradi. Rasmsiz mahsulot — nomli kulrang plitka.");
 
     private static string ShtrikhPcSubtitleBase() => Tr.T(
         "Отмеченные товары касса запишет файлом в общую папку весов (Import\\PCScale.txt) и положит флаг-файл. Весы сами заберут их через «Обновление» минут или сразу — «Система и печать» → «Импорт данных». У каждого товара код на весах — колонка «Код в ШК» (по умолчанию PLU).",
         "Белгиленген товарларды касса таразанын жалпы папкасына файл менен жазып (Import\\PCScale.txt), флаг-файл коёт. Тараза аларды «Обновление» мүнөттөн кийин өзү алат же дароо — «Система и печать» → «Импорт данных». Таразадагы ар бир товардын коду — «ШКдагы код» тилкеси (демейки PLU).",
         "The till writes the ticked goods as a file into the scale's shared folder (Import\\PCScale.txt) and puts a flag file. The scale picks them up itself after “Update” minutes or right away — “System and printing” → “Import data”. Each product's code on the scale is the “Barcode code” column (PLU by default).",
         "Kasa işaretli ürünleri tartının paylaşımlı klasörüne dosya olarak yazar (Import\\PCScale.txt) ve bayrak dosyası koyar. Tartı bunları «Обновление» dakika sonra kendisi alır ya da hemen — «Система и печать» → «Импорт данных». Tartıdaki her ürünün kodu — «Barkod kodu» sütunu (varsayılan PLU).",
-        "Kassa belgilangan tovarlarni tarozining umumiy papkasiga fayl qilib yozadi (Import\\PCScale.txt) va bayroq-fayl qo‘yadi. Tarozi ularni «Обновление» daqiqadan keyin o‘zi oladi yoki darhol — «Система и печать» → «Импорт данных». Tarozidagi har bir tovar kodi — «ShKdagi kod» ustuni (standart PLU).");
+        "Kassa belgilangan mahsulotlarni tarozining umumiy papkasiga fayl qilib yozadi (Import\\PCScale.txt) va bayroq-fayl qo‘yadi. Tarozi ularni «Обновление» daqiqadan keyin o‘zi oladi yoki darhol — «Система и печать» → «Import danych». Tarozidagi har bir mahsulot kodi — «ShKdagi kod» ustuni (standart PLU).");
 
     /// <summary>Строки для файла: код — «Код в ШК» (проверен CheckSendBatch: не чужой товар на кассе, помещается в число знаков кода этикетки), тип — весовой/штучный из карточки.
     /// <paramref name="problems"/> — товары, которые не записываются (⚠ уже стоит в строке таблицы).</summary>
@@ -129,7 +129,7 @@ public partial class ScalesPluWindow
             $"Башкы экран: {r.Screens} экранда {r.Products} товар (файл {r.Path}).{backupKy} {ReloadKy(reloadFlagCreated)}",
             $"Main screen: {r.Products} products on {r.Screens} screens (file {r.Path}).{backupEn} {ReloadEn(reloadFlagCreated)}",
             $"Ana ekran: {r.Screens} ekranda {r.Products} ürün (dosya {r.Path}).{backupTr} {ReloadTr(reloadFlagCreated)}",
-            $"Bosh ekran: {r.Screens} ta ekranda {r.Products} ta tovar (fayl {r.Path}).{backupUz} {ReloadUz(reloadFlagCreated)}")
+            $"Bosh ekran: {r.Screens} ta ekranda {r.Products} ta mahsulot (fayl {r.Path}).{backupUz} {ReloadUz(reloadFlagCreated)}")
             // 2026-11-12 (ТЗ PC-200, п. 1 и 4.3): самый надёжный способ показать новый экран — выйти из самообслуживания и войти снова.
             + " " + Tr.T("Надёжнее всего: выйдите из самообслуживания (нажать «Вес», затем «Стоимость» — оба за 1 секунду) и войдите снова.",
                 "Эң ишенимдүүсү: өз алдынча тейлөөдөн чыгыңыз («Вес», анан «Стоимость» — экөө тең 1 секундда) жана кайра кириңиз.",
@@ -215,7 +215,7 @@ public partial class ScalesPluWindow
                      $"Таразадагы товарларды, сүрөттөрдү жана этикеткаларды тазалоо үчүн {word} сөзүн киргизиңиз. Стандарттык форматтарды жана «58x40 / 58x30» касса кайра жазат.",
                      $"Type {word} to clear the goods, pictures and labels on the scale. The till writes the standard formats and “58x40 / 58x30” back.",
                      $"Tartıdaki ürünleri, resimleri ve etiketleri temizlemek için {word} yazın. Standart biçimleri ve «58x40 / 58x30» kasa geri yazar.",
-                     $"Tarozidagi tovarlar, rasmlar va yorliqlarni tozalash uchun {word} so‘zini kiriting. Standart formatlar va «58x40 / 58x30» ni kassa qayta yozadi."),
+                     $"Tarozidagi mahsulotlar, rasmlar va yorliqlarni tozalash uchun {word} so‘zini kiriting. Standart formatlar va «58x40 / 58x30» ni kassa qayta yozadi."),
                 t => string.Equals((t ?? "").Trim(), word, StringComparison.OrdinalIgnoreCase)).ConfigureAwait(true);
             if (!typed)
                 return;
@@ -264,7 +264,7 @@ public partial class ScalesPluWindow
                          "Таразанын папкасында «иштетилген эмес» абалындагы мурунку файл жана флаг-файл турат. Таразадагы «Обновление» мөөнөтүн күтүңүз же ал жерде «Импорт данных» басыңыз. Файлды азыр жаңысына алмаштырабызбы? Мурунку файлдагы, бирок жаңыда жок товарлар таразага түшпөйт.",
                          "The scale folder holds the previous file marked “not processed” and a flag file. Wait for the scale's “Update” period or press “Import data” there. Replace the file with the new one now? Goods that were in the previous file but not in the new one will not reach the scale.",
                          "Tartı klasöründe «işlenmedi» durumunda önceki dosya ve bayrak dosyası duruyor. Tartıdaki «Обновление» süresini bekleyin veya orada «Импорт данных»a basın. Dosya şimdi yenisiyle değiştirilsin mi? Önceki dosyada olup yenisinde olmayan ürünler tartıya ulaşmaz.",
-                         "Tarozi papkasida «qayta ishlanmagan» holatdagi oldingi fayl va bayroq-fayl turibdi. Tarozidagi «Обновление» muddatini kuting yoki u yerda «Импорт данных» ni bosing. Faylni hozir yangisiga almashtiramizmi? Oldingi faylda bor, yangisida yo‘q tovarlar taroziga tushmaydi."),
+                         "Tarozi papkasida «qayta ishlanmagan» holatdagi oldingi fayl va bayroq-fayl turibdi. Tarozidagi «Обновление» muddatini kuting yoki u yerda «Import danych» ni bosing. Faylni hozir yangisiga almashtiramizmi? Oldingi faylda bor, yangisida yo‘q mahsulotlar taroziga tushmaydi."),
                     confirmText: Tr.T("Заменить файл", "Файлды алмаштыруу", "Replace the file", "Dosyayı değiştir", "Faylni almashtirish"),
                     accent: PosConfirmAccent.Danger), this).ConfigureAwait(true) == true;
                 if (!overwrite)
@@ -299,7 +299,7 @@ public partial class ScalesPluWindow
                         $"Таразанын папкасына жазылды: {result.Written} (файл {result.ImportPath}). Тараза товарларды бир нече мүнөттө жүктөйт (таразадагы «Обновление» жөндөөсү боюнча, 11-параметр; заводдо 10 мүнөт) же дароо — «Система и печать» → «Импорт данных».",
                         $"Written to the scale folder: {result.Written} (file {result.ImportPath}). The scale will load the goods within a few minutes (per the scale's “Update” setting, parameter 11; 10 minutes from the factory) or right away — “System and printing” → “Import data”.",
                         $"Tartı klasörüne yazıldı: {result.Written} (dosya {result.ImportPath}). Tartı ürünleri birkaç dakika içinde yükler (tartının «Обновление» ayarına göre, parametre 11; fabrikada 10 dakika) ya da hemen — «Система и печать» → «Импорт данных».",
-                        $"Tarozi papkasiga yozildi: {result.Written} (fayl {result.ImportPath}). Tarozi tovarlarni bir necha daqiqada yuklaydi (tarozidagi «Обновление» sozlamasiga ko‘ra, 11-parametr; zavodda 10 daqiqa) yoki darhol — «Система и печать» → «Импорт данных».")
+                        $"Tarozi papkasiga yozildi: {result.Written} (fayl {result.ImportPath}). Tarozi mahsulotlarni bir necha daqiqada yuklaydi (tarozidagi «Обновление» sozlamasiga ko‘ra, 11-parametr; zavodda 10 daqiqa) yoki darhol — «Система и печать» → «Import danych».")
                     + PictureSummary(result.Pictures)
                     + ScenarioSummary(result.Scenario, result.ReloadFlags is { Count: > 0 })
                     + (settings.QuickKeys && result.Written > 0 ? Tr.T($" Кнопки быстрого доступа: назначено {Math.Min(result.Written, settings.QuickKeyCount)} (применятся, если на весах в «Импорт» стоит галочка «Конфигурация»).",
@@ -307,7 +307,7 @@ public partial class ScalesPluWindow
                         $" Quick-access buttons: {Math.Min(result.Written, settings.QuickKeyCount)} assigned (applied if the scale's “Import” has the “Configuration” box ticked).",
                         $" Hızlı erişim düğmeleri: {Math.Min(result.Written, settings.QuickKeyCount)} atandı (tartıda «Импорт»ta «Конфигурация» işaretliyse uygulanır).",
                         $" Tez kirish tugmalari: {Math.Min(result.Written, settings.QuickKeyCount)} biriktirildi («Импорт» da «Конфигурация» belgisi turganda qo‘llanadi).") : "")
-                    + (settings.ClearBase ? Tr.T(" В конце файла команда очистки базы: весы сначала сотрут свои товары.", " Файлдын аягында базаны тазалоо буйругу: тараза адегенде өзүнүн товарларын өчүрөт.", " The file ends with the clear-database command: the scale erases its goods first.", " Dosyanın sonunda veritabanı temizleme komutu var: tartı önce ürünlerini siler.", " Fayl oxirida bazani tozalash buyrug‘i bor: tarozi avval o‘z tovarlarini o‘chiradi.") : "")
+                    + (settings.ClearBase ? Tr.T(" В конце файла команда очистки базы: весы сначала сотрут свои товары.", " Файлдын аягында базаны тазалоо буйругу: тараза адегенде өзүнүн товарларын өчүрөт.", " The file ends with the clear-database command: the scale erases its goods first.", " Dosyanın sonunda veritabanı temizleme komutu var: tartı önce ürünlerini siler.", " Fayl oxirida bazani tozalash buyrug‘i bor: tarozi avval o‘z mahsulotlarini o‘chiradi.") : "")
                     + (_codeReplaceNote.Length > 0 ? _codeReplaceNote : "")
                     + (result.Warnings.Count > 0 ? " ⚠ " + string.Join(" · ", result.Warnings.Take(3)) + (result.Warnings.Count > 3 ? $" (+{result.Warnings.Count - 3})" : "") : "")
                     + (problemCount > 0 ? Tr.T($" Не записано (⚠ в строках): {problemCount}.", $" Жазылган жок (саптарда ⚠): {problemCount}.", $" Not written (⚠ in rows): {problemCount}.", $" Yazılmadı (satırlarda ⚠): {problemCount}.", $" Yozilmadi (qatorlarda ⚠): {problemCount}.") : "");
@@ -408,7 +408,7 @@ public partial class ScalesPluWindow
                 $"Тараза файлды {seconds} с ичинде кабыл алды. Таразада товарды код менен текшериңиз; жок болсо — таразада «Товарларды импорттоо» (817) өчүк: андай саптарды тараза унчукпай өткөрүп жиберет.",
                 $"The scale accepted the file in {seconds} s. Check the product by code on the scale; if it is not there, “Import goods” (817) is off on the scale: the scale silently skips such lines.",
                 $"Tartı dosyayı {seconds} sn'de kabul etti. Tartıda ürünü kodla kontrol edin; yoksa tartıda «Ürün içe aktarma» (817) kapalı: tartı bu satırları sessizce atlar.",
-                $"Tarozi faylni {seconds} soniyada qabul qildi. Tarozida tovarni kod bo‘yicha tekshiring; bo‘lmasa — tarozida «Tovarlarni import» (817) o‘chiq: tarozi bunday qatorlarni jimgina o‘tkazib yuboradi."),
+                $"Tarozi faylni {seconds} soniyada qabul qildi. Tarozida mahsulotni kod bo‘yicha tekshiring; bo‘lmasa — tarozida «Mahsulotlarni import» (817) o‘chiq: tarozi bunday qatorlarni jimgina o‘tkazib yuboradi."),
             ShtrikhPcAcceptStatus.Timeout => " ⚠ " + Tr.T("Весы не забрали файл за 5 минут (флаг-файл на месте): весы выключены, программа весов закрыта или весы ждут другое имя файла импорта. Нажмите на весах «Система и печать» → «Импорт данных» или проверьте «Настройки весов…».",
                 "Тараза файлды 5 мүнөттө алган жок (желек-файл ордунда): тараза өчүк, таразанын программасы жабык же тараза импорттун башка файл атын күтөт. Таразада «Система и печать» → «Импорт данных» басыңыз же «Тараза жөндөөлөрүн…» текшериңиз.",
                 "The scale did not pick up the file within 5 minutes (the flag file is still there): the scale is off, its program is closed or it expects another import file name. Press “System and printing” → “Import data” on the scale or check “Scale settings…”.",
@@ -423,7 +423,7 @@ public partial class ScalesPluWindow
                 "Тараза файлды кабыл алганын текшерүү мүмкүн болгон жок: таразанын папкасы жооп берген жок (тараза кайра жүктөлдү же тармак жоголду). Товарды таразада текшериңиз.",
                 "Could not check whether the scale accepted the file: the scale folder did not answer (the scale restarted or the network dropped). Check the product on the scale.",
                 "Tartının dosyayı kabul edip etmediği kontrol edilemedi: tartı klasörü yanıt vermedi (tartı yeniden başladı veya ağ koptu). Ürünü tartıda kontrol edin.",
-                "Tarozi faylni qabul qilganini tekshirib bo‘lmadi: tarozi papkasi javob bermadi (tarozi qayta ishga tushdi yoki tarmoq uzildi). Tovarni tarozida tekshiring."),
+                "Tarozi faylni qabul qilganini tekshirib bo‘lmadi: tarozi papkasi javob bermadi (tarozi qayta ishga tushdi yoki tarmoq uzildi). Mahsulotni tarozida tekshiring."),
         };
         StatusText.Text = baseText + tail;
     }
@@ -486,7 +486,7 @@ public partial class ScalesPluWindow
         var build = ShtrikhPcImportWriter.Build(items, settings, settings.MaxProductCode);
         if (build.Written == 0)
         {
-            StatusText.Text = Tr.T("Нечего записывать — исправьте строки с ⚠ (код товара).", "Жазууга эч нерсе жок — ⚠ белгиси бар саптарды (товар коду) оңдоңуз.", "Nothing to write — fix the rows marked ⚠ (item code).", "Yazılacak bir şey yok — ⚠ işaretli satırları (ürün kodu) düzeltin.", "Yozish uchun hech narsa yo‘q — ⚠ belgili qatorlarni (tovar kodi) tuzating.");
+            StatusText.Text = Tr.T("Нечего записывать — исправьте строки с ⚠ (код товара).", "Жазууга эч нерсе жок — ⚠ белгиси бар саптарды (товар коду) оңдоңуз.", "Nothing to write — fix the rows marked ⚠ (item code).", "Yazılacak bir şey yok — ⚠ işaretli satırları (ürün kodu) düzeltin.", "Yozish uchun hech narsa yo‘q — ⚠ belgili qatorlarni (mahsulot kodi) tuzating.");
             return;
         }
 
@@ -514,7 +514,7 @@ public partial class ScalesPluWindow
                 $"Сакталган товарлар: {build.Written}. Файлды таразага «{settings.ImportFile}» (Shared папкасы) катары коюп, таразада «Система и печать» → «Импорт данных» басыңыз.",
                 $"Goods saved: {build.Written}. Put the file on the scale as “{settings.ImportFile}” (the Shared folder) and press “System and printing” → “Import data” on the scale.",
                 $"Kaydedilen ürün: {build.Written}. Dosyayı tartıya «{settings.ImportFile}» (Shared klasörü) olarak koyun ve tartıda «Система и печать» → «Импорт данных»a basın.",
-                $"Saqlangan tovarlar: {build.Written}. Faylni taroziga «{settings.ImportFile}» (Shared papkasi) sifatida qo‘ying va tarozida «Система и печать» → «Импорт данных» ni bosing.")
+                $"Saqlangan mahsulotlar: {build.Written}. Faylni taroziga «{settings.ImportFile}» (Shared papkasi) sifatida qo‘ying va tarozida «Система и печать» → «Импорт данных» ni bosing.")
             + (build.Warnings.Count > 0 ? " ⚠ " + string.Join(" · ", build.Warnings.Take(3)) : "")
             + (problemCount > 0 ? Tr.T($" Не записано (⚠ в строках): {problemCount}.", $" Жазылган жок (саптарда ⚠): {problemCount}.", $" Not written (⚠ in rows): {problemCount}.", $" Yazılmadı (satırlarda ⚠): {problemCount}.", $" Yozilmadi (qatorlarda ⚠): {problemCount}.") : "");
     }

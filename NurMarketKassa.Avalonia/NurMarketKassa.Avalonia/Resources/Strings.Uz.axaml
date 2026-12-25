@@ -781,8 +781,8 @@
   <x:String x:Key="posSettings.screen.fullscreen">To'liq ekran rejimi</x:String>
   <x:String x:Key="posSettings.screen.trueFullscreen">Windows vazifalar panelini yashirish</x:String>
   <x:String x:Key="posSettings.screen.trueFullscreenDesc">Windows vazifalar panelini butunlay yashiradi. Faqat to'liq ekran rejimi bilan birga ishlaydi.</x:String>
-  <x:String x:Key="posSettings.screen.quickProducts">Bo‘sh chekda tezkor mahsulotlar</x:String>
-  <x:String x:Key="posSettings.screen.quickProductsDesc">Sevimli mahsulotlar (katalogda ★) «Savat bo'sh» yozuvi ostida. Kerak bo‘lmasa, o‘chiring.</x:String>
+  <x:String x:Key="posSettings.screen.quickProducts">Bo'sh chekda tezkor mahsulotlar</x:String>
+  <x:String x:Key="posSettings.screen.quickProductsDesc">Sevimli mahsulotlar (katalogda ★) «Savat bo'sh» yozuvi ostida. Kerak bo'lmasa, o'chiring.</x:String>
   <x:String x:Key="csh.upsell.title">Bu bilan ko'p olishadi</x:String>
   <x:String x:Key="csh.upsell.add">Qo'shish</x:String>
   <x:String x:Key="csh.upsell.skip">O'tkazib yuborish</x:String>

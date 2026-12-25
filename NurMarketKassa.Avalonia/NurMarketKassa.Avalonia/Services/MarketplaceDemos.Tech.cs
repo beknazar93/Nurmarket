@@ -70,7 +70,7 @@ public static partial class MarketplaceDemos
         () =>
         [
             Gain("shape-outline", T("Одна карточка — все варианты", "Бир карточка — бардык вариант", "One card, all variants", "Tek kart, tüm varyantlar", "Bitta karta — barcha variantlar"),
-                T("Куртка M, L и XL — один товар, а не три отдельных.", "M, L жана XL курткасы — үч өзүнчө эмес, бир товар.", "A jacket in M, L and XL is one product, not three separate ones.", "M, L ve XL mont — üç ayrı değil, tek ürün.", "M, L va XL kurtka — uchta alohida emas, bitta tovar.")),
+                T("Куртка M, L и XL — один товар, а не три отдельных.", "M, L жана XL курткасы — үч өзүнчө эмес, бир товар.", "A jacket in M, L and XL is one product, not three separate ones.", "M, L ve XL mont — üç ayrı değil, tek ürün.", "M, L va XL kurtka — uchta alohida emas, bitta mahsulot.")),
             Gain("barcode", T("Свой штрихкод и остаток", "Өз штрихкоду жана калдыгы", "Own barcode and stock", "Kendi barkodu ve stoku", "O'z shtrixkodi va qoldig'i"),
                 T("У каждого размера и цвета свой штрихкод и свой остаток.", "Ар бир өлчөмдүн жана түстүн өз штрихкоду жана өз калдыгы бар.", "Each size and colour has its own barcode and its own stock.", "Her beden ve rengin kendi barkodu ve stoku var.", "Har bir o'lcham va rangning o'z shtrixkodi va o'z qoldig'i bor.")),
             Gain("sync", T("Смена размера в чеке", "Чекте өлчөмдү алмаштыруу", "Size change in the receipt", "Fişte beden değişimi", "Chekda o'lchamni almashtirish"),
@@ -193,7 +193,7 @@ public static partial class MarketplaceDemos
             Gain("shield-check-outline", T("Гарантия в чеке", "Кепилдик чекте", "Warranty in the receipt", "Fişte garanti", "Chekda kafolat"),
                 T("Срок гарантии печатается в чеке — клиент видит его сразу.", "Кепилдик мөөнөтү чекте басылат — кардар аны дароо көрөт.", "The warranty term is printed in the receipt — the customer sees it at once.", "Garanti süresi fişe basılır — müşteri hemen görür.", "Kafolat muddati chekda chop etiladi — mijoz uni darhol ko'radi.")),
             Gain("calendar-range", T("Срок по умолчанию", "Демейки мөөнөт", "A default term", "Varsayılan süre", "Odatdagi muddat"),
-                T("У техники — 12 месяцев; другой срок задаётся в карточке товара.", "Техникада — 12 ай; башка мөөнөт товардын карточкасында коюлат.", "12 months for appliances; another term is set in the product card.", "Cihazlarda 12 ay; başka süre ürün kartında girilir.", "Texnikada — 12 oy; boshqa muddat tovar kartasida belgilanadi.")),
+                T("У техники — 12 месяцев; другой срок задаётся в карточке товара.", "Техникада — 12 ай; башка мөөнөт товардын карточкасында коюлат.", "12 months for appliances; another term is set in the product card.", "Cihazlarda 12 ay; başka süre ürün kartında girilir.", "Texnikada — 12 oy; boshqa muddat mahsulot kartasida belgilanadi.")),
             Gain("check-circle-outline", T("Проверка при возврате", "Кайтарууда текшерүү", "A check on return", "İadede kontrol", "Qaytarishda tekshiruv"),
                 T("Причина «Гарантия» — касса сама сверяет срок с датой покупки.", "«Кепилдик» себеби — касса мөөнөттү сатып алуу датасы менен өзү салыштырат.", "With the reason “Warranty” the till checks the term against the purchase date.", "«Garanti» nedeninde kasa süreyi satın alma tarihiyle kendisi karşılaştırır.", "«Kafolat» sababi — kassa muddatni sotib olish sanasi bilan o'zi solishtiradi.")),
         ]);

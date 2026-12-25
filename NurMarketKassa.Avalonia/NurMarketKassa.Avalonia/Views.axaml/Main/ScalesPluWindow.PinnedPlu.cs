@@ -151,21 +151,21 @@ public partial class ScalesPluWindow
                          "Таразадагы уячанын туруктуу номери. Оңдосо болот — жөнөткөндө касса товарды жана баскычтарды көчүрөт.",
                          "The product's fixed slot number on the scale. You can change it — on sending the till moves the product and the keys.",
                          "Ürünün tartıdaki sabit hücre numarası. Değiştirebilirsiniz — gönderimde kasa ürünü ve tuşları taşır.",
-                         "Tovarning tarozidagi doimiy katak raqami. Tuzatish mumkin — yuborishda kassa tovarni va tugmalarni ko‘chiradi."));
+                         "Mahsulotning tarozidagi doimiy katak raqami. Tuzatish mumkin — yuborishda kassa mahsulotni va tugmalarni ko‘chiradi."));
             else if (tentative.TryGetValue(row.Id, out var next))
                 row.SetPlu(next.ToString(CultureInfo.InvariantCulture), tentative: true, readOnly: false,
                     Tr.T("Новый товар: этот номер закрепится за ним при первой отправке на весы.",
                          "Жаңы товар: бул номер ага таразага биринчи жөнөткөндө бекитилет.",
                          "New product: this number is fixed to it on the first send to the scale.",
                          "Yeni ürün: bu numara tartıya ilk gönderimde ona sabitlenir.",
-                         "Yangi tovar: bu raqam taroziga birinchi yuborishda unga biriktiriladi."));
+                         "Yangi mahsulot: bu raqam taroziga birinchi yuborishda unga biriktiriladi."));
             else
                 row.SetPlu("", tentative: false, readOnly: false,
                     Tr.T("Номер ещё не выдан — отметьте товар или впишите номер сами.",
                          "Номер азырынча берилген жок — товарды белгилеңиз же номерди өзүңүз жазыңыз.",
                          "No number yet — tick the product or type a number.",
                          "Henüz numara yok — ürünü işaretleyin veya numarayı kendiniz yazın.",
-                         "Raqam hali berilmagan — tovarni belgilang yoki raqamni o‘zingiz yozing."));
+                         "Raqam hali berilmagan — mahsulotni belgilang yoki raqamni o‘zingiz yozing."));
         }
         UpdateHotkeyAuto();
     }
@@ -208,7 +208,7 @@ public partial class ScalesPluWindow
                      $"Белгиленген {missing.Count} товардын сайтта PLU'су жок. Касса аларга сайтта бош PLU номерлерин берет (сайт салмактуу товарды түзгөндөгүдөй). Таразадагы уячанын номери сайттагы PLU'га барабар болот.",
                      $"{missing.Count} ticked products have no PLU on the website. The till will give them free PLU numbers on the website (as the website does when a weighed product is created). The scale slot number will equal the website PLU.",
                      $"İşaretli {missing.Count} ürünün sitede PLU'su yok. Kasa onlara sitede boş PLU numaraları verir (site tartılı ürün oluştururken yaptığı gibi). Tartıdaki hücre numarası sitedeki PLU'ya eşit olur.",
-                     $"Belgilangan {missing.Count} ta tovarning saytda PLU'si yo‘q. Kassa ularga saytda bo‘sh PLU raqamlarini beradi (sayt vaznli tovar yaratganda qilganidek). Tarozidagi katak raqami saytdagi PLU'ga teng bo‘ladi."),
+                     $"Belgilangan {missing.Count} ta mahsulotning saytda PLU'si yo‘q. Kassa ularga saytda bo‘sh PLU raqamlarini beradi (sayt vaznli mahsulot yaratganda qilganidek). Tarozidagi katak raqami saytdagi PLU'ga teng bo‘ladi."),
                 // 2026-10-22 (модалки, пакет 3): глагол с числом — что именно сделает кнопка; «Отмена» — по умолчанию.
                 Tr.T($"Присвоить PLU: {missing.Count}", $"PLU берүү: {missing.Count}", $"Assign PLU: {missing.Count}", $"PLU ata: {missing.Count}", $"PLU berish: {missing.Count}")), this).ConfigureAwait(true) == true;
             if (!ok)
@@ -402,7 +402,7 @@ public partial class ScalesPluWindow
                    $"«{row.Name}»: PLU {sent!.Plu} → {value}. Жөнөткөндө касса товарды {value} уячасына жазат, {sent.Plu} уячасын тазалайт жана {sent.Plu} чакырган тараза баскычтарын {value}гө которот.",
                    $"“{row.Name}”: PLU {sent!.Plu} → {value}. On sending, the till writes the product to slot {value}, clears slot {sent.Plu} and moves the scale keys that called {sent.Plu} to {value}.",
                    $"«{row.Name}»: PLU {sent!.Plu} → {value}. Gönderimde kasa ürünü {value} hücresine yazar, {sent.Plu} hücresini temizler ve {sent.Plu} numarasını çağıran tartı tuşlarını {value} numarasına taşır.",
-                   $"«{row.Name}»: PLU {sent!.Plu} → {value}. Yuborishda kassa tovarni {value}-katakka yozadi, {sent.Plu}-katakni tozalaydi va {sent.Plu} ni chaqirgan tarozi tugmalarini {value} ga o‘tkazadi.")
+                   $"«{row.Name}»: PLU {sent!.Plu} → {value}. Yuborishda kassa mahsulotni {value}-katakka yozadi, {sent.Plu}-katakni tozalaydi va {sent.Plu} ni chaqirgan tarozi tugmalarini {value} ga o‘tkazadi.")
             : Tr.T($"«{row.Name}»: PLU {value} закреплён.", $"«{row.Name}»: PLU {value} бекитилди.", $"“{row.Name}”: PLU {value} fixed.",
                    $"«{row.Name}»: PLU {value} sabitlendi.", $"«{row.Name}»: PLU {value} biriktirildi.");
         RefreshPluNumbers();
@@ -765,7 +765,7 @@ public partial class ScalesPluWindow
         if (notes.Count > 0)
         {
             PosLogger.Log("Весы: «Код в ШК» заменён (открывал чужой товар): " + string.Join("; ", notes), "SCALES");
-            _codeReplaceNote = Tr.T(" «Код в ШК» заменён (открывал бы чужой товар): ", " «ШКдагы код» алмашты (башка товарды ачмак): ", " “Barcode code” replaced (it would open another product): ", " «Barkod kodu» değiştirildi (başka ürünü açardı): ", " «ShKdagi kod» almashtirildi (boshqa tovarni ochardi): ")
+            _codeReplaceNote = Tr.T(" «Код в ШК» заменён (открывал бы чужой товар): ", " «ШКдагы код» алмашты (башка товарды ачмак): ", " “Barcode code” replaced (it would open another product): ", " «Barkod kodu» değiştirildi (başka ürünü açardı): ", " «ShKdagi kod» almashtirildi (boshqa mahsulotni ochardi): ")
                                 + string.Join(", ", notes.Take(5)) + (notes.Count > 5 ? $" (+{notes.Count - 5})" : "") + ".";
         }
     }
@@ -997,7 +997,7 @@ public partial class ScalesPluWindow
                 $"Эми ар бир салмактуу товардын өзүнүн туруктуу PLU номери бар: ал жөнөтүүдө, товар кошууда, издөөдө же иреттөөдө өзгөрбөйт. Номерлер {source} алынды. Номерди PLU тилкесинде оңдосо болот.",
                 $"Every weighed product now has its own fixed PLU number: it no longer changes when sending, adding products, searching or sorting. The numbers were taken {source}. You can correct a number in the PLU column.",
                 $"Artık her tartılı ürünün kendi sabit PLU numarası var: gönderimde, ürün eklerken, aramada veya sıralamada değişmez. Numaralar {source} alındı. Numarayı PLU sütununda düzeltebilirsiniz.",
-                $"Endi har bir vaznli tovarning o‘z doimiy PLU raqami bor: u yuborishda, tovar qo‘shishda, qidiruvda yoki saralashda o‘zgarmaydi. Raqamlar {source} olindi. Raqamni PLU ustunida tuzatish mumkin."));
+                $"Endi har bir vaznli mahsulotning o‘z doimiy PLU raqami bor: u yuborishda, mahsulot qo‘shishda, qidiruvda yoki saralashda o‘zgarmaydi. Raqamlar {source} olindi. Raqamni PLU ustunida tuzatish mumkin."));
             text.Append("\n\n");
             text.Append(string.Join("\n", list.Take(150)));
             if (list.Count > 150)
@@ -1112,7 +1112,7 @@ public partial class ScalesPluWindow
                                    $"Серверден {at} жаңыланды: {total} товар, салмактуу {weighed}.",
                                    $"Refreshed from the server at {at}: {total} products, {weighed} weighed.",
                                    $"Sunucudan {at} saatinde yenilendi: {total} ürün, {weighed} tartılı.",
-                                   $"Serverdan {at} da yangilandi: {total} ta tovar, vaznli {weighed}.") + changes;
+                                   $"Serverdan {at} da yangilandi: {total} ta mahsulot, vaznli {weighed}.") + changes;
             PosLogger.Log($"Весы: каталог обновлён с сервера по кнопке — товаров {total}, весовых {weighed}.", "SCALES");
         }
         else

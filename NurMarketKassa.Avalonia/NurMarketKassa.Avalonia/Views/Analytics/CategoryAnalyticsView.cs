@@ -158,7 +158,7 @@ public sealed class CategoryAnalyticsView : UserControl
                 "Бир нече белгилесе болот. Подкатегориялар категория менен кошо кирет.",
                 "You can tick several. Subcategories are included with their parent.",
                 "Birkaç tane işaretleyebilirsiniz. Alt kategoriler ana kategoriyle birlikte gelir.",
-                "Bir nechtasini belgilash mumkin. Ichki kategoriyalar asosiy bilan birga kiradi."),
+                "Bir nechtasini belgilash mumkin. Ichki kategoriyalar o'zi bilan birga keladi."),
             TextWrapping = TextWrapping.Wrap,
         };
         hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("BrushTextSoft"));

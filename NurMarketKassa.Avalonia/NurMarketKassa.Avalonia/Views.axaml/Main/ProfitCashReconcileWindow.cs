@@ -50,7 +50,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             "Саптар чыгым беренесинин аталышы боюнча алынды (эмгек акы, ижара, салык — «Эмгек акы» бөлүмүндөгүдөй жана кассадан алганда). ",
             "Lines are taken by expense category name (salary, rent, taxes — as in “Salary” and cash withdrawals). ",
             "Satırlar gider kalemi adına göre alındı (maaş, kira, vergi — «Maaş» bölümü ve kasadan çıkışlardaki gibi). ",
-            "Qatorlar xarajat moddasi nomi bo'yicha olindi (ish haqi, ijara, soliq — «Ish haqi» bo'limi va kassadan olishdagidek). ")
+            "Qatorlar xarajat moddasi nomi bo'yicha olindi (ish haqi, ijara, soliq — «Ish haqi» bo'limi va kassadan olishdagidek).")
         + string.Join("; ", notes) + ". "
         + Tr.T("Разница вычтена из «Прочих расходов», итог сервера не менялся.", "Айырма «Башка чыгымдардан» алынды, сервердин жыйынтыгы өзгөргөн жок.",
             "The difference is taken out of “Other expenses”; the server total is unchanged.", "Fark «Diğer giderler»den düşüldü, sunucu toplamı değişmedi.",
@@ -694,7 +694,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             "Бул NurCRM серверинин эки башка отчёту: экөө тең түшүмдү эсептейт, бирок аралаш төлөмдү (бир бөлүгү накталай, бир бөлүгү накталайсыз) ар кандай бөлөт. Сандарды ылайыктабайбыз — айырма сервер иштеп чыгуучуларына жөнөтүлдү.",
             "These are two different NurCRM server reports: both count revenue, but they split a mixed payment (part cash, part cashless) differently. We do not adjust the figures — the difference has been passed to the server developers.",
             "Bunlar NurCRM sunucusunun iki farklı raporudur: ikisi de ciroyu hesaplar ama karışık ödemeyi (bir kısmı nakit, bir kısmı nakitsiz) farklı böler. Rakamları uydurmuyoruz — fark sunucu geliştiricilerine iletildi.",
-            "Bular NurCRM serverining ikki xil hisoboti: ikkalasi ham tushumni hisoblaydi, lekin aralash to'lovni (bir qismi naqd, bir qismi naqdsiz) turlicha bo'ladi. Raqamlarni moslashtirmaymiz — farq server ishlab chiquvchilariga yuborildi.")));
+            "Bular NurCRM serverining ikki xil hisoboti: ikkalasi ham tushumni hisoblaydi, lekin aralash to'lovni (bir qismi naqd, bir qismi naqdsiz) turlicha taqsimlaydi. Raqamlarni moslashtirmaymiz — farq server ishlab chiquvchilariga yuborildi.")));
     }
 
     private void RenderChecks(JsonElement? data)

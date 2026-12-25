@@ -353,7 +353,7 @@ public partial class SiteOrdersWindow : Window, IOwnerSection, IOwnerSectionExce
                 $"Telegram-боттон келген заказдар NurCRM серверинде сакталып, төмөнкү тизмеде чыгат. NurCRM витринасы азырынча кардардын заказын WhatsApp'ка {PrettyPhone(phone)} номерине билдирүү менен жөнөтөт — ал бул тизмеге түшпөйт, ал эми кийимдин өлчөмүн жана түсүн кардар витринада азырынча тандай албайт (NurCRMге берилди). Тизмедеги заказ үчүн товар дароо резервделет: «Жокко чыгаруу» аны калдыкка кайтарат.",
                 $"Orders from the Telegram bot are saved on the NurCRM server and appear in the list below. The NurCRM showcase still sends a customer's order as a WhatsApp message to {PrettyPhone(phone)} — it doesn't get into this list, and customers can't pick a clothing size and color on the showcase yet (reported to NurCRM). Stock is reserved for an order from the list right away: “Cancel” returns it to stock.",
                 $"Telegram botundan gelen siparişler NurCRM sunucusunda saklanır ve aşağıdaki listede görünür. NurCRM vitrini müşterinin siparişini şimdilik {PrettyPhone(phone)} numarasına WhatsApp mesajı olarak gönderiyor — bu listeye düşmez ve müşteri vitrinde giysi bedeni ve rengini henüz seçemez (NurCRM'e iletildi). Listedeki sipariş için stok hemen ayrılır: «İptal» onu stoğa geri verir.",
-                $"Telegram-botdan kelgan buyurtmalar NurCRM serverida saqlanadi va quyidagi ro'yxatda chiqadi. NurCRM vitrinasi hozircha xaridor buyurtmasini {PrettyPhone(phone)} raqamiga WhatsApp xabari bilan yuboradi — u bu ro'yxatga tushmaydi, kiyim o'lchami va rangini xaridor vitrinada hozircha tanlay olmaydi (NurCRMga yetkazildi). Ro'yxatdagi buyurtma uchun mahsulot darhol band qilinadi: «Bekor qilish» uni qoldiqqa qaytaradi.")
+                $"Telegram-botdan kelgan buyurtmalar NurCRM serverida saqlanadi va quyidagi ro'yxatda chiqadi. NurCRM vitrinasi hozircha xaridor buyurtmasini {PrettyPhone(phone)} raqamiga WhatsApp xabari bilan yuboradi — u bu ro'yxatga tushmaydi, kiyim o'lchami va rangini xaridor vitrinada hozircha tanlay olmaydi (NurCRM'ga yetkazildi). Ro'yxatdagi buyurtma uchun mahsulot darhol band qilinadi: «Bekor qilish» uni qoldiqqa qaytaradi.")
             : Tr.T("Заказы из Telegram-бота сохраняются на сервере NurCRM и появляются в списке ниже. Номер WhatsApp не задан — витрина NurCRM не сможет отправить заказ покупателя; задайте его в «Настройки сайта».",
                 "Telegram-боттон келген заказдар NurCRM серверинде сакталып, төмөнкү тизмеде чыгат. WhatsApp номери коюлган эмес — NurCRM витринасы кардардын заказын жөнөтө албайт; аны «Сайттын жөндөөлөрү» бөлүмүндө коюңуз.",
                 "Orders from the Telegram bot are saved on the NurCRM server and appear in the list below. No WhatsApp number is set — the NurCRM showcase can't send a customer's order; set it in “Website settings”.",
@@ -1009,11 +1009,11 @@ public partial class SiteOrdersWindow : Window, IOwnerSection, IOwnerSectionExce
                 "Do'konda kiyib ko'rish — mahsulot zaxirada, yetkazish 0.")
             : Tr.T($"Примерка в магазине — товар в резерве до {until}.", $"Дүкөндө кийип көрүү — товар {until} чейин резервде.",
                 $"Try on in the store — the item is on hold until {until}.", $"Mağazada deneme — ürün {until} tarihine kadar rezervde.",
-                $"Do'konda kiyib ko'rish — mahsulot {until} gacha zaxirada.");
+                $"Do'konda kiyib ko'rish — mahsulot {until}gacha zaxirada.");
         if (until == null || ShowcaseApiService.IsFinished(order.Status))
             return head;
         return order.Status == ShowcaseApiService.StatusReady
-            ? head + " " + Tr.T($"Подготовьте товар до {until}.", $"Товарды {until} чейин даярдаңыз.", $"Have the item ready by {until}.", $"Ürünü {until} tarihine kadar hazırlayın.", $"Mahsulotni {until} gacha tayyorlang.")
+            ? head + " " + Tr.T($"Подготовьте товар до {until}.", $"Товарды {until} чейин даярдаңыз.", $"Have the item ready by {until}.", $"Ürünü {until} tarihine kadar hazırlayın.", $"Mahsulotni {until}gacha tayyorlang.")
             : head + " " + Tr.T("Если не принять и не подготовить до этого времени, сервер отменит заказ сам (проверка раз в 10 минут); «Готов» не отменяется.",
                 "Ушул убакытка чейин кабыл албасаңыз же даярдабасаңыз, сервер заказды өзү жокко чыгарат (10 мүнөт сайын текшерет); «Даяр» жокко чыгарылбайт.",
                 "If not accepted and prepared by then, the server cancels the order itself (checked every 10 minutes); “Ready” is not canceled.",

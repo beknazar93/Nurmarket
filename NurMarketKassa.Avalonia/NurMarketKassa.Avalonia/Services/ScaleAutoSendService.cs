@@ -259,13 +259,13 @@ public static class ScaleAutoSendService
                 $"Жаңыртуудан кийин касса «{before118.Name}» таразасына бааларды өзү жөнөтпөйт. Таразаны жана автожөнөтүүнү ээсинин программасында жөндөңүз: Жөндөөлөр → Тараза.",
                 $"After the update the till no longer sends prices to “{before118.Name}” by itself. Set up the scale and auto-send in the owner program: Settings → Scales.",
                 $"Güncellemeden sonra kasa «{before118.Name}» tartısına fiyatları kendiliğinden göndermiyor. Tartıyı ve otomatik gönderimi sahip programında ayarlayın: Ayarlar → Tartılar.",
-                $"Yangilanishdan so‘ng kassa «{before118.Name}» tarozisiga narxlarni o‘zi yubormaydi. Tarozi va avtoyuborishni egasi dasturida sozlang: Sozlamalar → Tarozilar.");
+                $"Yangilanishdan so'ng kassa «{before118.Name}» tarozisiga narxlarni o'zi yubormaydi. Tarozi va avtoyuborishni egasi dasturida sozlang: Sozlamalar → Tarozilar.");
         else if (TariffGate.ScalesInKassa)
             text = Tr.T($"После обновления автоотправка на весы «{before118.Name}» из кассы выключена. Включите галочку «Отправлять изменения на весы автоматически» в окне «Весы» (Настройки → Весы).",
                 $"Жаңыртуудан кийин кассадан «{before118.Name}» таразасына автожөнөтүү өчүк. «Тараза» терезесинде (Жөндөөлөр → Тараза) «Өзгөрүүлөрдү таразага автоматтык жөнөтүү» белгисин коюңуз.",
                 $"After the update, auto-send from the till to “{before118.Name}” is off. Tick “Send changes to the scale automatically” in the “Scales” window (Settings → Scales).",
                 $"Güncellemeden sonra kasadan «{before118.Name}» tartısına otomatik gönderim kapalı. «Tartılar» penceresinde (Ayarlar → Tartılar) «Değişiklikleri tartıya otomatik gönder» kutusunu işaretleyin.",
-                $"Yangilanishdan so‘ng kassadan «{before118.Name}» tarozisiga avtoyuborish o‘chiq. «Tarozilar» oynasida (Sozlamalar → Tarozilar) «O‘zgarishlarni taroziga avtomatik yuborish» belgisini qo‘ying.");
+                $"Yangilanishdan so'ng kassadan «{before118.Name}» tarozisiga avtoyuborish o'chiq. «Tarozilar» oynasida (Sozlamalar → Tarozilar) «O'zgarishlarni taroziga avtomatik yuborish» belgisini qo'ying.");
         else
             text = Tr.T("Автоотправка на весы из кассы остановлена: на вашем тарифе или без дополнения «Весы» касса на весы не отправляет. Цены на весы сами не уходят.",
                 "Кассадан таразага автожөнөтүү токтоду: сиздин тарифте же «Тараза» кошумчасы жок касса таразага жөнөтпөйт. Баалар таразага өзү кетпейт.",

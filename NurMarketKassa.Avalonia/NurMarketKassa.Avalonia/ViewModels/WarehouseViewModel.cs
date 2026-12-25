@@ -1478,7 +1478,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
             if (problems.Count > shown.Count)
                 shown.Add(Tr.T($"…и ещё {problems.Count - shown.Count}", $"…жана дагы {problems.Count - shown.Count}",
                     $"…and {problems.Count - shown.Count} more", $"…ve {problems.Count - shown.Count} tane daha",
-                    $"…va yana {problems.Count - shown.Count}"));
+                    $"…va yana {problems.Count - shown.Count} ta"));
             _prompts?.ShowWarning(Tr.T("Приёмку нельзя провести:", "Кабыл алууну өткөрүүгө болбойт:",
                 "Receiving can't be posted:", "Mal kabul yapılamıyor:", "Qabulni rasmiylashtirib bo'lmaydi:")
                 + "\n\n" + string.Join("\n", shown));

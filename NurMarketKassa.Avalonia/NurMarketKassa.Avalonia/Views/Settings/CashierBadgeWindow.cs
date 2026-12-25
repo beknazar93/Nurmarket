@@ -248,9 +248,9 @@ internal sealed class CashierBadgeWindow : Window
             : "";
         _status.Text = until is null
             ? Tr.T($"QR-бейдж действует: выпущен {created}, бессрочно{pin}.", $"QR-бейдж иштейт: {created} чыгарылган, мөөнөтсүз{pin}.", $"QR badge is active: issued {created}, no expiry{pin}.",
-                $"QR rozet geçerli: {created} oluşturuldu, süresiz{pin}.", $"QR-beydj amalda: {created} chiqarilgan, muddatsiz{pin}.")
+                $"QR rozet geçerli: {created} oluşturuldu, süresiz{pin}.", $"QR-beydj amalda: {created} da chiqarilgan, muddatsiz{pin}.")
             : Tr.T($"QR-бейдж действует: выпущен {created}, до {until}{pin}.", $"QR-бейдж иштейт: {created} чыгарылган, {until} чейин{pin}.", $"QR badge is active: issued {created}, until {until}{pin}.",
-                $"QR rozet geçerli: {created} oluşturuldu, {until} tarihine kadar{pin}.", $"QR-beydj amalda: {created} chiqarilgan, {until} gacha{pin}.");
+                $"QR rozet geçerli: {created} oluşturuldu, {until} tarihine kadar{pin}.", $"QR-beydj amalda: {created} da chiqarilgan, {until} gacha{pin}.");
     }
 
     /// <summary>2026-11-28: статус по данным сервера. Бейджи, выпущенные раньше в самой кассе (реестр магазина), серверу неизвестны — подсказка «перевыпустите».</summary>
@@ -281,9 +281,9 @@ internal sealed class CashierBadgeWindow : Window
             : "";
         _status.Text = until is null
             ? Tr.T($"QR-бейдж действует: выпущен {created}, бессрочно{pin}.", $"QR-бейдж иштейт: {created} чыгарылган, мөөнөтсүз{pin}.", $"QR badge is active: issued {created}, no expiry{pin}.",
-                $"QR rozet geçerli: {created} oluşturuldu, süresiz{pin}.", $"QR-beydj amalda: {created} chiqarilgan, muddatsiz{pin}.")
+                $"QR rozet geçerli: {created} oluşturuldu, süresiz{pin}.", $"QR-beydj amalda: {created} da chiqarilgan, muddatsiz{pin}.")
             : Tr.T($"QR-бейдж действует: выпущен {created}, до {until}{pin}.", $"QR-бейдж иштейт: {created} чыгарылган, {until} чейин{pin}.", $"QR badge is active: issued {created}, until {until}{pin}.",
-                $"QR rozet geçerli: {created} oluşturuldu, {until} tarihine kadar{pin}.", $"QR-beydj amalda: {created} chiqarilgan, {until} gacha{pin}.");
+                $"QR rozet geçerli: {created} oluşturuldu, {until} tarihine kadar{pin}.", $"QR-beydj amalda: {created} da chiqarilgan, {until} gacha{pin}.");
     }
 
     /// <summary>Общие настройки магазина получены и их можно менять (владелец/администратор) — иначе реестр не трогаем.</summary>

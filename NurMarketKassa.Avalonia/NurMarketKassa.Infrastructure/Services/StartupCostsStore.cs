@@ -239,7 +239,7 @@ public static class StartupCostsStore
         if (amortize && amortMonths is < MinAmortMonths or > MaxAmortMonths)
             return Tr.T($"Срок списания — от {MinAmortMonths} до {MaxAmortMonths} месяцев.", $"Эсептен чыгаруу мөөнөтү — {MinAmortMonths}-{MaxAmortMonths} ай.",
                 $"The write-off period is {MinAmortMonths} to {MaxAmortMonths} months.", $"Gider yazma süresi {MinAmortMonths}-{MaxAmortMonths} ay.",
-                $"Hisobdan chiqarish muddati — {MinAmortMonths}-{MaxAmortMonths} oy.");
+                $"Hisobdan chiqarish muddati — {MinAmortMonths}–{MaxAmortMonths} oy.");
         if (openedOn is { } d && (d.Year < 2000 || d.Date > DateTime.Today.AddDays(1)))
             return Tr.T("Дата открытия не может быть в будущем.", "Ачылган күн келечекте болбойт.", "The opening date cannot be in the future.",
                 "Açılış tarihi gelecekte olamaz.", "Ochilgan sana kelajakda bo'lishi mumkin emas.");

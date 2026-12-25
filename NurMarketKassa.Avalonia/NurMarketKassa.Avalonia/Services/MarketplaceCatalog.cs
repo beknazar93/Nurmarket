@@ -253,14 +253,14 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
         // --- Учёт сотрудников (цена — только серверная; открывает табель)
         items.Add(Gated("timesheet", "🧑‍💼", "#0D9488",
             T("Учёт сотрудников", "Кызматкерлерди эсепке алуу", "Staff timesheet", "Personel takibi", "Xodimlar hisobi"),
-            T("Табель по кассирам: смены, часы, выручка", "Кассирлер боюнча табель: смена, саат, түшүм", "Cashier timesheet: shifts, hours, revenue", "Kasiyer çizelgesi: vardiya, saat, ciro", "Kassirlar tabeli: smena, soat, tushum"),
+            T("Табель по кассирам: смены, часы, выручка", "Кассирлер боюнча табель: смена, саат, түшүм", "Cashier timesheet: shifts, hours, revenue", "Kasiyer çizelgesi: vardiya, saat, ciro", "Kassirlar tabeli: smenalar, soatlar, tushum"),
             // 2026-10-23, ТЗ «Маркетплейс» (П-1): точный состав таблицы (7 колонок) и источник — закрытые смены из NurCRM.
             T("Табель по кассирам за выбранный период: смены, дни, часы, средняя смена, выручка и даты первой и последней смены — по закрытым сменам из NurCRM.",
               "Тандалган мезгил үчүн кассирлер боюнча табель: сменалар, күндөр, сааттар, орточо смена, түшүм жана биринчи, акыркы сменанын күнү — NurCRM'деги жабылган сменалар боюнча.",
               "A cashier timesheet for any period: shifts, days, hours, average shift, revenue and first/last shift dates — from closed shifts in NurCRM.",
               "Seçilen dönem için kasiyer çizelgesi: vardiyalar, günler, saatler, ortalama vardiya, ciro, ilk ve son vardiya tarihi — NurCRM'deki kapanmış vardiyalardan.",
-              "Tanlangan davr uchun kassirlar tabeli: smenalar, kunlar, soatlar, o'rtacha smena, tushum va birinchi/oxirgi smena sanasi — NurCRM'dagi yopilgan smenalar bo'yicha."),
-            [T("Количество смен и отработанных часов по каждому кассиру", "Ар бир кассир боюнча смена жана иштелген саат саны", "Number of shifts and hours worked per cashier", "Her kasiyer için vardiya ve çalışılan saat sayısı", "Har bir kassir bo'yicha smena va ishlangan soatlar soni"),
+              "Tanlangan davr uchun kassirlar tabeli: smenalar, kunlar, soatlar, o'rtacha smena, tushum hamda birinchi va oxirgi smena sanalari — NurCRM yopilgan smenalari asosida."),
+            [T("Количество смен и отработанных часов по каждому кассиру", "Ар бир кассир боюнча смена жана иштелген саат саны", "Number of shifts and hours worked per cashier", "Her kasiyer için vardiya ve çalışılan saat sayısı", "Har bir kassir bo'yicha smenalar va ishlangan soatlar soni"),
              T("Выручка за выбранный период", "Тандалган мезгил үчүн түшүм", "Revenue for the selected period", "Seçilen dönem için ciro", "Tanlangan davr uchun tushum"),
              T("Данные берутся из смен — вводить ничего не нужно", "Маалымат сменалардан алынат — эч нерсе киргизүүнүн кереги жок", "Data comes from shifts — no manual entry", "Veriler vardiyalardan alınır — elle giriş gerekmez", "Ma'lumot smenalardan olinadi — hech narsa kiritish shart emas")],
             // 2026-10-23: данные идут с сервера NurCRM, без связи таблица пуста (StaffTimesheetWindow) — «нужен интернет».

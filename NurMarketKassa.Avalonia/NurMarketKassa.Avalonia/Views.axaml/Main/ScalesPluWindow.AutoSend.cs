@@ -115,7 +115,7 @@ public partial class ScalesPluWindow
             return;
         var profile = LabelScaleStore.Active;
         var supported = ScaleAutoSendService.Supported(profile);
-        AutoSendCheck.Content = Tr.T("Отправлять изменения на весы автоматически", "Өзгөрүүлөрдү таразага автоматтык жөнөтүү", "Send changes to the scale automatically", "Değişiklikleri tartıya otomatik gönder", "O‘zgarishlarni taroziga avtomatik yuborish");
+        AutoSendCheck.Content = Tr.T("Отправлять изменения на весы автоматически", "Өзгөрүүлөрдү таразага автоматтык жөнөтүү", "Send changes to the scale automatically", "Değişiklikleri tartıya otomatik gönder", "O'zgarishlarni taroziga avtomatik yuborish");
         ToolTip.SetTip(AutoSendCheck, AutoSendHint);
         ToolTip.SetTip(AutoSendInfoText, AutoSendHint); // 2026-11-29: та же подсказка и у подписи под галочкой
         AutoSendCheck.IsEnabled = supported;
@@ -126,13 +126,13 @@ public partial class ScalesPluWindow
                    "Түз жөнөтүүдө жеткиликтүү: Rongta «Тармак аркылуу түз», Штрих-ПРИНТ «Тармак аркылуу түз», TM-30F, Штрих РС-200.",
                    "Available with direct sending: Rongta “Directly over the network”, Shtrih-PRINT “Directly over the network”, TM-30F, Shtrih RS-200.",
                    "Doğrudan gönderimde kullanılabilir: Rongta «Doğrudan ağ üzerinden», Shtrih-PRINT «Doğrudan ağ üzerinden», TM-30F, Shtrih RS-200.",
-                   "To‘g‘ridan-to‘g‘ri yuborishda mavjud: Rongta «To‘g‘ridan-to‘g‘ri tarmoq orqali», Shtrix-PRINT «To‘g‘ridan-to‘g‘ri tarmoq orqali», TM-30F, Shtrix RS-200.")
+                   "To'g'ridan-to'g'ri yuborishda mavjud: Rongta «To'g'ridan-to'g'ri tarmoq orqali», Shtrix-PRINT «To'g'ridan-to'g'ri tarmoq orqali», TM-30F, Shtrix RS-200.")
             : on && ScaleAutoSendService.PausedByOwner(profile)
                 ? Tr.T("На паузе: на эти весы автоотправка включена и в программе владельца. Выключите её там или снимите и поставьте эту галочку заново.",
                        "Тыныгууда: бул таразага автожөнөтүү ээсинин программасында да күйүк. Ал жерден өчүрүңүз же бул белгини алып, кайра коюңуз.",
                        "Paused: auto-send to this scale is also on in the owner program. Turn it off there, or untick and tick this box again.",
                        "Duraklatıldı: bu tartıya otomatik gönderim sahip programında da açık. Orada kapatın veya bu işareti kaldırıp yeniden koyun.",
-                       "To‘xtatib turilibdi: bu taroziga avtoyuborish egasi dasturida ham yoqilgan. U yerda o‘chiring yoki bu belgini olib, qayta qo‘ying.")
+                       "To'xtatib turilibdi: bu taroziga avtoyuborish egasi dasturida ham yoqilgan. U yerda o'chiring yoki bu belgini olib, qayta qo'ying.")
             : on && !ScaleAutoSendService.Prepared(profile)
                 ? Tr.T("Включится после первой отправки на весы кнопкой.", "Таразага баскыч менен биринчи жөнөткөндөн кийин күйөт.", "Starts after the first send to the scale by the button.", "Tartıya düğmeyle ilk gönderimden sonra başlar.", "Taroziga tugma bilan birinchi yuborishdan keyin yoqiladi.")
                 : ScaleAutoSendText.Last(profile.AutoSendAt, profile.AutoSendCount, profile.AutoSendError, profile.AutoSendRetryAt);
@@ -213,7 +213,7 @@ public partial class ScalesPluWindow
     private void InitGuideMenu()
     {
         GuideButton.Content = Tr.T("Как подключить / памятка ▾", "Кантип туташтыруу / эскертме ▾", "How to connect / cheat sheet ▾", "Nasıl bağlanır / not ▾", "Qanday ulash / eslatma ▾");
-        var steps = new MenuItem { Header = Tr.T("Пошаговая инструкция с анимацией", "Анимациялуу кадам-кадам нускама", "Step-by-step guide with animation", "Animasyonlu adım adım kılavuz", "Animatsiyali bosqichma-bosqich yo‘riqnoma") };
+        var steps = new MenuItem { Header = Tr.T("Пошаговая инструкция с анимацией", "Анимациялуу кадам-кадам нускама", "Step-by-step guide with animation", "Animasyonlu adım adım kılavuz", "Animatsiyali bosqichma-bosqich yo'riqnoma") };
         steps.Click += async (_, _) => await new ScaleGuideWindow(_brand).ShowDialog(this).ConfigureAwait(true);
         var memo = new MenuItem { Header = Tr.T("Памятка кассира (6–8 шагов)", "Кассир эскертмеси (6–8 кадам)", "Cashier cheat sheet (6–8 steps)", "Kasiyer notu (6–8 adım)", "Kassir eslatmasi (6–8 qadam)") };
         memo.Click += async (_, _) =>

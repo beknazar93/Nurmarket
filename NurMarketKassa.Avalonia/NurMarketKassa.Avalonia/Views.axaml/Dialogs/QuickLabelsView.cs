@@ -995,7 +995,7 @@ public sealed class QuickLabelsView : UserControl
                 Dispatcher.UIThread.Post(FitShelfPreview, DispatcherPriority.Loaded);
             var warning = warn
                 ? T("Текст не помещается в этикетку — уменьшите шрифт или выберите размер больше.", "Текст этикеткага батпайт — шрифтти кичирейтиңиз же чоңураак өлчөм тандаңыз.",
-                    "The text does not fit the label — reduce the font or choose a bigger size.", "Metin etikete sığmıyor — yazı boyutunu küçültün veya daha büyük boyut seçin.", "Matn yorliqqa sig'masligi — shriftni kichraytiring yoki kattaroq o'lcham tanlang.")
+                    "The text does not fit the label — reduce the font or choose a bigger size.", "Metin etikete sığmıyor — yazı boyutunu küçültün veya daha büyük boyut seçin.", "Matn yorliqqa sig'maydi — shriftni kichraytiring yoki kattaroq o'lcham tanlang.")
                 : "";
             // 2026-12-04: «Штрихкод по ПЛУ» кому-то не напечатается (повтор ПЛУ и т. п.) — причина под предпросмотром.
             if (PluProblem() is { } pluProblem)

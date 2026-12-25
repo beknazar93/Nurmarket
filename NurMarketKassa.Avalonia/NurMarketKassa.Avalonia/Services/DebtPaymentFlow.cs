@@ -72,7 +72,7 @@ internal static class DebtPaymentFlow
         "Карыз төлөө ыкмалары жөндөөлөрдө өзгөрдү — ыкманы текшерип, кайра басыңыз.",
         "The debt payment methods changed in the settings — check the method and press again.",
         "Borç ödeme yöntemleri ayarlarda değişti — yöntemi kontrol edip tekrar basın.",
-        "Qarz to'lash usullari sozlamalarda o'zgardi — usulni tekshirib, qayta bosing.");
+        "Qarz to'lash usullari sozlamalarda o'zgardi — usulni tekshiring va qayta bosing.");
 
     public static string ChangedElsewhereMessage => T(
         "Долг клиента изменился (оплата в другой кассе или у владельца) — список обновлён.",
@@ -116,7 +116,7 @@ internal static class DebtPaymentFlow
                 "Карыз төлөөнүн жөндөөлөрүн алуу мүмкүн болгон жок — байланышты текшерип, кайталаңыз.",
                 "Couldn't get the debt payment settings — check the connection and try again.",
                 "Borç ödemesi ayarları alınamadı — bağlantıyı kontrol edip tekrar deneyin.",
-                "Qarz to'lash sozlamalarini olib bo'lmadi — aloqani tekshirib, qayta urining."));
+                "Qarz to'lash sozlamalarini olib bo'lmadi — aloqani tekshirib, qayta urinib ko'ring."));
         }
         if (!forceCode && !EmployeeAccessGate.IsActiveFor(EmployeeAccessGate.DebtPayment, permissions))
             return (true, null);
@@ -193,7 +193,7 @@ internal static class DebtPaymentFlow
                 $"Чек{which} боюнча так калдыкты алуу мүмкүн болгон жок — бул чекти төлөө жабык. Жаңыртыңыз: кардарды кайра тандаңыз.",
                 $"Couldn't get the exact balance of receipt{which} — paying this receipt is closed. Refresh: choose the client again.",
                 $"Fiş{which} için kesin bakiye alınamadı — bu fişin ödemesi kapalı. Yenileyin: müşteriyi yeniden seçin.",
-                $"Chek{which} bo'yicha aniq qoldiqni olib bo'lmadi — bu chekni to'lash yopiq. Yangilang: mijozni qayta tanlang.");
+                $"Chek{which} bo'yicha aniq qoldiqni olib bo'lmadi — bu chek bo'yicha to'lov yopiq. Yangilang: mijozni qayta tanlang.");
     }
 
     /// <summary>2026-10-18, живая проверка NBS: «одной суммой» при неуточнённых чеках. Allowed — можно; Limit — не больше суммы
@@ -222,7 +222,7 @@ internal static class DebtPaymentFlow
                 $"Чек{which} боюнча калдык такталууда — «бир суммада» {m} ашпайт (сервер адегенде эски чектерди жабат, бул — жаңыраак).",
                 $"The balance of receipt{which} is being checked — “one amount” up to {m} (the server pays older receipts first; this one is newer).",
                 $"Fiş{which} bakiyesi kontrol ediliyor — «tek tutar» en fazla {m} (sunucu önce eski fişleri kapatır, bu daha yeni).",
-                $"Chek{which} bo'yicha qoldiq aniqlanmoqda — «bitta summada» {m} dan oshmaydi (server avval eski cheklarni yopadi, bu — yangiroq)."));
+                $"Chek{which} bo'yicha qoldiq aniqlanmoqda — «bir summa bilan» {m} dan oshmaydi (server oldin eski cheklarni yopadi, bu esa yangiroq)."));
         }
         return new OneSumState(false, 0, T(
             $"Есть старый чек с неуточнённым остатком{which} — «одной суммой» закрыта: сервер погасил бы сначала его. Оплатите по чекам.",
@@ -252,7 +252,7 @@ internal static class DebtPaymentFlow
     /// <summary>2026-10-18, десятый круг (п.6): «+ остаток уточняется по N чекам» к итогу (0 — пусто).</summary>
     public static string CheckingSuffix(int count) => count <= 0 ? "" : T(
         $" + остаток уточняется по {count} чек.", $" + {count} чек боюнча калдык такталууда", $" + balance being checked for {count} receipt(s)",
-        $" + {count} fişin bakiyesi kontrol ediliyor", $" + {count} ta chek bo'yicha qoldiq aniqlanmoqda");
+        $" + {count} fişin bakiyesi kontrol ediliyor", $" + {count} ta chek bo'yicha qoldiq aniqlanmoqda.");
 
     /// <summary>Вид события смены по способу: безнал — свой вид (в ящик не попадает).</summary>
     public static string ShiftKind(string method) =>

@@ -27,7 +27,7 @@ public partial class ScalesPluWindow
             "Rongta таразасындагы PLU уячаларын тазалоо: эски (товар номерин алмаштырды же каталогто жок), номерлерди колу менен же баарын. Өчүрүүдөн мурун тизмени көрсөтүп, ырастоо сурайбыз.",
             "Clear PLU slots on the Rongta scale: old ones (the product changed its number or is not in the catalog), numbers by hand, or all. We show the list and ask for confirmation first.",
             "Rongta tartıdaki PLU hücrelerini temizle: eskiler (ürün numara değiştirdi veya katalogda yok), elle numaralar veya hepsi. Silmeden önce listeyi gösterip onay isteriz.",
-            "Rongta tarozisidagi PLU kataklarini tozalash: eskilari (tovar raqamini almashtirgan yoki katalogda yo‘q), qo‘lda raqamlar yoki hammasi. O‘chirishdan oldin ro‘yxatni ko‘rsatib, tasdiq so‘raymiz."));
+            "Rongta tarozisidagi PLU kataklarini tozalash: eskilari (mahsulot raqamini almashtirgan yoki katalogda yo‘q), qo‘lda raqamlar yoki hammasi. O‘chirishdan oldin ro‘yxatni ko‘rsatib, tasdiq so‘raymiz."));
         EraseSlotsButton.IsVisible = IsRongtaLan;
     }
 
@@ -121,7 +121,7 @@ public partial class ScalesPluWindow
 
             var skippedNote = plan.SkippedProtected.Count > 0
                 ? Tr.T($" Пропущено (товары в работе): {plan.SkippedProtected.Count}.", $" Өткөрүлдү (иштеп жаткан товарлар): {plan.SkippedProtected.Count}.", $" Skipped (goods in use): {plan.SkippedProtected.Count}.",
-                    $" Atlandı (kullanımdaki ürünler): {plan.SkippedProtected.Count}.", $" O‘tkazib yuborildi (ishlatilayotgan tovarlar): {plan.SkippedProtected.Count}.")
+                    $" Atlandı (kullanımdaki ürünler): {plan.SkippedProtected.Count}.", $" O‘tkazib yuborildi (ishlatilayotgan mahsulotlar): {plan.SkippedProtected.Count}.")
                 : "";
             if (result.Ok)
             {
@@ -129,7 +129,7 @@ public partial class ScalesPluWindow
                                        $"Rongta уячалары өчүрүлдү: {accepted} (PLU {RongtaSlotEraser.FormatSlots(cleared, 25)}). Уячалар бош товар менен тазаланды — таразадан текшериңиз: [PLU] кармап, номерди териңиз.",
                                        $"Rongta slots erased: {accepted} (PLU {RongtaSlotEraser.FormatSlots(cleared, 25)}). The slots were cleared with an empty item — check on the scale: hold [PLU] and enter the number.",
                                        $"Rongta hücreleri silindi: {accepted} (PLU {RongtaSlotEraser.FormatSlots(cleared, 25)}). Hücreler boş bir ürünle temizlendi — tartıdan kontrol edin: [PLU] basılı tutup numarayı girin.",
-                                       $"Rongta kataklari o‘chirildi: {accepted} (PLU {RongtaSlotEraser.FormatSlots(cleared, 25)}). Kataklar bo‘sh tovar bilan tozalandi — tarozidan tekshiring: [PLU] ni bosib turib raqamni kiriting.")
+                                       $"Rongta kataklari o‘chirildi: {accepted} (PLU {RongtaSlotEraser.FormatSlots(cleared, 25)}). Kataklar bo‘sh mahsulot bilan tozalandi — tarozidan tekshiring: [PLU] ni bosib turib raqamni kiriting.")
                                   + skippedNote;
             }
             else
@@ -171,7 +171,7 @@ public partial class ScalesPluWindow
         foreach (var (id, sent) in profile.SentPlus.Where(kv => slots.Contains(kv.Value.Plu)).ToList())
             if (rowsById.TryGetValue(id, out var row))
                 row.SetStatus(Tr.T($"⚠ ячейка {sent.Plu} стёрта — отправьте товар на весы заново", $"⚠ {sent.Plu}-уяча өчүрүлдү — товарды таразага кайра жөнөтүңүз",
-                    $"⚠ slot {sent.Plu} erased — send the product to the scale again", $"⚠ {sent.Plu} hücresi silindi — ürünü tartıya yeniden gönderin", $"⚠ {sent.Plu}-katak o‘chirildi — tovarni taroziga qayta yuboring"), RowState.Warning);
+                    $"⚠ slot {sent.Plu} erased — send the product to the scale again", $"⚠ {sent.Plu} hücresi silindi — ürünü tartıya yeniden gönderin", $"⚠ {sent.Plu}-katak o‘chirildi — mahsulotni taroziga qayta yuboring"), RowState.Warning);
         RongtaSlotEraser.Forget(profile.StaleSlots, cleared);
         ScalePluPlanner.ApplySent(profile.SentPlus, new Dictionary<string, ScaleSentPlu>(), cleared);
         LabelScaleStore.Save();

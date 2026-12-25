@@ -374,7 +374,7 @@ public sealed partial class SiteEditorWindow
                 $"«{theme.Name}» темасы долбоордо сакталды — оң жакта алдын ала көрүү. Жакса — «Жарыялоо»: кардарлар market.nurcrm.kg дарегинде көрүшөт.",
                 $"The “{theme.Name}” theme is saved in the draft — preview on the right. Like it — “Publish”: customers will see it on market.nurcrm.kg.",
                 $"«{theme.Name}» teması taslağa kaydedildi — sağda önizleme. Beğendiyseniz — «Yayınla»: müşteriler market.nurcrm.kg'de görür.",
-                $"«{theme.Name}» mavzusi qoralamada saqlandi — o'ngda oldindan ko'rish. Yoqsa — «E'lon qilish»: xaridorlar market.nurcrm.kg da ko'radi.")
+                $"«{theme.Name}» mavzusi qoralamada saqlandi — o'ngda oldindan ko'rish. Yoqsa — «E'lon qilish»: xaridorlar market.nurcrm.kg'da ko'radi.")
                 + (noImages ? T(" Применены только цвета и шрифт: баннер и картинки товаров не менялись.", " Түстөр жана шрифт гана колдонулду: баннер жана товар сүрөттөрү өзгөргөн жок.",
                     " Only colours and font were applied: the banner and product pictures were not changed.", " Yalnızca renkler ve yazı tipi uygulandı: banner ve ürün resimleri değişmedi.",
                     " Faqat ranglar va shrift qo'llandi: banner va mahsulot rasmlari o'zgarmadi.") : ""), warning: false);

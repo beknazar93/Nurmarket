@@ -517,7 +517,7 @@ public sealed class SupplierCardView : UserControl
                 $"«{d.Title}» карызы {MoneyText.Som(d.Amount)} эки жолу жазылганга окшош — төлөнбөйт. Аны NurCRM сайтынан текшериңиз.",
                 $"The debt “{d.Title}” of {MoneyText.Som(d.Amount)} looks like a double entry — it is not paid. Check it on the NurCRM website.",
                 $"«{d.Title}» borcu {MoneyText.Som(d.Amount)} çift kayda benziyor — ödenmez. NurCRM sitesinden kontrol edin.",
-                $"«{d.Title}» qarzi {MoneyText.Som(d.Amount)} ikki marta yozilganga o'xshaydi — to'lanmaydi. Uni NurCRM saytida tekshiring.")));
+                $"«{d.Title}» qarzi {MoneyText.Som(d.Amount)} ikki marta yozilgan bo'lishi mumkin — to'lanmaydi. Uni NurCRM saytida tekshiring.")));
             var queue = fresh.Where(d => d.IsDebt && d.IsOpen && !dupIds.Contains(d.Id))
                 .SelectMany(d => d.Installments.Where(i => i.Remaining > 0.005).Select(i => (Deal: d, Inst: i)))
                 .OrderBy(x => x.Inst.DueDate ?? DateTime.MaxValue).ThenBy(x => x.Inst.Number).ToList();
@@ -791,7 +791,7 @@ public sealed class SupplierCardView : UserControl
                 $"Эки жолу жазылганга окшойт: «{d.Title}» карызы {MoneyText.Som(d.Amount)} эки жолу жазылган ({d.CreatedAt:dd.MM.yyyy HH:mm}). NurCRM сайтынан текшериңиз.",
                 $"Looks like a double entry: the debt “{d.Title}” of {MoneyText.Som(d.Amount)} was recorded twice ({d.CreatedAt:dd.MM.yyyy HH:mm}). Check it on the NurCRM website.",
                 $"Çift kayıt gibi görünüyor: «{d.Title}» borcu {MoneyText.Som(d.Amount)} iki kez kaydedilmiş ({d.CreatedAt:dd.MM.yyyy HH:mm}). NurCRM sitesinden kontrol edin.",
-                $"Ikki marta yozilganga o'xshaydi: «{d.Title}» qarzi {MoneyText.Som(d.Amount)} ikki marta yozilgan ({d.CreatedAt:dd.MM.yyyy HH:mm}). NurCRM saytida tekshiring."));
+                $"Ikki marta yozilgan bo'lishi mumkin: «{d.Title}» qarzi {MoneyText.Som(d.Amount)} ikki marta yozilgan ({d.CreatedAt:dd.MM.yyyy HH:mm}). NurCRM saytida tekshiring."));
         // 2026-11-26: сервер с признаком supplier_return_debt_offset_v2 сам уменьшает долг при зачёте — предупреждение «сервер пока не уменьшает» устарело и сбивало (владелец: «долг не минусуется»)
         if (!ServerCapabilities.Has(ServerCapabilities.SupplierReturnDebtOffsetV2))
             foreach (var r in ActiveReturns.Where(r => r.Compensation == "debt_offset")) // 2026-11-11: аннулированный зачёт — не предупреждение
@@ -1100,7 +1100,7 @@ public sealed class SupplierCardView : UserControl
                 "Бул жеткирүүчүдөн азырынча сатып алуу жок. Кириш «Кампада» → «Кабыл алуу» бөлүмүндө жеткирүүчүнү тандап же NurCRM сайтында («Сатып алуулар») таризделет.",
                 "No purchases from this supplier yet. Receive goods in “Warehouse” → “Receiving” with the supplier selected, or on the NurCRM website (“Procurement”).",
                 "Bu tedarikçiden henüz alım yok. Mal kabulü «Depo» → «Kabul» bölümünde tedarikçi seçilerek veya NurCRM sitesinde («Alımlar») yapılır.",
-                "Bu yetkazib beruvchidan hali xarid yo'q. Kirim «Ombor» → «Qabul» bo'limida yetkazib beruvchini tanlab yoki NurCRM saytida («Xaridlar») rasmiylashtiriladi.")));
+                "Bu yetkazib beruvchidan hali xaridlar yo'q. Kirim «Ombor» → «Qabul» bo'limida yetkazib beruvchini tanlab yoki NurCRM saytida («Xaridlar») rasmiylashtiriladi.")));
             return;
         }
         var total = _purchasesAvailable && _purchases.Count > 0 ? _purchasesTotal : groups.Sum(g => g.Total);
@@ -1115,7 +1115,7 @@ public sealed class SupplierCardView : UserControl
                 "Сатып алуунун төлөм ыкмасын сервер азырынча бербейт — кириштер «төлөндү / карызга» белгисиз көрсөтүлдү.",
                 "The server doesn't return the payment method yet — deliveries are shown without “paid / on credit”.",
                 "Sunucu ödeme yöntemini henüz vermiyor — girişler «ödendi / veresiye» işareti olmadan gösteriliyor.",
-                "Server hozircha to'lov usulini bermaydi — kirimlar «to'langan / qarzga» belgisisiz ko'rsatildi.")));
+                "Server hozircha to'lov usulini bermayapti — kirimlar «to'langan / qarzga» belgisisiz ko'rsatilmoqda.")));
         var unrecorded = Unrecorded.Select(g => g.At).ToHashSet();
         foreach (var g in groups.Take(200))
             _body.Children.Add(PurchaseCard(g, unrecorded.Contains(g.At)));
@@ -1263,7 +1263,7 @@ public sealed class SupplierCardView : UserControl
                 "Бул жеткирүүчүгө кайтаруу болгон эмес. Бузук, ашыкча же мөөнөтү өткөн товар «Жеткирүүчүлөргө кайтаруулар» бөлүмүндө таризделет.",
                 "No returns to this supplier. Register defects, surplus or expired goods in “Returns to suppliers”.",
                 "Bu tedarikçiye iade yok. Kusurlu, fazla veya süresi geçmiş ürün «Tedarikçiye iadeler» bölümünde kaydedilir.",
-                "Bu yetkazib beruvchiga qaytarish bo'lmagan. Brak, ortiqcha yoki muddati o'tgan mahsulot «Yetkazib beruvchilarga qaytarishlar» bo'limida rasmiylashtiriladi.")));
+                "Bu yetkazib beruvchiga qaytarishlar bo'lmagan. Brak, ortiqcha yoki muddati o'tgan mahsulot «Yetkazib beruvchilarga qaytarishlar» bo'limida rasmiylashtiriladi.")));
             return;
         }
         var active = ActiveReturns; // 2026-11-11: итог — без аннулированных (они видны ниже с плашкой)
@@ -1314,7 +1314,7 @@ public sealed class SupplierCardView : UserControl
                 "Сервер азырынча мындай кайтаруу боюнча карызды азайтпайт — карыздын калдыгын жеткирүүчү менен салыштырыңыз.",
                 "The server doesn't reduce the debt for such a return yet — check the balance with the supplier.",
                 "Sunucu bu tür iadede borcu henüz düşürmüyor — bakiyeyi tedarikçiyle doğrulayın.",
-                "Server hozircha bunday qaytarish bo'yicha qarzni kamaytirmaydi — qoldiqni yetkazib beruvchi bilan solishtiring.") }));
+                "Server hozircha bunday qaytarish bo'yicha qarzni kamaytirmayapti — qoldiqni yetkazib beruvchi bilan solishtiring.") }));
         if (r.Lines.Count > 0)
         {
             var expanded = _expanded.Contains(key);
@@ -1358,7 +1358,7 @@ public sealed class SupplierCardView : UserControl
                 "Жеткирүүчүгө азырынча төлөм болгон эмес. NurCRM сайтында жасалган карыз төлөмдөрү бул жерде көрүнөт — күнү, суммасы жана ыкмасы.",
                 "No payments to the supplier yet. Debt payments made on the NurCRM website will appear here — date, amount and method.",
                 "Tedarikçiye henüz ödeme yapılmadı. NurCRM sitesinde yapılan borç ödemeleri burada görünecek — tarih, tutar ve yöntem.",
-                "Yetkazib beruvchiga hali to'lov bo'lmagan. NurCRM saytida qilingan qarz to'lovlari shu yerda ko'rinadi — sana, summa va usul.")));
+                "Yetkazib beruvchiga hali to'lovlar qilinmagan. NurCRM saytida qilingan qarz to'lovlari shu yerda ko'rinadi — sana, summa va usul.")));
             return;
         }
         var line = new TextBlock { FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,

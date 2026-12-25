@@ -200,7 +200,7 @@ public partial class ScalesPluWindow : Window
             "PLU номерлери, тараза баскычтары, этикетканын штрих-коду, баскычтар барагы жана тараза үчүн файл.",
             "PLU numbers, scale keys, label barcode, key sheet and the file for the scale.",
             "PLU numaraları, tartı tuşları, etiket barkodu, tuş listesi ve tartı dosyası.",
-            "PLU raqamlari, tarozi tugmalari, yorliq shtrix-kodi, tugmalar varag‘i va tarozi uchun fayl."));
+            "PLU raqamlari, tarozi tugmalari, yorliq shtrix-kodi, tugmalar varag'i va tarozi uchun fayl."));
     }
 
     private string SelectedBrand => _brand;
@@ -381,9 +381,9 @@ public partial class ScalesPluWindow : Window
     {
         var rules = string.Join(" · ", ScaleBarcodeRules.PrefixesInUse()
             .Select(p => $"{p} — {ScaleBarcodeRules.RuleWord(p)}"));
-        BarcodeRuleText.Text = Tr.T("Касса читает этикетки: ", "Касса этикеткаларды окуйт: ", "The till reads labels as: ", "Kasa etiketleri okur: ", "Kassa yorliqlarni o‘qiydi: ")
+        BarcodeRuleText.Text = Tr.T("Касса читает этикетки: ", "Касса этикеткаларды окуйт: ", "The till reads labels as: ", "Kasa etiketleri okur: ", "Kassa yorliqlarni o'qiydi: ")
                                + rules
-                               + Tr.T(". Сумма в чеке не та — «Настроить по этикетке».", ". Чектеги сумма туура эмес болсо — «Этикетка боюнча жөндөө».", ". Wrong amount on the receipt? Use “Set up from a label”.", ". Fişteki tutar yanlışsa — «Etiketten ayarla».", ". Chekdagi summa noto‘g‘ri bo‘lsa — «Yorliq bo‘yicha sozlash».");
+                               + Tr.T(". Сумма в чеке не та — «Настроить по этикетке».", ". Чектеги сумма туура эмес болсо — «Этикетка боюнча жөндөө».", ". Wrong amount on the receipt? Use “Set up from a label”.", ". Fişteki tutar yanlışsa — «Etiketten ayarla».", ". Chekdagi summa noto'g'ri bo'lsa — «Yorliq bo'yicha sozlash».");
     }
 
     private void BarcodeCode_LostFocus(object? sender, RoutedEventArgs e)
@@ -582,7 +582,7 @@ public partial class ScalesPluWindow : Window
                 "Белгиленген товарлар тармак аркылуу түз таразага кетет. Ар бир товардын туруктуу PLU номери бар (PLU тилкеси) — жөнөтүүлөр аны өзгөртпөйт; этикетканын штрих-кодуна тараза «ШКдагы код» басат. Запас жол — «Русский масштаб» үчүн файл («Кошумча» → «Файлды сактоо»).",
                 "The ticked goods go straight to the scale over the network. Every product has a fixed PLU number (PLU column) that sending does not change; the scale prints the “Code in barcode” into the label barcode. Fallback — a file for “Russian Scale” (“More options” → “Save file”).",
                 "İşaretli ürünler ağ üzerinden doğrudan tartıya gider. Her ürünün sabit bir PLU numarası var (PLU sütunu) — gönderimler onu değiştirmez; tartı etiket barkoduna «Barkoddaki kod»u basar. Yedek yol — «Russkiy Masshtab» için dosya («Ek seçenekler» → «Dosyayı kaydet»).",
-                "Belgilangan tovarlar tarmoq orqali to‘g‘ridan-to‘g‘ri taroziga ketadi. Har bir tovarning doimiy PLU raqami bor (PLU ustuni) — yuborishlar uni o‘zgartirmaydi; tarozi yorliq shtrix-kodiga «Shtrix-koddagi kod»ni chop etadi. Zaxira yo‘l — «Russkiy Masshtab» uchun fayl («Qo‘shimcha» → «Faylni saqlash»)."),
+                "Belgilangan mahsulotlar tarmoq orqali to‘g‘ridan-to‘g‘ri taroziga ketadi. Har bir mahsulotning doimiy PLU raqami bor (PLU ustuni) — yuborishlar uni o‘zgartirmaydi; tarozi yorliq shtrix-kodiga «Shtrix-koddagi kod»ni chop etadi. Zaxira yo‘l — «Russkiy Masshtab» uchun fayl («Qo‘shimcha» → «Faylni saqlash»)."),
             BrandAi => Tr.T(
                 "Касса сохранит файл (PLU, название, единица, цена) — загрузите его программой весов. Прямой заливки нет: у AI-весов нет общего протокола.",
                 "Касса файлды сактайт (PLU, аталышы, бирдиги, баасы) — аны тараза программасы менен жүктөңүз. Түз жүктөө жок: AI таразанын жалпы протоколу жок.",
@@ -594,13 +594,13 @@ public partial class ScalesPluWindow : Window
                 "Белгиленген товарлар RLS1000'сиз тармак аркылуу түз Rongta таразасына кетет. Ар бир товардын туруктуу PLU номери бар (PLU тилкеси); этикетканын штрих-кодуна тараза «ШКдагы код» басат. Тараза баса албаган тамгаларды касса окшошуна алмаштырат (мисалы, аягындагы «я» — «Я»).",
                 "The ticked goods go straight to the Rongta scale over the network, without RLS1000. Every product has a fixed PLU number (PLU column); the scale prints the “Code in barcode” into the label barcode. Letters the scale cannot print are replaced with similar ones (e.g. a final «я» becomes «Я»).",
                 "İşaretli ürünler RLS1000 olmadan ağ üzerinden doğrudan Rongta tartıya gider. Her ürünün sabit bir PLU numarası var (PLU sütunu); tartı etiket barkoduna «Barkoddaki kod»u basar. Tartının basamadığı harfleri kasa benzerleriyle değiştirir (ör. sondaki «я» → «Я»).",
-                "Belgilangan tovarlar RLS1000'siz tarmoq orqali to‘g‘ridan-to‘g‘ri Rongta taroziga ketadi. Har bir tovarning doimiy PLU raqami bor (PLU ustuni); tarozi yorliq shtrix-kodiga «Shtrix-koddagi kod»ni chop etadi. Tarozi chop eta olmaydigan harflarni kassa o‘xshashiga almashtiradi (masalan, oxiridagi «я» — «Я»)."),
+                "Belgilangan mahsulotlar RLS1000'siz tarmoq orqali to‘g‘ridan-to‘g‘ri Rongta taroziga ketadi. Har bir mahsulotning doimiy PLU raqami bor (PLU ustuni); tarozi yorliq shtrix-kodiga «Shtrix-koddagi kod»ni chop etadi. Tarozi chop eta olmaydigan harflarni kassa o‘xshashiga almashtiradi (masalan, oxiridagi «я» — «Я»)."),
             BrandRongta => Tr.T(
                 "На весы уйдёт весь список весовых товаров (галочки здесь не действуют) — через программу RLS1000.",
                 "Таразага бардык салмактуу товарлардын тизмеси кетет (бул жердеги белгилер эске алынбайт) — RLS1000 программасы аркылуу.",
                 "The whole list of weighed goods goes to the scale (the ticks here are ignored) — via the RLS1000 software.",
                 "Tartıya tüm tartılı ürün listesi gider (buradaki işaretler dikkate alınmaz) — RLS1000 programı ile.",
-                "Taroziga barcha vaznli tovarlar ro‘yxati ketadi (bu yerdagi belgilar hisobga olinmaydi) — RLS1000 dasturi orqali."),
+                "Taroziga barcha vaznli mahsulotlar ro‘yxati ketadi (bu yerdagi belgilar hisobga olinmaydi) — RLS1000 dasturi orqali."),
             _ => ShtrikhDirect
                 ? Tr.T(
                     "Касса сама отправит отмеченные товары на весы по сети. У каждого товара постоянный номер PLU (колонка PLU): добавление товаров, поиск и сортировка его не меняют. Клавиши весов вызывают товар по номеру PLU — клавишу товару можно задать в колонке «Клавиша».",
@@ -613,7 +613,7 @@ public partial class ScalesPluWindow : Window
                     "Белгиленген товарлар NurCRM сервери аркылуу таразага кетет — ал маалыматты таразага жергиликтүү тармак аркылуу өзү берет.",
                     "The ticked goods go to the scale via the NurCRM server — it passes the data to the scale over the local network itself.",
                     "İşaretli ürünler NurCRM sunucusu üzerinden tartıya gider — verileri tartıya yerel ağ üzerinden kendisi iletir.",
-                    "Belgilangan tovarlar NurCRM serveri orqali taroziga ketadi — u ma’lumotni taroziga mahalliy tarmoq orqali o‘zi uzatadi."),
+                    "Belgilangan mahsulotlar NurCRM serveri orqali taroziga ketadi — u ma’lumotni taroziga mahalliy tarmoq orqali o‘zi uzatadi."),
         };
         // 2026-09-29: колонка PLU зависит от марки и способа отправки (кто нумерует ячейки).
         RefreshPluNumbers();
@@ -1084,7 +1084,7 @@ public partial class ScalesPluWindow : Window
                 $"NurCRM серверине берилди: {selectedIds.Count} — сервер аларды Штрих-ПРИНТ таразасына өзү жөнөтөт. Экраны бар ШТРИХ РС200 (С2/С3) таразасы товарларды мындай албайт: Жөндөөлөр → Таразалар ичинен «Штрих РС-200» маркасын тандаңыз.",
                 $"Passed to the NurCRM server: {selectedIds.Count} — the server will send them to the Shtrih-PRINT scale itself. A SHTRIH PC200 scale with a screen (C2/C3) does not receive goods this way: choose the “Shtrih RS-200” brand in Settings → Scales.",
                 $"NurCRM sunucusuna iletildi: {selectedIds.Count} — sunucu bunları Shtrih-PRINT tartıya kendisi gönderir. Ekranlı ŞTRİH PC200 (C2/C3) tartı ürünleri bu yolla almaz: Ayarlar → Tartılar'da «Shtrih RS-200» markasını seçin.",
-                $"NurCRM serveriga uzatildi: {selectedIds.Count} — server ularni Shtrix-PRINT taroziga o‘zi yuboradi. Ekranli SHTRIX PC200 (C2/C3) tarozi tovarlarni bu yo‘l bilan olmaydi: Sozlamalar → Tarozilar bo‘limida «Shtrix RS-200» markasini tanlang.");
+                $"NurCRM serveriga uzatildi: {selectedIds.Count} — server ularni Shtrix-PRINT taroziga o‘zi yuboradi. Ekranli SHTRIX PC200 (C2/C3) tarozi mahsulotlarni bu yo‘l bilan olmaydi: Sozlamalar → Tarozilar bo‘limida «Shtrix RS-200» markasini tanlang.");
         }
         catch (System.Exception ex)
         {
@@ -1253,7 +1253,7 @@ public partial class ScalesPluWindow : Window
                     $"Таразага жүктөлдү: {result.Sent}. Ар бир товардын өз туруктуу PLU номери бар — PLU тилкесин караңыз.",
                     $"Uploaded to the scale: {result.Sent}. Every product keeps its own fixed PLU number — see the PLU column.",
                     $"Tartıya gönderildi: {result.Sent}. Her ürünün kendi sabit PLU numarası var — PLU sütununa bakın.",
-                    $"Taroziga yuklandi: {result.Sent}. Har bir tovarning o‘z doimiy PLU raqami bor — PLU ustuniga qarang.")
+                    $"Taroziga yuklandi: {result.Sent}. Har bir mahsulotning o‘z doimiy PLU raqami bor — PLU ustuniga qarang.")
                 : Tr.T($"Выгружено: {result.Sent}, с ошибками: {result.Failed}. ",
                     $"Жүктөлдү: {result.Sent}, ийгиликсиз: {result.Failed}. ",
                     $"Uploaded: {result.Sent}, failed: {result.Failed}. ",
@@ -1267,7 +1267,7 @@ public partial class ScalesPluWindow : Window
                                         $" Көчкөн товарлар: {plan.PluMoves.Count}, которулган тараза баскычтары: {keysMoved}, тазаланган эски уячалар: {cleared.Count}.",
                                         $" Products moved: {plan.PluMoves.Count}, scale keys moved: {keysMoved}, old slots cleared: {cleared.Count}.",
                                         $" Taşınan ürün: {plan.PluMoves.Count}, taşınan tartı tuşu: {keysMoved}, temizlenen eski hücre: {cleared.Count}.",
-                                        $" Ko‘chgan tovarlar: {plan.PluMoves.Count}, o‘tkazilgan tarozi tugmalari: {keysMoved}, tozalangan eski kataklar: {cleared.Count}.")
+                                        $" Ko‘chgan mahsulotlar: {plan.PluMoves.Count}, o‘tkazilgan tarozi tugmalari: {keysMoved}, tozalangan eski kataklar: {cleared.Count}.")
                                   + (keysFailed > 0
                                       ? Tr.T($" Клавиш с ошибкой: {keysFailed} — см. строки.", $" Ката менен баскычтар: {keysFailed} — саптарды караңыз.", $" Keys failed: {keysFailed} — see the rows.",
                                              $" Hatalı tuş: {keysFailed} — satırlara bakın.", $" Xato bilan tugmalar: {keysFailed} — qatorlarga qarang.")
@@ -1671,7 +1671,7 @@ public partial class ScalesPluWindow : Window
                        $" PLU өзгөргөн товарлар: {movesText}. Rongta'нын эски уячаларында мурунку товарлар калды — аларды «Кошумча» → «Эски уячаларды өчүрүү» аркылуу өчүрсө болот.",
                        $" PLU changed for: {movesText}. The old Rongta slots still hold the previous goods — you can erase them: “More options” → “Erase old slots”.",
                        $" PLU'su değişen ürünler: {movesText}. Rongta'nın eski hücrelerinde önceki ürünler kaldı — «Ek seçenekler» → «Eski hücreleri sil» ile silebilirsiniz.",
-                       $" PLU o‘zgargan tovarlar: {movesText}. Rongta eski kataklarida oldingi tovarlar qoldi — ularni «Qo‘shimcha» → «Eski kataklarni o‘chirish» orqali o‘chirishingiz mumkin.")
+                       $" PLU o‘zgargan mahsulotlar: {movesText}. Rongta eski kataklarida oldingi mahsulotlar qoldi — ularni «Qo‘shimcha» → «Eski kataklarni o‘chirish» orqali o‘chirishingiz mumkin.")
                 : Tr.T($" Сменился PLU у товаров: {string.Join(", ", tmPlan.PluMoves.Select(m => $"«{rowsById.GetValueOrDefault(m.ProductId)?.Name}» {m.From} → {m.To}"))}. Старые ячейки и клавиши TM-30F проверьте в «Русском масштабе».",
                        $" PLU өзгөргөн товарлар: {string.Join(", ", tmPlan.PluMoves.Select(m => $"«{rowsById.GetValueOrDefault(m.ProductId)?.Name}» {m.From} → {m.To}"))}. TM-30F'тин эски уячаларын жана баскычтарын «Русский масштаб»та текшериңиз.",
                        $" PLU changed for: {string.Join(", ", tmPlan.PluMoves.Select(m => $"“{rowsById.GetValueOrDefault(m.ProductId)?.Name}” {m.From} → {m.To}"))}. Check the old slots and keys of the TM-30F in “Russian Scale”.",

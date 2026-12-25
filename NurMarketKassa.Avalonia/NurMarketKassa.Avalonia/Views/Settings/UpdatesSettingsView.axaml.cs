@@ -102,7 +102,7 @@ public partial class UpdatesSettingsView : UserControl
             "«NurCRM Владелец» — кампа, сатуулар, каржы, аналитика жана эмгек акы. Касса менен бирге орнотулат; кассалык компьютерге коюлбаса да болот.",
             "“NurCRM Владелец” — warehouse, sales, finance, analytics and salary. Installed with the till; it can be left off the till computer.",
             "«NurCRM Владелец» — depo, satışlar, finans, analiz ve maaş. Kasa ile birlikte kurulur; kasa bilgisayarına kurulmayabilir.",
-            "«NurCRM Владелец» — ombor, sotuvlar, moliya, tahlil va ish haqi. Kassa bilan birga o'rnatiladi; kassa kompyuteriga qo'yilmasa ham bo'ladi.");
+            "«NurCRM Egasi» — ombor, sotuvlar, moliya, tahlil va ish haqi. Kassa bilan birga o'rnatiladi; kassa kompyuteriga qo'yilmasa ham bo'ladi.");
         var installed = Services.OwnerShortcuts.IsInstalled();
         OwnerAppStatus.Text = installed
             ? Tr.T("✓ Установлена на этом компьютере (ярлык «NurCRM Владелец»).", "✓ Бул компьютерге орнотулган («NurCRM Владелец» энбелгиси).", "✓ Installed on this computer (“NurCRM Владелец” shortcut).", "✓ Bu bilgisayarda kurulu («NurCRM Владелец» kısayolu).", "✓ Bu kompyuterga o'rnatilgan («NurCRM Владелец» yorlig'i).")

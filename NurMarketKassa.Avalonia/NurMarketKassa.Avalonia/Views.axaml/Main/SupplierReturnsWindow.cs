@@ -70,7 +70,7 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
                 "Бузук, ашыкча, жеткирүүдөгү ката — товар жеткирүүчүгө кетет, кампадагы калдык азаят, акча — кассага же жеткирүүчүнүн карызынын эсебине. Кайтаруулар NurCRM сайты менен жалпы.",
                 "Defects, surplus, wrong deliveries — goods go back to the supplier, stock goes down, money goes to the till or against the debt to the supplier. Returns are shared with the NurCRM website.",
                 "Kusur, fazlalık, yanlış teslimat — ürün tedarikçiye gider, stok azalır, para kasaya ya da tedarikçi borcuna sayılır. İadeler NurCRM sitesiyle ortaktır.",
-                "Brak, ortiqcha, yetkazishdagi xato — mahsulot yetkazib beruvchiga qaytadi, ombordagi qoldiq kamayadi, pul — kassaga yoki yetkazib beruvchi qarzi hisobiga. Qaytarishlar NurCRM sayti bilan umumiy."),
+                "Brak, ortiqcha, yetkazishdagi xato — mahsulot yetkazib beruvchiga ketadi, ombordagi qoldiq kamayadi, pul kassaga yoki yetkazib beruvchi qarzi hisobiga o'tadi. Qaytarishlar NurCRM sayti bilan umumiy."),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12),
         };
         Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
@@ -265,7 +265,7 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
                         "Бул мезгилде жеткирүүчүлөргө кайтаруу жок. Бузук, ашыкча же мөөнөтү өткөн товарды «＋ Жаңы кайтаруу» баскычы менен тариздеңиз — калдык азаят, акча кассага же жеткирүүчүнүн карызынын эсебине кайтат.",
                         "No returns to suppliers for this period. Register defects, surplus or expired goods with “＋ New return” — stock goes down, money goes back to the till or against the debt to the supplier.",
                         "Bu dönemde tedarikçiye iade yok. Kusurlu, fazla veya süresi geçmiş ürünü «＋ Yeni iade» ile kaydedin — stok azalır, para kasaya ya da tedarikçi borcuna döner.",
-                        "Bu davrda yetkazib beruvchilarga qaytarish yo'q. Brak, ortiqcha yoki muddati o'tgan mahsulotni «＋ Yangi qaytarish» tugmasi bilan rasmiylashtiring — qoldiq kamayadi, pul kassaga yoki yetkazib beruvchi qarzi hisobiga qaytadi.")));
+                        "Bu davrda yetkazib beruvchilarga qaytarishlar yo'q. Brak, ortiqcha yoki muddati o'tgan mahsulotni «＋ Yangi qaytarish» tugmasi bilan rasmiylashtiring — qoldiq kamayadi, pul kassaga yoki yetkazib beruvchi qarzi hisobiga qaytadi.")));
                 return;
             }
             // 2026-11-12 (аудит 12.11, Л-8/Д-13): «На сумму» раньше бралась из meta.total_amount сервера — при status=all она включала аннулированные, а «в кассу»
@@ -635,7 +635,7 @@ public sealed class SupplierReturnDialog : Window
         Content = _shell = SectionCards.Shell(Title,
             T("Товар уйдёт со склада поставщику. Цена — закупочная.", "Товар кампадан жеткирүүчүгө кетет. Баасы — сатып алуу баасы.",
                 "The goods leave the stock back to the supplier. Price — the purchase price.", "Ürün stoktan tedarikçiye gider. Fiyat — alış fiyatı.",
-                "Mahsulot ombordan yetkazib beruvchiga ketadi. Narx — xarid narxi."),
+                "Mahsulot ombordan yetkazib beruvchiga qaytariladi. Narx — xarid narxi."),
             panel, SectionCards.Buttons(cancel, _save), new StackPanel { Spacing = 6, MinWidth = 140, Children = { _total, _edit } });
         BuildChips();
         UpdateTotal();
@@ -1150,7 +1150,7 @@ public sealed class SupplierReturnDialog : Window
             var already = SupplierReturnQty.MaxText(current, row.Unit); // 2026-12-24 (аудит №13, п. 6): по языку интерфейса и с единицей (было ru-RU без единицы)
             Say(T($"«{row.Name}»: уже {already} — больше, чем можно вернуть.", $"«{row.Name}»: мурунтан эле {already} — кайтарууга мүмкүндөн көп.",
                 $"“{row.Name}”: already {already} — more than can be returned.", $"«{row.Name}»: zaten {already} — iade edilebilenden fazla.",
-                $"«{row.Name}»: allaqachon {already} — qaytarish mumkinidan ko'p."), true);
+                $"«{row.Name}»: allaqachon {already} — qaytarish mumkin bo'lganidan ko'p."), true);
             return;
         }
         row.Qty.Text = MoneyText.Qty(current + 1);

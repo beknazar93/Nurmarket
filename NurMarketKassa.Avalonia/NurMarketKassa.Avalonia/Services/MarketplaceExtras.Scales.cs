@@ -69,7 +69,7 @@ public static partial class MarketplaceExtras
                 "Салмактуу товарда PLU жана нөлдөн чоң баа бар — жөнөтүүдөн мурунку текшерүү каталарды көрсөтөт",
                 "A weighed product has a PLU and a price above zero — the pre-send check lists the errors",
                 "Tartılı üründe PLU ve sıfırdan büyük fiyat var — göndermeden önceki kontrol hataları gösterir",
-                "Vaznli tovarda PLU va noldan katta narx bor — yuborishdan oldingi tekshiruv xatolarni ko'rsatadi"),
+                "Vaznli mahsulotda PLU va noldan katta narx bor — yuborishdan oldingi tekshiruv xatolarni ko'rsatadi"),
         ],
         Related = ["module:scales_labels", "module:plu_catalog", "module:fractional_qty"], // 2026-12-19: «Мясо: выход и учёт туш» убрано из Маркетплейса
         Inside =
@@ -78,7 +78,7 @@ public static partial class MarketplaceExtras
                 "Дүкөндүн таразаларынын тизмеси: ар биринин өз маркасы, дареги, категориялары жана «Товарларды жөнөтүү» баскычы",
                 "A list of the shop's scales: each has its own brand, address, categories and a “Send goods” button",
                 "Mağazanın terazi listesi: her birinin markası, adresi, kategorileri ve «Ürünleri gönder» düğmesi var",
-                "Do'kon tarozilari ro'yxati: har birining markasi, manzili, kategoriyalari va «Tovarlarni yuborish» tugmasi bor"),
+                "Do'kon tarozilari ro'yxati: har birining markasi, manzili, kategoriyalari va «Mahsulotlarni yuborish» tugmasi bor"),
             T("Марки: Штрих, Rongta, TM-30F; для AI-весов — файл. Марка и адрес вписываются в «Настройках весов»",
                 "Markalar: Штрих, Rongta, TM-30F; AI-таразалар үчүн — файл. Маркасы жана дареги «Тараза жөндөөлөрүндө» жазылат",
                 "Brands: Shtrikh, Rongta, TM-30F; a file for AI scales. Brand and address go into “Scale settings”",
@@ -103,7 +103,7 @@ public static partial class MarketplaceExtras
                 "«Автожөнөтүү»: өзгөргөн баалар жана жаңы салмактуу товарлар таразага өзү кетет — көп дегенде 3 мүнөттө",
                 "“Auto-send”: changed prices and new weighed products go to the scales by themselves — within 3 minutes",
                 "«Otomatik gönderim»: değişen fiyatlar ve yeni tartılı ürünler tartıya kendiliğinden gider — en geç 3 dakikada",
-                "«Avtoyuborish»: o'zgargan narxlar va yangi vaznli tovarlar taroziga o'zi ketadi — ko'pi bilan 3 daqiqada"),
+                "«Avtoyuborish»: o'zgargan narxlar va yangi vaznli mahsulotlar taroziga o'zi ketadi — ko'pi bilan 3 daqiqada"),
         ],
         Frames =
         [
@@ -114,7 +114,7 @@ public static partial class MarketplaceExtras
             new(3, T("Проверка перед отправкой: нет PLU, цена 0 — видно заранее", "Жөнөтүүдөн мурун текшерүү: PLU жок, баа 0 — алдын ала көрүнөт",
                 "Check before sending: no PLU, zero price — seen in advance", "Göndermeden önce kontrol: PLU yok, fiyat 0 — önceden görünür", "Yuborishdan oldin tekshiruv: PLU yo'q, narx 0 — oldindan ko'rinadi")),
             new(4, T("Отметьте весовые товары — у каждого свой постоянный PLU", "Салмактуу товарларды белгилеңиз — ар биринин туруктуу PLU'су бар",
-                "Tick the weighed products — each keeps its own PLU", "Tartılı ürünleri işaretleyin — her birinin sabit PLU'su var", "Vaznli tovarlarni belgilang — har birining doimiy PLU'si bor")),
+                "Tick the weighed products — each keeps its own PLU", "Tartılı ürünleri işaretleyin — her birinin sabit PLU'su var", "Vaznli mahsulotlarni belgilang — har birining doimiy PLU'si bor")),
             new(5, T("«Отправить на весы» — у каждого товара «✓ отправлено»", "«Таразага жөнөтүү» — ар бир товарда «✓ жөнөтүлдү»",
                 "“Send to the scale” — every product shows “✓ sent”", "«Tartıya gönder» — her üründe «✓ gönderildi»", "«Taroziga yuborish» — har bir tovarda «✓ yuborildi»")),
             new(6, T("Автоотправка: поменяли цену — весы обновятся сами, до 3 минут", "Автожөнөтүү: баа өзгөрдү — тараза өзү жаңыланат, 3 мүнөткө чейин",

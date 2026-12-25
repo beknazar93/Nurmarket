@@ -1041,7 +1041,7 @@ public sealed class InvoiceEditorWindow : Window
                     $"{row.Barcode} — кеңешчи картасында киргизилген, сатып алуу өткөрүлгөндөн кийин товарга коюлат.",
                     $"{row.Barcode} — entered on the advisor card, will be set on the product after the purchase is posted.",
                     $"{row.Barcode} — danışman kartında girildi, alım işlendikten sonra ürüne atanacak.",
-                    $"{row.Barcode} — maslahatchi kartasida kiritilgan, xarid o'tkazilgach mahsulotga qo'yiladi."));
+                    $"{row.Barcode} — maslahatchi kartasida kiritilgan, xarid o'tkazilgach mahsulotga belgilanadi."));
             if (codeEditable)
                 _digitBoxes.Add(barcode);
             if (!existing && !row.CreatedEarlier)
@@ -1697,7 +1697,7 @@ public sealed class InvoiceEditorWindow : Window
                 $"«{name}» — {nums} саптарда: жалпы саны менен бир сап калтырыңыз",
                 $"“{name}” is on lines {nums}: keep one line with the total quantity",
                 $"«{name}» {nums} satırlarında: toplam miktarla tek satır bırakın",
-                $"«{name}» — {nums} qatorlarda: umumiy miqdor bilan bitta qator qoldiring"));
+                $"«{name}» — {nums}-qatorlarda: umumiy miqdor bilan bitta qator qoldiring"));
         }
         if (problems.Count == 0)
             problems.AddRange(PurchaseReceivingService.Validate(lines, requireSalePrice: false)); // 2026-11-06: цену продажи спросит окно ниже
@@ -1707,7 +1707,7 @@ public sealed class InvoiceEditorWindow : Window
             var shown = problems.Take(8).ToList();
             if (problems.Count > shown.Count)
                 shown.Add(T($"…и ещё {problems.Count - shown.Count}", $"…жана дагы {problems.Count - shown.Count}", $"…and {problems.Count - shown.Count} more",
-                    $"…ve {problems.Count - shown.Count} tane daha", $"…va yana {problems.Count - shown.Count}"));
+                    $"…ve {problems.Count - shown.Count} tane daha", $"…va yana {problems.Count - shown.Count} ta"));
             ShowError(T("Закупку нельзя провести: ", "Сатып алууну өткөрүүгө болбойт: ", "The purchase can't be posted: ", "Alım işlenemiyor: ", "Xaridni o'tkazib bo'lmaydi: ")
                       + string.Join("; ", shown));
             return;

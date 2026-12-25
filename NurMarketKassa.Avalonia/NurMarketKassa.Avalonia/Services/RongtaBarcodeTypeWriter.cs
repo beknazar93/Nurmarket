@@ -29,7 +29,7 @@ public static class RongtaBarcodeTypeWriter
         $"Таразада текшериңиз: [PLU] кармап туруңуз → товардын номери → «Bar Code Type» {type:00} болушу керек. Этикетка басыңыз (1000 сомдон кымбат болсо жакшы) жана кассада сканерлеңиз.",
         $"Check on the scale: hold [PLU] → item number → “Bar Code Type” must be {type:00}. Print a label (better over 1000 som) and scan it at the till.",
         $"Tartıda kontrol edin: [PLU] basılı tutun → ürün numarası → «Bar Code Type» {type:00} olmalı. Bir etiket basın (1000 somdan pahalı olması iyi) ve kasada okutun.",
-        $"Tarozida tekshiring: [PLU] ni bosib turing → tovar raqami → «Bar Code Type» {type:00} bo‘lishi kerak. Yorliq chop eting (1000 so‘mdan qimmat bo‘lgani yaxshi) va kassada skanerlang.");
+        $"Tarozida tekshiring: [PLU] ni bosib turing → tovar raqami → «Bar Code Type» {type:00} bo'lishi kerak. Yorliq chop eting (1000 so'mdan qimmat bo'lgani yaxshi) va kassada skanerlang.");
 
     /// <summary>2026-11-13: весы не ответили по UDP 5001 — запасной путь на самих весах и где журнал обмена (5 языков).</summary>
     public static string NoReplyHint(int type) => Tr.T(
@@ -89,7 +89,7 @@ public static class RongtaBarcodeTypeWriter
             return (false, ex.Message);
         }
         if (plus.Count == 0)
-            return (true, Tr.T("Весовых товаров нет — тип штрихкода писать некуда.", "Салмактуу товар жок — штрих-коддун түрүн жазууга эч нерсе жок.", "No weighed goods — nothing to write the barcode type to.", "Tartılı ürün yok — barkod türü yazılacak yer yok.", "Vaznli tovar yo‘q — shtrix-kod turini yozadigan joy yo‘q."));
+            return (true, Tr.T("Весовых товаров нет — тип штрихкода писать некуда.", "Салмактуу товар жок — штрих-коддун түрүн жазууга эч нерсе жок.", "No weighed goods — nothing to write the barcode type to.", "Tartılı ürün yok — barkod türü yazılacak yer yok.", "Vaznli tovar yo'q — shtrix-kod turini yozadigan joy yo'q."));
 
         var result = await scale.UpdatePlusAsync(plus, DateTime.Now, ct).ConfigureAwait(true);
         PosLogger.Log($"Rongta: тип штрихкода {barcodeType:00} → {scale.Host}:{scale.Port} (UDP), карточек {plus.Count}, пакетов {result.Packets}, ошибка {result.Error} {result.Detail}; PLU {string.Join(",", plus.Take(30).Select(p => p.LfCode))}", "SCALES");

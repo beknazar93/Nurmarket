@@ -64,7 +64,7 @@ public partial class WarehouseWindow
                 "«Сатып алуулар» бөлүмү: кирүүлөр тарыхы, жеткирүүчүлөргө буйрутмалар, сунушталган буйрутма, алдын ала төлөм менен кабыл алуу жана PDF накладной.",
                 "The “Purchases” section: delivery history, supplier orders, recommended order, receiving with prepayment and a PDF invoice — as on the NurCRM website.",
                 "«Satın alma» bölümü: giriş geçmişi, tedarikçi siparişleri, önerilen sipariş, ön ödemeli kabul ve PDF fatura.",
-                "«Xaridlar» bo'limi: kirimlar tarixi, buyurtmalar, tavsiya etilgan buyurtma, oldindan to'lov bilan qabul va PDF nakladnoy.");
+                "«Xaridlar» bo'limi: kirimlar tarixi, buyurtmalar, tavsiya etilgan buyurtma, oldindan to'lov bilan qabul va PDF yuk xati.");
             ToolTip.SetTip(purchases, tip);
             Avalonia.Automation.AutomationProperties.SetName(purchases, Tr.T("Открыть «Закупки»", "«Сатып алууларды» ачуу", "Open “Purchases”", "«Satın alma»yı aç", "«Xaridlar»ni ochish"));
             purchases.Click += (_, _) => PurchasesWindow.Open(this);

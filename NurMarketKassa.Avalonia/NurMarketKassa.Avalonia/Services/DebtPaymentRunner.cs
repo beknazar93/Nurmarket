@@ -960,10 +960,10 @@ internal static class DebtPaymentRunner
             return bySale
                 ? T("Чек не найден на сервере — оплата не проведена. Обновите список.", "Чек серверден табылган жок — төлөм өткөн жок. Тизмени жаңыртыңыз.",
                     "The receipt was not found on the server — the payment was not made. Refresh the list.", "Fiş sunucuda bulunamadı — ödeme yapılmadı. Listeyi yenileyin.",
-                    "Chek serverda topilmadi — to'lov o'tmadi. Ro'yxatni yangilang.")
+                    "Chek serverda topilmadi — to'lov o'tkazilmadi. Ro'yxatni yangilang.")
                 : T("Клиент не найден на сервере — оплата не проведена. Обновите список.", "Кардар серверден табылган жок — төлөм өткөн жок. Тизмени жаңыртыңыз.",
                     "The client was not found on the server — the payment was not made. Refresh the list.", "Müşteri sunucuda bulunamadı — ödeme yapılmadı. Listeyi yenileyin.",
-                    "Mijoz serverda topilmadi — to'lov o'tmadi. Ro'yxatni yangilang.");
+                    "Mijoz serverda topilmadi — to'lov o'tkazilmadi. Ro'yxatni yangilang.");
         return T("Сервер не принял оплату: ", "Сервер төлөмдү кабыл алган жок: ", "The server didn't accept the payment: ",
             "Sunucu ödemeyi kabul etmedi: ", "Server to'lovni qabul qilmadi: ") + NurMarketKassa.Services.ServerOutageMonitor.UserText(ex);
     }
@@ -1048,10 +1048,10 @@ internal static class DebtPaymentRunner
     public static string ResolvedPaidText(UnknownDebtPayment p) => T(
         $"Оплата {DebtPaymentFlow.Money(p.Amount)} отмечена проведённой (есть на сайте).", $"{DebtPaymentFlow.Money(p.Amount)} төлөм өткөн деп белгиленди (сайтта бар).",
         $"The payment of {DebtPaymentFlow.Money(p.Amount)} is marked as made (it is on the site).", $"{DebtPaymentFlow.Money(p.Amount)} ödeme yapıldı olarak işaretlendi (sitede var).",
-        $"{DebtPaymentFlow.Money(p.Amount)} to'lov o'tkazilgan deb belgilandi (saytda bor).");
+        $"{DebtPaymentFlow.Money(p.Amount)} to'lov o'tkazilgan deb belgilandi (saytda mavjud).");
 
     public static string ResolvedUnlockedText => T("Блокировка снята — можно принять оплату заново.", "Бөгөт алынды — төлөмдү кайра кабыл алса болот.",
-        "Unlocked — you can take the payment again.", "Kilit kaldırıldı — ödemeyi yeniden alabilirsiniz.", "Blok olib tashlandi — to'lovni qayta qabul qilish mumkin.");
+        "Unlocked — you can take the payment again.", "Kilit kaldırıldı — ödemeyi yeniden alabilirsiniz.", "Blokirovka olib tashlandi — to'lovni qayta qabul qilish mumkin.");
 
     public static string PendingExistsText => T(
         "По клиенту есть незавершённая оплата — сначала решите её («Повторить» или проверка на сайте).",
@@ -1169,7 +1169,7 @@ internal static class DebtPaymentRunner
         "NurCRM сервери азырынча кассасыз карыз төлөмүн кабыл албайт. Төлөмдү кассада кабыл алыңыз (меню → «Карыз төлөө»).",
         "The NurCRM server doesn't accept debt payments without a till yet. Take the payment at the till (menu → “Debt payment”).",
         "NurCRM sunucusu henüz kasasız borç ödemesi kabul etmiyor. Ödemeyi kasada alın (menü → «Borç ödemesi»).",
-        "NurCRM serveri hozircha kassasiz qarz to'lovini qabul qilmaydi. To'lovni kassada qabul qiling (menyu → «Qarzni to'lash»).");
+        "NurCRM serveri hozircha kassasiz qarz to'lovini qabul qilmayapti. To'lovni kassada qabul qiling (menyu → «Qarzni to'lash»).");
 
     public static string RetryingText(UnknownDebtPayment p) => T(
         $"Повторяем оплату {DebtPaymentFlow.Money(p.Amount)} {MethodShort(p.Method)} тем же ключом — ждём ответа сервера…",
@@ -1186,7 +1186,7 @@ internal static class DebtPaymentRunner
         $"Бул кардардын {DebtPaymentFlow.Money(p.Amount)} {MethodShort(p.Method)} төлөмү азыр башка терезеде жүрүп жатат — анын жообун күтүңүз.",
         $"A payment of {DebtPaymentFlow.Money(p.Amount)} {MethodShort(p.Method)} for this client is in progress in another window — wait for its answer.",
         $"Bu müşterinin {DebtPaymentFlow.Money(p.Amount)} {MethodShort(p.Method)} ödemesi şu anda başka bir pencerede sürüyor — yanıtını bekleyin.",
-        $"Bu mijozning {DebtPaymentFlow.Money(p.Amount)} {MethodShort(p.Method)} to'lovi hozir boshqa oynada ketmoqda — javobini kuting.");
+        $"Ushbu mijozning {DebtPaymentFlow.Money(p.Amount)} {MethodShort(p.Method)} to'lovi hozir boshqa oynada bajarilmoqda — javobini kuting.");
 
     private static string LockText(UnknownDebtPayment p) => IsRetryExpired(p)
         ? T($"Ответ сервера не дошёл — неизвестно, прошла ли оплата {DebtPaymentFlow.Money(p.Amount)} {MethodShort(p.Method)}. Сумма, способ и чек закрыты. ",
@@ -1308,5 +1308,5 @@ internal static class DebtPaymentRunner
         "(Бул мурун өткөн төлөмдүн кайталоосу — акча экинчи жолу алынган жок.)",
         "(This is a repeat of a payment already made — the money was not taken twice.)",
         "(Bu zaten yapılmış bir ödemenin tekrarı — para ikinci kez alınmadı.)",
-        "(Bu allaqachon o'tkazilgan to'lovning takrori — pul ikkinchi marta olinmadi.)");
+        "(Bu allaqachon o'tkazilgan to'lovning takrori — pul ikkinchi marta yechilmadi.)");
 }

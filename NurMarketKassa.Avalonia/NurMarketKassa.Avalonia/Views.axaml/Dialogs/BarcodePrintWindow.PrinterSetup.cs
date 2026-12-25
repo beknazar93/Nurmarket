@@ -185,7 +185,7 @@ public sealed partial class BarcodePrintView
                 "The printer prints through a Windows driver: gap, speed and density are set in the driver.", "Yazıcı Windows sürücüsüyle yazdırır: boşluk, hız ve yoğunluk sürücüde ayarlanır.", "Printer Windows drayveri orqali chop etadi: oraliq, tezlik va zichlik drayverda belgilanadi.");
         else if (!tspl)
             why = T("Зазор, скорость, плотность и калибровка — для принтера на языке TSPL (Xprinter, TSC, Gprinter): включите язык TSPL в мастере принтера.", "Боштук, ылдамдык, тыгыздык жана калибрлөө — TSPL тилиндеги принтер үчүн (Xprinter, TSC, Gprinter): принтер устасында TSPL тилин күйгүзүңүз.",
-                "Gap, speed, density and calibration are for a TSPL printer (Xprinter, TSC, Gprinter): turn on the TSPL language in the printer wizard.", "Boşluk, hız, yoğunluk ve kalibrasyon TSPL yazıcı içindir (Xprinter, TSC, Gprinter): yazıcı sihirbazında TSPL dilini açın.", "Oraliq, tezlik, zichlik va kalibrlash — TSPL tilidagi printer uchun (Xprinter, TSC, Gprinter): printer ustasida TSPL tilini yoqing.");
+                "Gap, speed, density and calibration are for a TSPL printer (Xprinter, TSC, Gprinter): turn on the TSPL language in the printer wizard.", "Boşluk, hız, yoğunluk ve kalibrasyon TSPL yazıcı içindir (Xprinter, TSC, Gprinter): yazıcı sihirbazında TSPL dilini açın.", "Oraliq, tezlik, zichlik va kalibrlash — TSPL tilidagi printer uchun (Xprinter, TSC, Gprinter): printer sozlash ustasida TSPL tilini yoqing.");
         else
             why = "";
         _ptNote.Text = why.Length > 0 ? dpi + " " + why : dpi;

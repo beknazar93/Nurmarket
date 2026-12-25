@@ -47,7 +47,7 @@ public static class KassaLayouts
                 "Чек тыгыз таблица түрүндө (№, товар, саны, баасы, суммасы) жана чоң жыйынтык, өйдө жакта штрихкод талаасы, оң жакта тез товарлар жана түстүү төлөм баскычтары. Баскычтоп жана сканер менен иштөө үчүн.",
                 "The receipt as a dense table (No., item, qty, price, amount) with a large total, a barcode field on top, quick products and colored payment buttons on the right. Built for keyboard and scanner work.",
                 "Fiş sık bir tablo olarak (No, ürün, miktar, fiyat, tutar) ve büyük toplam; üstte barkod alanı, sağda hızlı ürünler ve renkli ödeme düğmeleri. Klavye ve barkod okuyucuyla çalışmak için.",
-                "Chek zich jadval ko'rinishida (№, mahsulot, miqdor, narx, summa) va katta jami, tepada shtrix-kod maydoni, o'ngda tezkor mahsulotlar va rangli to'lov tugmalari. Klaviatura va skaner bilan ishlash uchun.")),
+                "Zich jadval ko'rinishidagi chek (№, mahsulot, miqdor, narx, summa) va yirik jami summa, tepada shtrix-kod maydoni, o'ngda tezkor mahsulotlar va rangli to'lov tugmalari. Klaviatura va skaner bilan ishlash uchun.")),
         new(Cards,
             () => Tr.T("Карточки", "Карточкалар", "Cards", "Kartlar", "Kartochkalar"),
             () => Tr.T(
@@ -63,7 +63,7 @@ public static class KassaLayouts
                 "Көп бош орун жана чоң түстүү плиткалар, оң жакта «Учурдагы сатуу» жана сумма жазылган чоң «Төлөө» баскычы. Экранда ашыкча эч нерсе жок.",
                 "Lots of whitespace and large colored product tiles, “Current sale” on the right and a huge “Pay” button with the amount. Nothing extra on the screen.",
                 "Bol boşluk ve büyük renkli ürün karoları, sağda «Mevcut satış» ve tutarı gösteren kocaman «Öde» düğmesi. Ekranda gereksiz hiçbir şey yok.",
-                "Ko'p bo'sh joy va katta rangli mahsulot plitkalari, o'ngda «Joriy savdo» va summasi yozilgan katta «To'lash» tugmasi. Ekranda ortiqcha hech narsa yo'q.")),
+                "Ko'p bo'sh joy va yirik rangli mahsulot plitkalari, o'ngda «Joriy sotuv» va summasi yozilgan ulkan «To'lash» tugmasi. Ekranda ortiqcha hech narsa yo'q.")),
         new(Pro,
             () => Tr.T("Профи", "Профи", "Pro", "Profesyonel", "Professional"),
             () => Tr.T(

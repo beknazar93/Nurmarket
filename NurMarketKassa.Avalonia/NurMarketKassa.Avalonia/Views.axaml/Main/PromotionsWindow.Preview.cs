@@ -345,7 +345,7 @@ public sealed partial class PromotionsWindow
                 : creating
                     ? T($"Черновик «{title}» сохранён. Запустите его кнопкой «Запустить» во вкладке «Черновики».", $"«{title}» караламасы сакталды. Аны «Каралама» өтмөгүндөгү «Иштетүү» баскычы менен иштетиңиз.",
                         $"Draft “{title}” saved. Start it with “Start” on the “Drafts” tab.", $"«{title}» taslağı kaydedildi. «Taslaklar» sekmesindeki «Başlat» ile başlatın.",
-                        $"«{title}» qoralamasi saqlandi. Uni «Qoralamalar» yorlig'idagi «Boshlash» tugmasi bilan boshlang.")
+                        $"«{title}» qoralamasi saqlandi. Uni «Qoralamalar» yorlig'idagi «Ishga tushirish» tugmasi bilan boshlang.")
                     : T($"Изменения акции «{title}» сохранены.", $"«{title}» акциясынын өзгөртүүлөрү сакталды.", $"Changes to “{title}” saved.", $"«{title}» değişiklikleri kaydedildi.", $"«{title}» o'zgarishlari saqlandi.");
             if (replayed)
                 msg += " " + T("(Сервер уже получил это сохранение раньше — копия не создана.)", "(Сервер бул сактоону мурда алган — көчүрмө түзүлгөн жок.)", "(The server had already received this save — no copy was created.)",

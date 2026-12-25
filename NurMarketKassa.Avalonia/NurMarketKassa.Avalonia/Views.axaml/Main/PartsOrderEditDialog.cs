@@ -190,7 +190,7 @@ public sealed class PartsOrderEditDialog : Window
         _comment.Text = _order.Comment;
         StyleInput(_comment);
         var terms = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-        terms.Children.Add(Labeled(T("Предоплата, сом (необязательно)", "Алдын ала төлөм, сом (милдеттүү эмес)", "Prepayment, som (optional)", "Ön ödeme, som (isteğe bağlı)", "Oldindan to'lov, som (majburiy emas)"), prepayRow));
+        terms.Children.Add(Labeled(T("Предоплата, сом (необязательно)", "Алдын ала төлөм, сом (милдеттүү эмес)", "Prepayment, som (optional)", "Ön ödeme, som (isteğe bağlı)", "Oldindan to'lov, so'm (majburiy emas)"), prepayRow));
         terms.Children.Add(Labeled(T("Срок поставки / готовности", "Жеткирүү / даярдоо мөөнөтү", "Delivery / ready date", "Teslim / hazır olma tarihi", "Yetkazish / tayyor bo'lish muddati"), _due));
         terms.Children.Add(Labeled(T("Поставщик", "Жеткирүүчү", "Supplier", "Tedarikçi", "Yetkazib beruvchi"), _supplier));
         root.Children.Add(terms);
