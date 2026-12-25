@@ -52,7 +52,7 @@ public sealed class BranchesWindow : Window, IOwnerSection
     private int _branchGen;
 
     // Перемещения
-    private readonly ComboBox _transferBranch = new() { MinWidth = 220, MinHeight = 40 };
+    private readonly ComboBox _transferBranch = OwnerSizing.ControlHeight(new ComboBox { MinWidth = 220 }); // 2026-12-25 (волна 2, п. 4): высота по токену NurHeightControl, а не числом 40
     private readonly StackPanel _directionChips = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     private readonly WrapPanel _transferFilters = new();
     private readonly TextBox _transferSearch;
@@ -419,7 +419,7 @@ public sealed class BranchesWindow : Window, IOwnerSection
         Button Small(string text, Func<Task> action)
         {
             var btn = UiKit.Ghost(this, text);
-            btn.Height = 38;
+            OwnerSizing.ControlHeight(btn, exact: true); // 2026-12-25 (волна 2, п. 4): высота по токену NurHeightControl, а не числом 38
             btn.Margin = new Thickness(0, 0, 8, 6);
             btn.Click += async (_, _) => await action().ConfigureAwait(true);
             buttons.Children.Add(btn);
@@ -810,14 +810,14 @@ public sealed class BranchesWindow : Window, IOwnerSection
                 }
                 var actions = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
                 var repeat = UiKit.Ghost(this, T("↻ Повторить", "↻ Кайталоо", "↻ Repeat", "↻ Tekrarla", "↻ Takrorlash"));
-                repeat.Height = 38;
+                OwnerSizing.ControlHeight(repeat, exact: true); // 2026-12-25 (волна 2, п. 4): высота по токену NurHeightControl, а не числом 38
                 repeat.Margin = new Thickness(0, 0, 8, 0);
                 repeat.Click += async (_, _) => await NewTransferAsync(detail).ConfigureAwait(true);
                 actions.Children.Add(repeat);
                 if (!cancelled)
                 {
                     var cancel = UiKit.Ghost(this, T("Отменить перемещение", "Жылдырууну жокко чыгаруу", "Cancel the transfer", "Transferi iptal et", "Ko'chirishni bekor qilish"));
-                    cancel.Height = 38;
+                    OwnerSizing.ControlHeight(cancel, exact: true);
                     cancel.Classes.Add("danger"); // 2026-10-18, ревью О3: красная обводка стилем sec-outline.danger (и при наведении)
                     cancel.Click += async (_, _) => await CancelTransferAsync(row).ConfigureAwait(true);
                     actions.Children.Add(cancel);

@@ -1253,8 +1253,7 @@ public sealed class DebtsView : UserControl
             pay.Classes.Remove("sec-outline");
             pay.Classes.Add("sec-chip");
             UiKit.SetActive(pay, true);
-            pay.Height = 44; // 2026-11-13 (Н-6): цель касания 44
-            pay.MinHeight = 40;
+            OwnerSizing.ControlHeight(pay, exact: true); // 2026-12-25 (волна 2, п. 4): высота по токену NurHeightControl, а не числом (было 44 / 40)
             pay.MinWidth = 0;
             Font(pay, "NurFontSmall");
             pay.FontWeight = FontWeight.Bold;
@@ -1291,8 +1290,7 @@ public sealed class DebtsView : UserControl
         if (d.ClientId.Length > 0 && d.Sales.Any(s => !s.Id.StartsWith("deal:", StringComparison.Ordinal)) && ReturnSaleLauncher.CanReturn())
         {
             var ret = UiKit.Ghost(this, ReturnSaleLauncher.ButtonText);
-            ret.Height = 44; // 2026-11-13 (Н-6): цель касания 44
-            ret.MinHeight = 40;
+            OwnerSizing.ControlHeight(ret, exact: true); // 2026-12-25 (волна 2, п. 4): высота по токену NurHeightControl, а не числом (было 44 / 40)
             ret.MinWidth = 0;
             Font(ret, "NurFontSmall");
             ret.Padding = new Thickness(12, 0);
@@ -1395,8 +1393,7 @@ public sealed class DebtsView : UserControl
             {
                 var sale = s;
                 var ret = UiKit.Ghost(this, ReturnSaleLauncher.ButtonText);
-                ret.Height = 36;
-                ret.MinHeight = 36;
+                OwnerSizing.CompactHeight(ret); // 2026-12-25 (волна 2, п. 4): кнопка в строке таблицы — токен NurHeightCompact (было 36 числом)
                 ret.MinWidth = 0;
                 Font(ret, "NurFontCaption");
                 ret.Padding = new Thickness(10, 0);

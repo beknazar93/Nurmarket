@@ -919,7 +919,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
                 var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
                 line.Children.Add(Label(T($"Версия {n}", $"{n}-версия", $"Version {n}", $"Sürüm {n}", $"{n}-versiya") + $" · {when}" + (author.Length > 0 ? " · " + author : "")));
                 var restore = UiKit.Ghost(this, T("Вернуть в черновик", "Долбоорго кайтаруу", "Restore to draft", "Taslağa geri al", "Qoralamaga qaytarish"));
-                restore.Height = 32;
+                OwnerSizing.CompactHeight(restore); // 2026-12-25 (волна 2, п. 4): кнопка в строке списка версий — токен NurHeightCompact (было 32 числом)
                 restore.Click += async (_, _) =>
                 {
                     try
@@ -1564,7 +1564,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
     private void TextField(StackPanel host, string label, string path, bool i18n, bool multiline = false)
     {
         var field = Field(host, label);
-        var box = new TextBox { Text = Str(path), MinHeight = 38, VerticalContentAlignment = VerticalAlignment.Center, AcceptsReturn = multiline, TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap };
+        var box = OwnerSizing.ControlHeight(new TextBox { Text = Str(path), VerticalContentAlignment = VerticalAlignment.Center, AcceptsReturn = multiline, TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap }); // 2026-12-25 (волна 2, п. 4): было MinHeight = 38
         if (multiline)
             box.Height = 76;
         box.TextChanged += (_, _) =>
@@ -1582,7 +1582,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
     {
         var field = Field(host, label);
         var value = Number(path);
-        var box = new TextBox { Classes = { "digits" }, Text = value is { } v ? v.ToString("0.##", CultureInfo.InvariantCulture) : "", Watermark = T("не задано", "коюлган эмес", "not set", "ayarlanmadı", "belgilanmagan"), MinHeight = 38, Width = 180, HorizontalAlignment = HorizontalAlignment.Left };
+        var box = OwnerSizing.ControlHeight(new TextBox { Classes = { "digits" }, Text = value is { } v ? v.ToString("0.##", CultureInfo.InvariantCulture) : "", Watermark = T("не задано", "коюлган эмес", "not set", "ayarlanmadı", "belgilanmagan"), Width = 180, HorizontalAlignment = HorizontalAlignment.Left }); // 2026-12-25 (волна 2, п. 4): было MinHeight = 38
         box.TextChanged += (_, _) =>
         {
             var text = (box.Text ?? "").Replace(',', '.').Replace(" ", "");
@@ -1598,7 +1598,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
     {
         var field = Field(host, label);
         var current = Get(path) is JsonArray arr ? string.Join(", ", arr.Select(x => x?.ToString())) : "";
-        var box = new TextBox { Text = current, MinHeight = 38 };
+        var box = OwnerSizing.ControlHeight(new TextBox { Text = current }); // 2026-12-25 (волна 2, п. 4): было MinHeight = 38
         box.TextChanged += (_, _) =>
         {
             var items = (box.Text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -1699,9 +1699,9 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
             : T("загружена", "жүктөлгөн", "uploaded", "yüklendi", "yuklangan"));
         state.VerticalAlignment = VerticalAlignment.Center;
         var upload = UiKit.Ghost(this, T("Загрузить…", "Жүктөө…", "Upload…", "Yükle…", "Yuklash…"));
-        upload.Height = 34;
+        OwnerSizing.ControlHeight(upload, exact: true); // 2026-12-25 (волна 2, п. 4): «Загрузить…» и «Убрать» — токен NurHeightControl (было 34 числом)
         var remove = UiKit.Ghost(this, T("Убрать", "Алып салуу", "Remove", "Kaldır", "Olib tashlash"));
-        remove.Height = 34;
+        OwnerSizing.ControlHeight(remove, exact: true);
         remove.Click += (_, _) =>
         {
             Set(path, null);

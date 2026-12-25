@@ -490,9 +490,10 @@ public sealed class SupplierReturnDialog : Window
     }
 
     private readonly NurMarketApiClient _api;
-    private readonly ComboBox _supplier = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 40 };
-    private readonly ComboBox _receipt = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 40, IsVisible = false };
-    private readonly ComboBox _cashbox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 40 };
+    // 2026-12-25 (волна 2, п. 4): высота по токену NurHeightControl, а не числом 40
+    private readonly ComboBox _supplier = OwnerSizing.ControlHeight(new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch });
+    private readonly ComboBox _receipt = OwnerSizing.ControlHeight(new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, IsVisible = false });
+    private readonly ComboBox _cashbox = OwnerSizing.ControlHeight(new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch });
     private readonly StackPanel _sourceChips = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     private readonly WrapPanel _reasonChips = new();
     private readonly StackPanel _compChips = new() { Spacing = 6 };

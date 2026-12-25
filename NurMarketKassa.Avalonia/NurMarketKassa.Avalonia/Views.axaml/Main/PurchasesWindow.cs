@@ -469,8 +469,9 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
     /// <summary>«Даты…» — с и по (как «Дата от / Дата до» сайта), «Применить».</summary>
     private Flyout DatesFlyout()
     {
-        var fromPicker = new CalendarDatePicker { SelectedDate = _customFrom ?? DateTime.Today.AddDays(-30), HorizontalAlignment = HorizontalAlignment.Stretch, Height = 42, SelectedDateFormat = CalendarDatePickerFormat.Short };
-        var toPicker = new CalendarDatePicker { SelectedDate = _customTo ?? DateTime.Today, HorizontalAlignment = HorizontalAlignment.Stretch, Height = 42, SelectedDateFormat = CalendarDatePickerFormat.Short };
+        // 2026-12-25 (волна 2, п. 4): высота полей дат — токен NurHeightControl (было 42 числом)
+        var fromPicker = OwnerSizing.ControlHeight(new CalendarDatePicker { SelectedDate = _customFrom ?? DateTime.Today.AddDays(-30), HorizontalAlignment = HorizontalAlignment.Stretch, SelectedDateFormat = CalendarDatePickerFormat.Short }, exact: true);
+        var toPicker = OwnerSizing.ControlHeight(new CalendarDatePicker { SelectedDate = _customTo ?? DateTime.Today, HorizontalAlignment = HorizontalAlignment.Stretch, SelectedDateFormat = CalendarDatePickerFormat.Short }, exact: true);
         var error = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Use(error, TextBlock.ForegroundProperty, "BrushDanger");
         var apply = UiKit.Ghost(this, T("Применить", "Колдонуу", "Apply", "Uygula", "Qo'llash"));

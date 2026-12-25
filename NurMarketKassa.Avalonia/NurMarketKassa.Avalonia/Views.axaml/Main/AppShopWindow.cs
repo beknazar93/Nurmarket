@@ -174,14 +174,15 @@ public sealed class AppShopWindow : Window, IOwnerSection
         Grid.SetColumn(lonLabel, 2);
         map.Children.Add(latLabel);
         map.Children.Add(lonLabel);
-        _lat = new TextBox { Text = Str(_data, "latitude"), Watermark = T("широта, 42.8746", "кеңдик, 42.8746", "latitude, 42.8746", "enlem, 42.8746", "kenglik, 42.8746"), MinHeight = 38, VerticalContentAlignment = VerticalAlignment.Center };
-        _lon = new TextBox { Text = Str(_data, "longitude"), Watermark = T("долгота, 74.5698", "узундук, 74.5698", "longitude, 74.5698", "boylam, 74.5698", "uzunlik, 74.5698"), MinHeight = 38, VerticalContentAlignment = VerticalAlignment.Center };
+        // 2026-12-25 (волна 2, п. 4): поля и кнопка «Открыть на карте» — одна высота по токену NurHeightControl (было 38 числом)
+        _lat = OwnerSizing.ControlHeight(new TextBox { Text = Str(_data, "latitude"), Watermark = T("широта, 42.8746", "кеңдик, 42.8746", "latitude, 42.8746", "enlem, 42.8746", "kenglik, 42.8746"), VerticalContentAlignment = VerticalAlignment.Center });
+        _lon = OwnerSizing.ControlHeight(new TextBox { Text = Str(_data, "longitude"), Watermark = T("долгота, 74.5698", "узундук, 74.5698", "longitude, 74.5698", "boylam, 74.5698", "uzunlik, 74.5698"), VerticalContentAlignment = VerticalAlignment.Center });
         Grid.SetColumn(_lon, 2);
         Grid.SetRow(_lat, 1);
         Grid.SetRow(_lon, 1);
         var openMap = UiKit.Ghost(this, T("Открыть на карте", "Картада ачуу", "Open on the map", "Haritada aç", "Xaritada ochish"));
         // 2026-10-21 (пакет 4, п. 124): кнопка высотой с поля (было 46 — поля «Широта/Долгота» растягивались выше остальных).
-        openMap.Height = openMap.MinHeight = 38;
+        OwnerSizing.ControlHeight(openMap, exact: true); // 2026-12-25 (волна 2, п. 4): высота по токену NurHeightControl, а не числом; поля широты/долготы — тот же токен, высота строки одна
         openMap.VerticalAlignment = VerticalAlignment.Center;
         openMap.Click += (_, _) =>
         {
@@ -251,7 +252,7 @@ public sealed class AppShopWindow : Window, IOwnerSection
                     geoHint.VerticalAlignment = VerticalAlignment.Center;
                     geoRow.Children.Add(geoHint);
                     var findOnMap = UiKit.Ghost(this, T("Найти на карте", "Картадан табуу", "Find on the map", "Haritada bul", "Xaritada topish"));
-                    findOnMap.Height = 36;
+                    OwnerSizing.ControlHeight(findOnMap, exact: true); // 2026-12-25 (волна 2, п. 4): высота по токену NurHeightControl, а не числом 36
                     findOnMap.Click += (_, _) => SiteOrdersWindow.OpenUrl($"https://www.google.com/maps/search/{Uri.EscapeDataString(address.Text ?? "")}");
                     Grid.SetColumn(findOnMap, 2);
                     geoRow.Children.Add(findOnMap);
@@ -379,7 +380,7 @@ public sealed class AppShopWindow : Window, IOwnerSection
     private TextBox Field(StackPanel host, string label, string value)
     {
         host.Children.Add(Label(label));
-        var box = new TextBox { Text = value, MinHeight = 38, VerticalContentAlignment = VerticalAlignment.Center };
+        var box = OwnerSizing.ControlHeight(new TextBox { Text = value, VerticalContentAlignment = VerticalAlignment.Center }); // 2026-12-25 (волна 2, п. 4): было MinHeight = 38
         host.Children.Add(box);
         return box;
     }
