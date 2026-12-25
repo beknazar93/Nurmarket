@@ -133,6 +133,32 @@ public static class ShopDevicesApi
         return device < current;
     }
 
+    /// <summary>2026-12-26 (аудит владельца, плитка «Кассы»): касса «на связи за последние 7 дней» (по часам сервера) — только такие
+    /// участвуют в сравнении версий. Давно выключенная старая касса не должна держать плитку красной.</summary>
+    public static readonly TimeSpan RecentWindow = TimeSpan.FromDays(7);
+
+    public static bool IsRecent(ShopDevice d, DateTimeOffset serverNow) =>
+        d.Online || (d.LastSeenAt is { } seen && serverNow - seen <= RecentWindow);
+
+    /// <summary>2026-12-26 (аудит владельца: версия касс сравнивалась с версией программы владельца — на тестовом канале владельца
+    /// все кассы клиента выглядели «устаревшими»): ключи касс, у которых версия ниже самой новой среди касс того же типа (Kind),
+    /// бывших на связи за 7 дней. Непонятная или пустая версия устаревшей не считается.</summary>
+    public static HashSet<string> OutdatedKeys(IEnumerable<ShopDevice> devices, DateTimeOffset serverNow)
+    {
+        var recent = devices.Where(d => IsRecent(d, serverNow)).ToList();
+        var latest = recent.GroupBy(d => KindKey(d.Kind))
+            .ToDictionary(g => g.Key, g => g.Select(d => TryVersion(d.AppVersion)).Where(v => v is not null).Max());
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var d in recent)
+        {
+            if (TryVersion(d.AppVersion) is { } v && latest.TryGetValue(KindKey(d.Kind), out var max) && max is not null && v < max)
+                keys.Add(d.Key);
+        }
+        return keys;
+    }
+
+    private static string KindKey(string? kind) => (kind ?? "").Trim().ToLowerInvariant();
+
     private static Version? TryVersion(string? text)
     {
         var m = VersionHead.Match(text ?? "");

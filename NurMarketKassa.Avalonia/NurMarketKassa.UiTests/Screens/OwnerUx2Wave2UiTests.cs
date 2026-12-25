@@ -26,11 +26,15 @@ public sealed class OwnerUx2Wave2UiTests : IDisposable
     private static readonly PropertyInfo IsOwnerProp = typeof(AppMode).GetProperty(nameof(AppMode.IsOwner))!;
     private readonly bool _savedIsOwner = AppMode.IsOwner;
 
-    private const string Devices = """
+    // 2026-12-26 (аудит владельца, п. 1): время связи — относительно «сейчас»: «старая версия» считается только у касс, бывших на связи за 7 дней.
+    private static readonly string Seen1h = DateTimeOffset.UtcNow.AddHours(-1).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+    private static readonly string Seen30s = DateTimeOffset.UtcNow.AddSeconds(-30).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static readonly string Devices = $$"""
         {"count":3,"results":[
-        {"device_key":"kOLD0000aaaa","kind":"kassa","name":"Касса у входа","app_version":"1.0.1","cashbox":"c2","cashbox_name":"Касса №2","user":"Айгуль","last_seen_at":"2026-12-25T09:00:00Z","online":false},
-        {"device_key":"kNEW0000bbbb","kind":"kassa","name":"DESKTOP-KASSA1","app_version":"99.0.0","cashbox":"c1","cashbox_name":"Касса №1","user":"Бакыт","last_seen_at":"2026-12-25T09:59:30Z","online":true},
-        {"device_key":"kNEW0000cccc","kind":"kassa","name":"DESKTOP-KASSA2","app_version":"99.0.0","cashbox":"c3","cashbox_name":"Касса №3","user":"Бакыт","last_seen_at":"2026-12-25T09:59:30Z","online":true}]}
+        {"device_key":"kOLD0000aaaa","kind":"kassa","name":"Касса у входа","app_version":"1.0.1","cashbox":"c2","cashbox_name":"Касса №2","user":"Айгуль","last_seen_at":"{{Seen1h}}","online":false},
+        {"device_key":"kNEW0000bbbb","kind":"kassa","name":"DESKTOP-KASSA1","app_version":"99.0.0","cashbox":"c1","cashbox_name":"Касса №1","user":"Бакыт","last_seen_at":"{{Seen30s}}","online":true},
+        {"device_key":"kNEW0000cccc","kind":"kassa","name":"DESKTOP-KASSA2","app_version":"99.0.0","cashbox":"c3","cashbox_name":"Касса №3","user":"Бакыт","last_seen_at":"{{Seen30s}}","online":true}]}
         """;
 
     public OwnerUx2Wave2UiTests()
@@ -112,6 +116,16 @@ public sealed class OwnerUx2Wave2UiTests : IDisposable
             var texts = Texts(card);
             texts.Should().Contain(Tr.T("На связи: 2 из 3", "Байланышта: 3 ичинен 2", "Online: 2 of 3", "Bağlı: 3 kasadan 2", "Aloqada: 3 tadan 2"), tag);
             texts.Should().Contain(Tr.T("Старая версия: 1 — обновите", "Эски версия: 1 — жаңыртыңыз", "Old version: 1 — update", "Eski sürüm: 1 — güncelleyin", "Eski versiya: 1 — yangilang"), tag);
+            // 2026-12-26 (аудит владельца, п. 9): на узкой «Сводке» плитка уходит под график — проблема касс строкой в «Требует внимания»; на широкой не дублируется.
+            var stacked = Field<Grid>(shell, "OverviewRow2").ColumnDefinitions.Count <= 1;
+            if (w <= 1024)
+                stacked.Should().BeTrue("на 1024 «Сводка» в столбик " + tag);
+            var attention = Texts(Field<StackPanel>(shell, "AttentionList"));
+            var devicesLine = Tr.T("Кассы со старой версией: 1", "Эски версиядагы кассалар: 1", "Tills on an old version: 1", "Eski sürümdeki kasalar: 1", "Eski versiyadagi kassalar: 1");
+            if (stacked)
+                attention.Should().Contain(devicesLine, tag);
+            else
+                attention.Should().NotContain(devicesLine, tag);
             // Плитка целиком в колонке «Сводки»: ничего не вылезает за правый край окна.
             var right = card.TranslatePoint(new Point(card.Bounds.Width, 0), shell)!.Value.X;
             right.Should().BeLessThanOrEqualTo(w + 1, tag);
@@ -126,7 +140,7 @@ public sealed class OwnerUx2Wave2UiTests : IDisposable
             shell.OwnedWindows.OfType<ShopDevicesWindow>().Should().ContainSingle(tag);
 
             // 403 — плитки нет.
-            shell.RenderDevicesCard(ShopDevicesResult.Of(ShopDevicesStatus.Forbidden), "1.0.0");
+            shell.RenderDevicesCard(ShopDevicesResult.Of(ShopDevicesStatus.Forbidden));
             card.IsVisible.Should().BeFalse("нет прав — плитка скрыта");
         }
         finally
@@ -143,17 +157,17 @@ public sealed class OwnerUx2Wave2UiTests : IDisposable
         try
         {
             var card = Field<Border>(shell, "DevicesCard");
-            shell.RenderDevicesCard(ShopDevicesResult.Of(ShopDevicesStatus.Failed), "1.0.0");
+            shell.RenderDevicesCard(ShopDevicesResult.Of(ShopDevicesStatus.Failed));
             card.IsVisible.Should().BeFalse("сбой связи до первых цифр — пустую плитку не показываем");
             var list = ShopDevicesApi.Parse(System.Text.Json.JsonDocument.Parse(Devices).RootElement);
-            shell.RenderDevicesCard(new ShopDevicesResult(ShopDevicesStatus.Ok, list), "99.0.0");
+            shell.RenderDevicesCard(new ShopDevicesResult(ShopDevicesStatus.Ok, list));
             card.IsVisible.Should().BeTrue();
             Texts(card).Should().Contain("Старая версия: 1 — обновите");
-            shell.RenderDevicesCard(ShopDevicesResult.Of(ShopDevicesStatus.Failed), "99.0.0");
+            shell.RenderDevicesCard(ShopDevicesResult.Of(ShopDevicesStatus.Failed));
             card.IsVisible.Should().BeTrue("сбой связи — прежние цифры остаются");
-            shell.RenderDevicesCard(new ShopDevicesResult(ShopDevicesStatus.Ok, list.Where(d => d.Online).ToList()), "99.0.0");
+            shell.RenderDevicesCard(new ShopDevicesResult(ShopDevicesStatus.Ok, list.Where(d => d.Online).ToList()));
             Texts(card).Should().Contain("Все на последней версии");
-            shell.RenderDevicesCard(ShopDevicesResult.Of(ShopDevicesStatus.Unsupported), "99.0.0");
+            shell.RenderDevicesCard(ShopDevicesResult.Of(ShopDevicesStatus.Unsupported));
             card.IsVisible.Should().BeFalse("сервер без company/devices/ — плитки нет");
         }
         finally

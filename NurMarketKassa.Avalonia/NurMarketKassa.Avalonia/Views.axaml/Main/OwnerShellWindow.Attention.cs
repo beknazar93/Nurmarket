@@ -305,6 +305,10 @@ public partial class OwnerShellWindow
             PosLogger.Log($"Сводка: «Требует внимания» — очередь/некорректные чеки не прочитаны ({ex.Message}).", "WARNING");
         }
 
+        // 2026-12-26 (аудит владельца, п. 9): на узкой «Сводке» плитка «Кассы» уходит под график — проблему касс пишем здесь (OwnerShellWindow.Devices.cs).
+        if (DevicesAttentionRow() is { } devicesRow)
+            (_devicesOnline == 0 ? urgent : waiting).Add(devicesRow);
+
         // 2026-12-16 (аудит 16.12, дыра 5): «Товары ниже закупки: N» — частая причина отказа «Цена ниже закупки» на кассе (закупку записали за упаковку). Только тем, кто видит закупку;
         // нажатие открывает Нур Советника с готовым списком (AdvisorStockQuery, Kind.BelowCost: без ИИ, с выгрузкой в Excel).
         if (_attnBelowCost > 0 && _navButtons.ContainsKey("aiadvisor") && WarehouseWindow.RevisionShowPurchase)

@@ -26,7 +26,8 @@ public sealed class ShopDevicesWindow : Window, IOwnerSection
     private readonly Func<ShopDevice, Task<bool>> _confirm;
     private readonly Func<DateTimeOffset> _serverNow;
     private readonly bool _canForget;
-    private readonly string _currentVersion;
+    /// <summary>2026-12-26 (аудит владельца, п. 1): кассы со старой версией (ShopDevicesApi.OutdatedKeys) — считаются при каждой загрузке.</summary>
+    private HashSet<string> _outdatedKeys = new(StringComparer.Ordinal);
 
     private readonly Button _refresh = new() { Padding = new Thickness(16, 0) };
     private readonly TextBlock _summary = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
@@ -70,7 +71,7 @@ public sealed class ShopDevicesWindow : Window, IOwnerSection
         _confirm = confirm ?? ConfirmForgetAsync;
         _serverNow = serverNow ?? (() => ServerClock.Correct(DateTimeOffset.UtcNow));
         _canForget = canForget ?? (Api() is { } a && ReceiptEditPolicy.IsOwnerRole(a.UserPayload));
-        _currentVersion = currentVersion ?? AppVersionInfo.CurrentVersionLabel;
+        _ = currentVersion; // 2026-12-26: версия программы владельца больше не мерило «устарела» (см. OutdatedKeys); параметр оставлен ради совместимости вызовов
 
         Title = TitleText;
         Width = 900;
@@ -231,10 +232,13 @@ public sealed class ShopDevicesWindow : Window, IOwnerSection
 
         _message.IsVisible = false;
         var now = _serverNow();
+        // 2026-12-26 (аудит владельца, п. 1): «устарела» — ниже самой новой версии среди касс того же типа, бывших на связи за 7 дней
+        // (по часам сервера), а не ниже версии программы владельца.
+        _outdatedKeys = ShopDevicesApi.OutdatedKeys(Devices, now);
         foreach (var d in Devices)
             _list.Children.Add(Card(d, now));
         var online = Devices.Count(d => d.Online);
-        var outdated = Devices.Count(d => ShopDevicesApi.IsOutdated(d.AppVersion, _currentVersion));
+        var outdated = _outdatedKeys.Count;
         var text = Tr.T($"На связи: {online} из {Devices.Count}", $"Байланышта: {Devices.Count} ичинен {online}", $"Online: {online} of {Devices.Count}",
             $"Çevrimiçi: {Devices.Count} kasadan {online}", $"Aloqada: {Devices.Count} tadan {online} ta");
         if (outdated > 0)
@@ -272,7 +276,7 @@ public sealed class ShopDevicesWindow : Window, IOwnerSection
         var line = new WrapPanel { Orientation = Orientation.Horizontal };
         var version = d.AppVersion.Length > 0 ? d.AppVersion : "—";
         line.Children.Add(Soft(new ThemedText("NurFontCaption") { Text = Tr.T("Версия", "Версия", "Version", "Sürüm", "Versiya") + " " + version, Margin = new Thickness(0, 0, 10, 2), VerticalAlignment = VerticalAlignment.Center }));
-        if (ShopDevicesApi.IsOutdated(d.AppVersion, _currentVersion))
+        if (_outdatedKeys.Contains(d.Key))
             line.Children.Add(Pill(Tr.T("устарела, обновите", "эскирген, жаңыртыңыз", "outdated, please update", "eski, güncelleyin", "eskirgan, yangilang"), "BrushWarningSoft", "BrushWarning"));
         var status = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 10, 2), VerticalAlignment = VerticalAlignment.Center };
         var dot = new Ellipse { Width = 10, Height = 10, VerticalAlignment = VerticalAlignment.Center };
