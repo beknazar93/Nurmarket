@@ -94,14 +94,14 @@ public static class OwnerPeriodStats
             if (!force && Cached is { } again)
                 return again;
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var today = DateTime.Today;
+            var today = ServerClock.Today; // 2026-12-25 (аудит владельца №17, п. 2): календарь сервера, как «вчера» утреннего отчёта (раньше — дата ПК)
             var y = today.AddDays(-1);
             var monthStart = new DateTime(today.Year, today.Month, 1);
             var prevMonthStart = monthStart.AddMonths(-1);
             var prevMonthTo = prevMonthStart.AddDays(Math.Min(today.Day, DateTime.DaysInMonth(prevMonthStart.Year, prevMonthStart.Month)) - 1);
             var specs = new (string Key, string Label, DateTime From, DateTime To)[]
             {
-                ("today", $"Сегодня {today:dd.MM} (до {DateTime.Now:HH:mm}, день не закончен)", today, today),
+                ("today", $"Сегодня {today:dd.MM} (до {ServerClock.LocalNow:HH:mm}, день не закончен)", today, today),
                 ("yesterday", $"Вчера {y:dd.MM} ({DayName(y)})", y, y),
                 ("day_before", $"Позавчера {y.AddDays(-1):dd.MM} ({DayName(y.AddDays(-1))})", y.AddDays(-1), y.AddDays(-1)),
                 ("yesterday_last_week", $"Тот же день прошлой недели {y.AddDays(-7):dd.MM} ({DayName(y.AddDays(-7))})", y.AddDays(-7), y.AddDays(-7)),
@@ -164,7 +164,7 @@ public static class OwnerPeriodStats
             Cmp("yesterday_vs_last_week", "Вчера к тому же дню прошлой недели", "yesterday", "yesterday_last_week");
             Cmp("week_vs_prev", "7 полных дней к прошлым 7 дням", "last7", "prev7");
             Cmp("month_vs_prev", "Месяц к тем же дням прошлого месяца", "month", "prev_month");
-            var snap = new Snapshot(DateTime.Now, periods, comparisons, dailyMap, missing);
+            var snap = new Snapshot(ServerClock.LocalNow /* 2026-12-25 (аудит №17, п. 2) */, periods, comparisons, dailyMap, missing);
             _cached = snap;
             _cachedAtUtc = DateTime.UtcNow;
             PosLogger.Log($"Сравнение периодов: {periods.Count} периодов, {comparisons.Count} сравнений за {watch.ElapsedMilliseconds} мс (одновременно).", "INFO");

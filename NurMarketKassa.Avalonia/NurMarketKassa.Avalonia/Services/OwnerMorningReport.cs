@@ -430,7 +430,7 @@ public static class OwnerMorningReport
         var isYesterday = day == ServerClock.Today.AddDays(-1); // 2026-12-25 (аудит владельца №16, п. 6)
         try
         {
-            var force = forceStats || OwnerPeriodStats.Cached is not { } cached || cached.BuiltAtLocal.Date != DateTime.Today;
+            var force = forceStats || OwnerPeriodStats.Cached is not { } cached || cached.BuiltAtLocal.Date != ServerClock.Today; // 2026-12-25 (аудит владельца №17, п. 2): свежесть кэша — по календарю сервера
             var statsTask = isYesterday
                 ? Guard(T("Выручка и прибыль", "Түшүү жана пайда", "Revenue and profit", "Ciro ve kâr", "Tushum va foyda"), TimeSpan.FromSeconds(20),
                     c => OwnerPeriodStats.GetAsync(c, force), problems, ct)
@@ -579,7 +579,7 @@ public static class OwnerMorningReport
                 var marks = expiry.Values.OrderBy(m => m.Expired ? 0 : 1).ThenBy(m => m.DaysLeft).ToList();
                 expiryTotal = marks.Count;
                 // 2026-11-05 (волна 2-А, функция 1): первой строкой — «Просрочено N товаров на X сом» (сумма по закупке).
-                var expiredSummary = ExpiryRules.Summarize(marks, DateTime.Today, id => ShopAlertsRunner.PurchasePriceOf(id));
+                var expiredSummary = ExpiryRules.Summarize(marks, ServerClock.Today /* 2026-12-25 (аудит №17, п. 2) */, id => ShopAlertsRunner.PurchasePriceOf(id));
                 if (expiredSummary.Count > 0)
                     expiryItems.Add(new Item(ExpiryRules.SummaryText(expiredSummary), true, "warehouse"));
                 foreach (var m in marks.Take(expiredSummary.Count > 0 ? 4 : 5))
