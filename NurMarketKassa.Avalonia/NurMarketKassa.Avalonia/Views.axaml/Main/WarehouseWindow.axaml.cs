@@ -81,6 +81,7 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         if (!RevisionShowPurchase)
             foreach (var cost in ProductsGrid.Columns.Where(c => c.SortMemberPath == "PurchasePrice"))
                 cost.IsVisible = false;
+        InitProductsColumnsButton(); // 2026-12-25 (сравнение с UMAG, волна 2, п. 2): «Колонки ▾» у таблицы товаров
         // Esc закрывает склад, но не молча выбрасывает набранные строки приёмки и ревизии:
         // они живут только в этом окне и после закрытия пропадут.
         EscapeKey.Attach(this, closeWindow: CloseByEscape);

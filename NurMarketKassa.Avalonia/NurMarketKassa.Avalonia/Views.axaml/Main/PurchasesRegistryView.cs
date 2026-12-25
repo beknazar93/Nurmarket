@@ -1120,50 +1120,19 @@ internal sealed class PurchasesRegistryView : UserControl
     /// (документы / строки), снятая галочка прячет колонку сразу и запоминается на этом ПК. Выгрузка в Excel/CSV и печать — по-прежнему все колонки.</summary>
     private Control BuildColumnsButton()
     {
-        var text = T("Колонки ▾", "Мамычалар ▾", "Columns ▾", "Sütunlar ▾", "Ustunlar ▾");
-        var button = UiKit.Ghost(this, text);
-        button.Name = "RegistryColumns";
-        button.Height = 44;
+        // 2026-12-25 (волна 2, п. 2): меню колонок — общее (OwnerColumnsMenu), тот же механизм у «Склада»
+        var button = OwnerColumnsMenu.Create(this, "RegistryColumns",
+            T("Выбрать колонки списка закупок", "Сатып алуулар тизмесинин мамычаларын тандоо", "Choose the purchases list columns",
+                "Alış listesinin sütunlarını seç", "Xaridlar ro'yxati ustunlarini tanlash"),
+            () => ColumnsTableKey,
+            () => Specs().Where(CanHideColumn).Select(spec => (spec.Key, spec.Title)),
+            () =>
+            {
+                _visibleKey = "";
+                LayoutColumns();
+                RebuildList(true);
+            });
         button.Margin = new Thickness(0, 0, 8, 8);
-        button.VerticalAlignment = VerticalAlignment.Top;
-        Avalonia.Automation.AutomationProperties.SetName(button, T("Выбрать колонки списка закупок", "Сатып алуулар тизмесинин мамычаларын тандоо", "Choose the purchases list columns",
-            "Alış listesinin sütunlarını seç", "Xaridlar ro'yxati ustunlarini tanlash"));
-        var panel = new StackPanel { Spacing = 2, MinWidth = 220 };
-        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft, Content = new ScrollViewer { MaxHeight = 420, Content = panel } };
-        void Apply()
-        {
-            _visibleKey = "";
-            LayoutColumns();
-            RebuildList(true);
-        }
-        flyout.Opening += (_, _) =>
-        {
-            panel.Children.Clear();
-            var table = ColumnsTableKey;
-            foreach (var spec in Specs().Where(CanHideColumn))
-            {
-                var key = spec.Key;
-                var box = new CheckBox { Content = spec.Title, IsChecked = !OwnerColumnPrefs.IsHidden(table, key), MinHeight = 40 };
-                box.IsCheckedChanged += (_, _) =>
-                {
-                    OwnerColumnPrefs.SetHidden(table, key, box.IsChecked != true);
-                    Apply();
-                };
-                panel.Children.Add(box);
-            }
-            var all = UiKit.Ghost(this, T("Показать все", "Баарын көрсөтүү", "Show all", "Tümünü göster", "Hammasini ko'rsatish"));
-            all.Height = 40;
-            all.Margin = new Thickness(0, 6, 0, 0);
-            all.Click += (_, _) =>
-            {
-                OwnerColumnPrefs.Reset(table);
-                foreach (var box in panel.Children.OfType<CheckBox>())
-                    box.IsChecked = true;
-                Apply();
-            };
-            panel.Children.Add(all);
-        };
-        button.Flyout = flyout;
         return button;
     }
 

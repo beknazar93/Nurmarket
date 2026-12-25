@@ -67,7 +67,8 @@ public partial class WarehouseWindow
         columns[0].MinWidth = compact ? NameMinWidthCompact : NameMinWidth;
         // 2026-10-19, этап О9 (аудит: на 1024 «Кока-Кола 1,…»): в узкой таблице колонка «Код / штрихкод» прячется — место
         // названию. Поиск по коду и штрихкоду работает как раньше; ширина колонки по-прежнему входит в расчёт «узкой».
-        columns[1].IsVisible = !compact;
+        // 2026-12-25 (волна 2, п. 2): видимость «Кода» (и остальных колонок) — вместе с выбором владельца в «Колонки ▾»
+        ApplyProductColumns();
         var width = compact ? RowActionsCompactWidth : RowActionsWideWidth;
         if (!columns[^1].Width.IsAbsolute || columns[^1].Width.Value != width)
             columns[^1].Width = new DataGridLength(width);

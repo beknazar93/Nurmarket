@@ -154,8 +154,7 @@ public partial class WarehouseWindow
         var hide = OperationsGate.RevisionBlind && RevisionBlindRules.HideWarehouseStock(true, RevisionIsSenior(), _rev is not null || RevisionDraftExists());
         RevisionStockHidden = hide;
         Classes.Set("rev-blind", hide);
-        foreach (var col in ProductsGrid.Columns.Where(c => c.SortMemberPath == "Quantity"))
-            col.IsVisible = !hide;
+        ApplyProductColumns(); // 2026-12-25 (волна 2, п. 2): «Остаток» — с учётом выбора владельца в «Колонки ▾»
     }
 
     /// <summary>Выставить экран ревизии под слепой режим (или снять его после подтверждения старшего): колонки, карточка, фильтр, «Факт равен учёту», «Выгрузить», «Пересчёт дня».</summary>
