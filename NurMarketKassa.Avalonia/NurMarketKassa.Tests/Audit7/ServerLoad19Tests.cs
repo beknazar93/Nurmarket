@@ -90,6 +90,39 @@ public sealed class ServerLoad19StockTests : IDisposable
         var allow = FeedStockGuard.Create();
         allow(Guid.NewGuid().ToString()).Should().BeTrue("битый чек не блокирует остаток всех товаров ленты (раньше — до 100 перечитываний карточек)");
     }
+
+    // 2026-12-25 (бэкенд, журнал 23.12: ~180 тыс. products/{id}/ в сутки, каждый товар раз в 90–180 с): лента с применённым остатком снимает отложенное перечитывание карточки.
+    [Fact]
+    public void FeedAppliedStock_CancelsPendingCardReread()
+    {
+        var id = Tile(7);
+        StockSyncService.ScheduleStockReread(id, TimeSpan.FromMinutes(10));
+        StockSyncService.IsRereadScheduled(id).Should().BeTrue();
+
+        var page = new CatalogFeedPage { Status = CatalogFeedStatus.Ok, Items = [J("{\"id\":\"" + id + "\",\"price\":\"30\",\"quantity\":\"9\"}")] };
+        CatalogFeedSync.Apply(page, "https://example.invalid/", allowStock: true, allowStockFor: _ => true);
+
+        StockSyncService.IsRereadScheduled(id).Should().BeFalse("свежий остаток сервера уже пришёл лентой — запрос products/{id}/ не нужен");
+    }
+
+    // 2026-12-25: сверка недавних каждые 150 с больше не даёт карточку товара на каждом круге — не чаще раза в 5 минут, запись откладывается, а не теряется.
+    [Fact]
+    public void CardReread_SameProduct_AtMostOncePer5Minutes()
+    {
+        var id = Guid.NewGuid().ToString();
+        var start = 1_000_000L;
+        var asked = 0;
+        for (var cycle = 0; cycle < 10; cycle++) // 10 кругов сверки недавних по 150 с = 25 минут
+        {
+            var now = start + cycle * 150_000L;
+            if (!StockSyncService.DeferCardReread(id, now, out var due))
+                asked++;
+            else
+                due.Should().BeGreaterThan(now, "отложенное перечитывание остаётся в очереди со сроком позже");
+        }
+        asked.Should().Be(5, "раньше — 10 запросов products/{id}/ за 25 минут, теперь не чаще раза в 5 минут");
+        StockSyncService.DeferCardReread(Guid.NewGuid().ToString(), start, out _).Should().BeFalse("другой товар — своя отметка");
+    }
 }
 
 [Collection("ServerFeatures")]

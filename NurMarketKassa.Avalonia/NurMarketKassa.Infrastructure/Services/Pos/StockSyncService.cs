@@ -621,9 +621,37 @@ public static class StockSyncService
     /// <summary>2026-12-24 (аудит №8, п. 7): лента применила остаток товара — запомненный из прежнего ответа больше не нужен (иначе перечитывание затёрло бы новый старым).</summary>
     public static void ForgetRememberedStock(string productId)
     {
-        if (!string.IsNullOrWhiteSpace(productId))
-            RememberedStock.TryRemove(productId.Trim(), out _);
+        if (string.IsNullOrWhiteSpace(productId))
+            return;
+        RememberedStock.TryRemove(productId.Trim(), out _);
+        // 2026-12-25 (бэкенд, журнал 23.12: products/{id}/ каждые 90–180 с на товар): лента уже принесла свежий остаток сервера и он применён —
+        // отложенное перечитывание карточки этого товара больше не нужно (раньше оно всё равно шло запросом products/{id}/ через ~95 с).
+        RereadQueue.TryRemove(productId.Trim(), out _);
     }
+
+    // 2026-12-25 (бэкенд, журнал 23.12): фоновое перечитывание спрашивает карточку одного товара не чаще раза в RereadMinGap. Ходовой товар, проданный здесь
+    // каждые 1–2 минуты, раньше перечитывался после каждой сверки недавних (150 с) и ленты. Запись не снимается, а откладывается — остаток всё равно придёт с сервера.
+    internal static TimeSpan RereadMinGap = TimeSpan.FromMinutes(5);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> LastCardReread = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>2026-12-25: true — карточку товара фоновое перечитывание спрашивало меньше <see cref="RereadMinGap"/> назад; <paramref name="dueTick"/> — когда можно снова.
+    /// false — можно спрашивать сейчас (отметка «спросили» ставится здесь же).</summary>
+    internal static bool DeferCardReread(string productId, long nowTick, out long dueTick)
+    {
+        var id = productId.Trim();
+        var gap = (long)RereadMinGap.TotalMilliseconds;
+        if (LastCardReread.TryGetValue(id, out var last) && nowTick - last >= 0 && nowTick - last < gap)
+        {
+            dueTick = last + gap;
+            return true;
+        }
+        if (LastCardReread.Count > 5000)
+            LastCardReread.Clear();
+        LastCardReread[id] = nowTick;
+        dueTick = nowTick;
+        return false;
+    }
+
     internal static int RereadHttpCountForTests;
 
     private static readonly string[] StockFieldNames =
@@ -696,6 +724,8 @@ public static class StockSyncService
     internal static void ResetRememberedForTests()
     {
         RememberedStock.Clear();
+        LastCardReread.Clear(); // 2026-12-25
+        RereadQueue.Clear();
         RereadHttpCountForTests = 0;
     }
 
@@ -771,6 +801,12 @@ public static class StockSyncService
                     // иначе карточка по одной через общий ограничитель массовых запросов (ApiThrottle: пауза между запросами и уважение 429), а не залпом.
                     if (TryApplyRememberedStock(id))
                         continue;
+                    // 2026-12-25 (бэкенд, журнал 23.12): карточку этого товара спрашивали меньше 5 минут назад — откладываем, а не спрашиваем снова.
+                    if (DeferCardReread(id, now, out var dueAt))
+                    {
+                        RereadQueue[id] = (dueAt, entry.Since);
+                        continue;
+                    }
                     if (canBatch && Guid.TryParse(id, out _))
                     {
                         batch.Add(id);
