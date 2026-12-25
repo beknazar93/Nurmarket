@@ -48,7 +48,8 @@ public sealed partial class SyncService
             if (entry.AllowNegativeStock && !entry.BatchCheckoutAttempted)
                 continue;
             // Уже уходил одиночной быстрой досылкой — только ей же (тем же ключом), см. TryQuickReplayAsync.
-            if (entry.QuickCheckoutAttempted && !entry.BatchCheckoutAttempted)
+            // 2026-12-25 (ответ сервера #0026a): и чек, переданный из пакета одиночной досылке (HandOverToSingle: обе отметки) — тоже только по одному.
+            if (entry.QuickCheckoutAttempted)
                 continue;
             // 2026-12-25 (ответ сервера #0024a): настройка «быстрая оплата» пакет не выключает — она для оплаты в кассе (см. TryQuickReplayAsync).
             var body = BuildQuickReplayBody(entry);
@@ -117,6 +118,15 @@ public sealed partial class SyncService
                     skip.Remove(entry.Id);
                 }
                 PosLogger.Log($"OFFLINE batch: отказ {ex.StatusCode} ({ex.Message}) — чеки идут по одному.", "OFFLINE");
+                continue;
+            }
+            catch (ApiException ex) when (ex.StatusCode == 500)
+            {
+                // 2026-12-25 (ответ сервера #0026a): непредвиденный сбой роняет ВЕСЬ пакет — HTTP 500 без results. Продажи до сбойной проведены, сбойная под вопросом, следующие не начаты.
+                // Повтор пакетом снова упал бы на том же чеке: все чеки пакета идут по одному, каждый со СВОИМ прежним ключом (проведённые вернут replayed). Ключ мог уйти — старым путём не идут.
+                foreach (var (entry, _) in claimed)
+                    HandOverToSingle(entry, skip);
+                PosLogger.Log($"OFFLINE batch: {claimed.Count} чек(ов) — пакет упал целиком (500: {ex.Message}), шлю по одному с прежними ключами.", "OFFLINE");
                 continue;
             }
             catch (ApiException ex)
@@ -252,7 +262,16 @@ public sealed partial class SyncService
                         single++;
                     }
                 }
-                else if (status == 500 || (status is >= 400 and < 500 && !PosCheckoutService.IsQuickTransientStatus(status) && status != 408))
+                else if (status == 500 || ((entry.BatchCheckoutAttempted || entry.QuickCheckoutAttempted)
+                                           && status is >= 400 and < 500 && !PosCheckoutService.IsQuickTransientStatus(status) && status != 408))
+                {
+                    // 2026-12-25 (ответ сервера #0026a): 500 отката не гарантирует, а отказ 4xx на ключ, который уходил раньше (entry — снимок ДО отметки), мог прийти, пока первая
+                    // отправка ещё шла. Исход неизвестен: по одному тем же ключом (сервер вернёт replayed или проведёт), старым путём — никогда.
+                    HandOverToSingle(entry, skip);
+                    PosLogger.Log($"OFFLINE replay batch: чек {entry.Id} — {status}: {Detail(result)} — исход неизвестен, по одному тем же ключом.", "OFFLINE");
+                    single++;
+                }
+                else if (status is >= 400 and < 500 && !PosCheckoutService.IsQuickTransientStatus(status) && status != 408)
                 {
                     // Ясный отказ этой продажи (её транзакция не прошла) — продажи с ключом нет, дальше обычной досылкой.
                     OfflinePendingSalesStore.Update(entry.Id, e => e.BatchCheckoutAttempted = false);
@@ -295,6 +314,16 @@ public sealed partial class SyncService
         }
 
         return (false, skip);
+    }
+
+    /// <summary>2026-12-25 (ответ сервера #0026a): чек пакета дальше идёт одиночной досылкой ТЕМ ЖЕ ключом. Обе отметки (и в базе, и в снимке очереди этого прохода): ключ мог уйти —
+    /// одиночная досылка считает его ушедшим (keyMaybeSent) и на старый путь не переходит; пакет такой чек больше не берёт, обычная досылка — берёт.</summary>
+    private static void HandOverToSingle(OfflineSaleEntry entry, HashSet<string> skip)
+    {
+        OfflinePendingSalesStore.Update(entry.Id, e => { e.BatchCheckoutAttempted = true; e.QuickCheckoutAttempted = true; });
+        entry.BatchCheckoutAttempted = true;
+        entry.QuickCheckoutAttempted = true;
+        skip.Remove(entry.Id);
     }
 
     private static string Detail(JsonElement result)

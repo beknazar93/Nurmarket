@@ -131,11 +131,25 @@ public sealed class CarcassRefusalTests : IDisposable
     {
         var id = QueueReceipt(NewName("carcass-sent"), quickAttempted: true);
         RefuseCheckout(status, "{\"code\":\"" + code + "\",\"detail\":\"Туша не найдена\"}");
-        await ReplayAsync();
-        await ReplayAsync();
+        // 2026-12-25 (ответ сервера #0026a): 4xx (кроме «временных» 409) на ключ, который мог уйти, — один повтор тем же ключом после паузы, потом разбор отказа.
+        var savedWait = SyncService.KeySentRefusalWait;
+        SyncService.KeySentRefusalWait = TimeSpan.Zero;
+        try
+        {
+            await ReplayAsync();
+            await ReplayAsync();
+            await ReplayAsync();
+        }
+        finally
+        {
+            SyncService.KeySentRefusalWait = savedWait;
+        }
 
         Requests(_fake, "POST", "/pos/sales/start/").Should().BeEmpty("старый путь без ключа создал бы вторую продажу, если первая отправка прошла");
-        Requests(_fake, "POST", "/api/main/pos/checkout/").Should().HaveCount(1, "отказ не повторяется по кругу и не уходит с другим телом");
+        var sent = Requests(_fake, "POST", "/api/main/pos/checkout/");
+        sent.Should().HaveCount(status == 409 ? 1 : 2, "отказ не повторяется по кругу (404 — один повтор тем же ключом после паузы)");
+        sent.Select(r => r.RequestMessage.Body).Distinct().Should().ContainSingle("с другим телом не уходит");
+        sent.Select(r => Header(r, "Idempotency-Key")).Distinct().Should().ContainSingle("и с другим ключом тоже");
         var held = OfflinePendingSalesStore.TryGetById(id)!;
         held.Status.Should().Be(OfflineSaleEntry.Failed);
         held.ReviewNeeded.Should().BeTrue();

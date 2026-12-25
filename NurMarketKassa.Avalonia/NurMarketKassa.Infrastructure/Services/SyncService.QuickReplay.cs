@@ -41,6 +41,10 @@ public sealed partial class SyncService
         // 2026-12-11 (ревью денег): и пакет — ключ чека мог уйти пакетной досылкой; а ниже после 500 / «ещё выполняется» ключ считается ушедшим уже в этом проходе.
         var keyMaybeSent = entry.QuickCheckoutAttempted || entry.BatchCheckoutAttempted;
 
+        // 2026-12-25 (ответ сервера #0026a): отказ 4xx на ключ, который мог уйти, — ждём KeySentRefusalWait и только потом повторяем тем же ключом (см. catch ниже).
+        if (KeySentRefusalSince.TryGetValue(entry.Id, out var refusedAt) && DateTimeOffset.Now - refusedAt < KeySentRefusalWait && DateTimeOffset.Now >= refusedAt)
+            throw new ReplayDeferredException(KeySentRefusalWaitText());
+
         // Отметка ДО запроса и переживает перезапуск: следующий цикл пошлёт тот же ключ.
         OfflinePendingSalesStore.Update(entry.Id, e => e.QuickCheckoutAttempted = true);
 
@@ -91,6 +95,15 @@ public sealed partial class SyncService
                 var pause = CouponExhaustedRetryWait(ex);
                 PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — {ex.StatusCode} {CouponsApi.CouponReason(ex)} на повтор ключа (повтор {inProgressRetries} из {CheckoutIdempotency.MaxInProgressRetries}), пауза {pause.TotalSeconds:0.#} с, тот же ключ.", "OFFLINE");
                 await Task.Delay(pause, ct).ConfigureAwait(false);
+            }
+            // 2026-12-25 (ответ сервера #0026a): после таймаута/обрыва повтор, ушедший, пока первый запрос ещё выполняется, может получить 4xx (например, нехватку остатка), хотя первый чек потом запишется.
+            // Ключ мог уйти — отказ не окончательный: чек ждёт KeySentRefusalWait и повторяется ТЕМ ЖЕ ключом (ушедшая продажа вернётся replayed). Только второй отказ разбирается как обычно (ниже / SyncBatchAsync).
+            // Новый ключ и старый путь — нет: там защиты от второго чека нет.
+            catch (ApiException ex) when (keyMaybeSent && !KeySentRefusalSince.ContainsKey(entry.Id) && IsKeySentRefusalWorthRetry(ex, entry))
+            {
+                KeySentRefusalSince[entry.Id] = DateTimeOffset.Now;
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — отказ {ex.StatusCode} ({ex.Message}) на ключ, который мог уйти раньше; первая отправка могла ещё выполняться — повтор тем же ключом через {KeySentRefusalWait.TotalSeconds:0} с.", "OFFLINE");
+                throw new ReplayDeferredException(KeySentRefusalWaitText());
             }
             // 2026-11-28 (ответ Умара): 409 idempotency_conflict — ключ чека уже занят запросом с ДРУГИМ телом (досылка добавляет offline / sold_at / cashbox, а первая отправка при оплате их не несла). Повторять то же самое
             // вслепую бессмысленно (раньше 409 считался «временным», и чек вставал в очереди навсегда, останавливая проход). Смотрим исход по ключу: продажа проведена — чек закрыт без повторной отправки;
@@ -254,6 +267,7 @@ public sealed partial class SyncService
             }
         }
 
+        KeySentRefusalSince.TryRemove(entry.Id, out _); // 2026-12-25: ответ получен — ожидание после отказа больше не нужно
         var saleId = CheckoutResponseHelper.TrySaleId(response);
         var replayed = response.ValueKind == JsonValueKind.Object
                        && response.TryGetProperty("replayed", out var rp) && rp.ValueKind == JsonValueKind.True;
@@ -279,6 +293,34 @@ public sealed partial class SyncService
         var named = ex.RetryAfterHeaderSeconds ?? ServerErrorCodes.RetryAfterSeconds(ex);
         return named is > 0 ? CheckoutIdempotency.InProgressWait(ex) : TimeSpan.FromSeconds(3);
     }
+
+    /// <summary>2026-12-25 (ответ сервера #0026a): сколько ждать перед повтором тем же ключом после отказа 4xx на ключ, который мог уйти (первый запрос за Cloudflare живёт до ~100 с).
+    /// Изменяется только в тестах.</summary>
+    internal static TimeSpan KeySentRefusalWait = TimeSpan.FromSeconds(90);
+
+    /// <summary>2026-12-25: когда пришёл первый такой отказ (по id чека = ключу). В памяти: после перезапуска ожидание начнётся заново — это безопасно (тот же ключ).</summary>
+    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> KeySentRefusalSince = new(StringComparer.Ordinal);
+
+    /// <summary>2026-12-25 (ответ сервера #0026a): отказ 4xx, который могла вызвать ещё идущая первая отправка того же ключа (она уже забрала остаток, тушу, купон, лимит долга, серийный номер).
+    /// Отказы, не зависящие от гонки (вход/тариф/право, «смена закрыта», PIN, ниже закупки, неверные данные, «старше 7 суток»), разбираются сразу, как раньше. «Временные» (409/423/425/429) — у них свои повторы.</summary>
+    private static bool IsKeySentRefusalWorthRetry(ApiException ex, OfflineSaleEntry entry) =>
+        ex.StatusCode is >= 400 and < 500 and not (401 or 402 or 403 or 426)
+        && !PosCheckoutService.IsQuickTransientStatus(ex.StatusCode)
+        && !IsShiftRefusal(ex)
+        && !ServerErrorCodes.Is(ex, ServerErrorCodes.PinRequired)
+        && !IsOfflineTooOld(ex, entry)
+        && (ServerErrorCodes.HasStockCode(ServerErrorCodes.AllCodes(ex))
+            || ServerCarcasses.IsRefusal(ex)
+            || CouponsApi.CouponReason(ex) is not null
+            || ServerErrorCodes.IsCreditLimitExceeded(ex)
+            || ServerErrorCodes.IsSerialError(ex));
+
+    private static string KeySentRefusalWaitText() => Tr.T(
+        "Сервер отказал на повтор, но первая отправка этого чека могла ещё выполняться — повторим тем же ключом через пару минут. Второго чека не будет.",
+        "Сервер кайталоого баш тартты, бирок бул чектин биринчи жөнөтүлүшү али аткарылып жаткан болушу мүмкүн — эки мүнөттөн кийин ошол эле ачкыч менен кайталайбыз. Экинчи чек болбойт.",
+        "The server refused the retry, but the first sending of this receipt may still have been in progress — we will retry with the same key in a couple of minutes. There will be no second receipt.",
+        "Sunucu tekrarı reddetti, ancak bu fişin ilk gönderimi hâlâ sürüyor olabilir — birkaç dakika sonra aynı anahtarla tekrar deneyeceğiz. İkinci fiş olmayacak.",
+        "Server takrorni rad etdi, lekin bu chekning birinchi yuborilishi hali bajarilayotgan bo'lishi mumkin — bir-ikki daqiqadan keyin xuddi shu kalit bilan takrorlaymiz. Ikkinchi chek bo'lmaydi.");
 
     /// <summary>2026-11-01 (К-06): максимальный возраст офлайн-продажи, которую сервер принимает без подтверждения владельца (max_days в ответе Умара 31.10).</summary>
     internal static readonly TimeSpan ServerOfflineMaxAge = TimeSpan.FromDays(7);

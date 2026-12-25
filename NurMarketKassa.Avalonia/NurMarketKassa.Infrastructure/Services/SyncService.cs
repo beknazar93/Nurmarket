@@ -681,7 +681,8 @@ public sealed partial class SyncService : IDisposable
         {
             ct.ThrowIfCancellationRequested();
             // Проведён пакетом или ждёт повтора пакетом (тем же ключом) — по одному его слать нельзя.
-            if (batchSkip.Contains(entry.Id) || (entry.BatchCheckoutAttempted && !_batchMissing))
+            // 2026-12-25 (ответ сервера #0026a): чек, переданный из пакета одиночной досылке (обе отметки, см. HandOverToSingle), идёт по одному тем же ключом.
+            if (batchSkip.Contains(entry.Id) || (entry.BatchCheckoutAttempted && !entry.QuickCheckoutAttempted && !_batchMissing))
                 continue;
             // 2026-09-29: сервер снова лёг посреди досылки — остальные чеки ждут восстановления,
             // а не бьются в него по очереди (раньше на 5xx цикл шёл дальше по всему списку).

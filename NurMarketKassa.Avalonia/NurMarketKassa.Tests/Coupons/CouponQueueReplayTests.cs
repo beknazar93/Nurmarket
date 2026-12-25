@@ -335,7 +335,18 @@ public sealed class CouponQueueReplayTests : IDisposable
     {
         var id = QueueCouponReceipt(NewName("coupon-500-stock"));
         CheckoutSequence((500, "{\"detail\":\"oops\"}"), (400, "{\"code\":\"insufficient_stock\",\"detail\":\"Не хватает остатка товара\"}"));
-        await ReplayAsync();
+        // 2026-12-25 (ответ сервера #0026a): первый отказ 4xx на ключ, который мог уйти, — пауза и повтор тем же ключом; разбор отказа — на повторе.
+        var savedWait = SyncService.KeySentRefusalWait;
+        SyncService.KeySentRefusalWait = TimeSpan.Zero;
+        try
+        {
+            await ReplayAsync();
+            await ReplayAsync();
+        }
+        finally
+        {
+            SyncService.KeySentRefusalWait = savedWait;
+        }
 
         var held = OfflinePendingSalesStore.TryGetById(id)!;
         OfflinePendingSalesStore.IsOutcomeUnknown(held).Should().BeTrue();
