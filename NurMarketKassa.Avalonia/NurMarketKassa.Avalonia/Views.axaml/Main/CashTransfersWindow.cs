@@ -39,29 +39,36 @@ public static class CashTransferLauncher
 /// кнопка «Новый перевод» и у владельца/админа «Отменить» (POST …/void/ {reason}, обе стороны сразу). Смена уже закрыта (409 shift_closed) — «Сделать обратный перевод».
 /// Суммы — как прислал сервер. Раздел программы владельца (рядом с «Прибыль и деньги») и окно из кассы; собрано в коде, помещается на 1024×600.
 /// </summary>
-public sealed class CashTransfersWindow : Window
+public sealed class CashTransfersWindow : Window, IOwnerSectionExcel
 {
+    // 2026-12-26 (аудит владельца, п. 10): высоты кнопок и полей — токен темы NurHeightControl (OwnerSizing), а не числом 44.
     private readonly ICashTransfersApi? _api;
     private readonly bool _ownerOrAdmin;
     private readonly StackPanel _list = new() { Name = "TransfersList", Spacing = 8 };
     private readonly TextBlock _status = new ThemedText("NurFontSmall") { Name = "TransfersStatus", TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly ComboBox _cashbox = new() { Name = "TransfersCashbox", MinHeight = 44, MinWidth = 180, MaxWidth = 280 };
-    private readonly Button[] _periods = [new(), new(), new()];
-    private readonly Button _new = new() { Name = "TransfersNew", MinHeight = 44, Padding = new Thickness(16, 0) };
-    private readonly Button _refresh = new() { Name = "TransfersRefresh", MinHeight = 44, MinWidth = 44, Padding = new Thickness(12, 0) };
-    private readonly Button _close = new() { Name = "TransfersClose", MinHeight = 44, Padding = new Thickness(16, 0) };
+    /// <summary>2026-12-26 (аудит владельца, п. 5): итог за период — «Переведено: N сом, отменено: M сом».</summary>
+    private readonly TextBlock _total = new ThemedText("NurFontBody") { Name = "TransfersTotal", TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold, IsVisible = false };
+    private readonly ComboBox _cashbox = OwnerSizing.ControlHeight(new ComboBox { Name = "TransfersCashbox", MinWidth = 180, MaxWidth = 280 });
+    // 2026-12-26 (аудит владельца, п. 4): единый ряд периодов — «Сегодня / Вчера / Неделя / Месяц / 3 месяца» (Вчера и 3 месяца — OwnerPeriodPresets).
+    private static readonly string[] PeriodKeys = ["today", OwnerPeriodPresets.Yesterday, "week", "month", OwnerPeriodPresets.Quarter];
+    private readonly Button[] _periods = [new(), new(), new(), new(), new()];
+    private readonly Button _new = OwnerSizing.ControlHeight(new Button { Name = "TransfersNew", Padding = new Thickness(16, 0) }, exact: true);
+    private readonly Button _refresh = OwnerSizing.ControlHeight(new Button { Name = "TransfersRefresh", Padding = new Thickness(12, 0) }, exact: true);
+    private readonly Button _close = OwnerSizing.ControlHeight(new Button { Name = "TransfersClose", Padding = new Thickness(16, 0) }, exact: true);
     private readonly Border _voidPanel = new() { Name = "TransfersVoidPanel", BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(12), IsVisible = false };
     private readonly TextBlock _voidTitle = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
-    private readonly TextBox _voidReason = new() { Name = "TransfersVoidReason", MinHeight = 44, MaxLength = 250 };
-    private readonly Button _voidGo = new() { Name = "TransfersVoidGo", MinHeight = 44, Padding = new Thickness(14, 0) };
-    private readonly Button _voidBack = new() { Name = "TransfersVoidBack", MinHeight = 44, Padding = new Thickness(14, 0) };
-    private readonly Button _reverse = new() { Name = "TransfersReverse", MinHeight = 44, Padding = new Thickness(14, 0), IsVisible = false };
+    private readonly TextBox _voidReason = OwnerSizing.ControlHeight(new TextBox { Name = "TransfersVoidReason", MaxLength = 250 });
+    private readonly Button _voidGo = OwnerSizing.ControlHeight(new Button { Name = "TransfersVoidGo", Padding = new Thickness(14, 0) }, exact: true);
+    private readonly Button _voidBack = OwnerSizing.ControlHeight(new Button { Name = "TransfersVoidBack", Padding = new Thickness(14, 0) }, exact: true);
+    private readonly Button _reverse = OwnerSizing.ControlHeight(new Button { Name = "TransfersReverse", Padding = new Thickness(14, 0), IsVisible = false }, exact: true);
     private readonly CancellationTokenSource _closing = new();
 
     private List<CashTransferCashbox> _cashboxes = [];
     private List<CashTransfer> _rows = [];
+    private bool _hasMore;
+    private CashTransferFilter? _shownFilter;
     private CashTransfer? _voiding;
-    private int _period = 1; // 0 — сегодня, 1 — неделя, 2 — месяц
+    private int _period = 2; // индекс в PeriodKeys; по умолчанию — неделя, как было
     private bool _loading;
     private bool _filling;
 
@@ -106,13 +113,16 @@ public sealed class CashTransfersWindow : Window
         Grid.SetColumn(actions, 1);
         header.Children.Add(actions);
 
-        var names = new[] { CashTransferText.Today, CashTransferText.Week, CashTransferText.Month };
+        _refresh.Bind(MinWidthProperty, _refresh.GetResourceObservable("NurHeightControl")); // квадратная ⟳ — ширина по тому же токену
+        var names = new[] { CashTransferText.Today, OwnerPeriodPresets.Label(OwnerPeriodPresets.Yesterday), CashTransferText.Week, CashTransferText.Month,
+            OwnerPeriodPresets.Label(OwnerPeriodPresets.Quarter) };
         var filters = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         for (var i = 0; i < _periods.Length; i++)
         {
             var index = i;
             _periods[i].Content = names[i];
-            _periods[i].MinHeight = 44;
+            _periods[i].Name = "TransfersPeriod_" + PeriodKeys[i];
+            OwnerSizing.ControlHeight(_periods[i], exact: true);
             _periods[i].Padding = new Thickness(14, 0);
             _periods[i].Margin = new Thickness(0, 0, 8, 6);
             _periods[i].Classes.Add("sec-outline");
@@ -158,7 +168,8 @@ public sealed class CashTransfersWindow : Window
         _voidPanel.Margin = new Thickness(0, 0, 0, 8);
 
         _status.Margin = new Thickness(0, 0, 0, 8);
-        var top = new StackPanel { Children = { header, filters, _voidPanel, _status } };
+        _total.Margin = new Thickness(0, 0, 0, 8);
+        var top = new StackPanel { Children = { header, filters, _voidPanel, _total, _status } };
         var scroll = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _list };
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(20, 14, 20, 16) };
         root.Children.Add(top);
@@ -210,9 +221,80 @@ public sealed class CashTransfersWindow : Window
     private CashTransferFilter Filter()
     {
         var today = ServerClock.Today;
-        var from = _period switch { 0 => today, 1 => today.AddDays(-6), _ => today.AddDays(-29) };
+        var (from, to) = PeriodKeys[_period] switch
+        {
+            "today" => (today, today),
+            "week" => (PeriodRange.WeekFrom(today), today), // 2026-12-26: «Неделя» и «Месяц» — одно правило с «Прибылью и деньгами» (PeriodRange): 7 дней / с 1-го числа
+            "month" => (PeriodRange.MonthFrom(today), today),
+            var key => OwnerPeriodPresets.Bounds(key, today), // 2026-12-26: «Вчера» и «3 месяца» — общие границы отчётов владельца
+        };
         var box = _cashbox.SelectedIndex > 0 && _cashbox.SelectedIndex - 1 < _cashboxes.Count ? _cashboxes[_cashbox.SelectedIndex - 1].Id : null;
-        return new CashTransferFilter(from, today, box);
+        return new CashTransferFilter(from, to, box);
+    }
+
+    /// <summary>2026-12-26 (аудит владельца, п. 5): итоги за период в decimal — проведённые и отменённые отдельно (отменённый перевод денег не двигал).</summary>
+    internal static (decimal Sent, decimal Voided) Totals(IEnumerable<CashTransfer> rows)
+    {
+        decimal sent = 0, voided = 0;
+        foreach (var t in rows)
+        {
+            if (t.IsVoided)
+                voided += t.Amount;
+            else
+                sent += t.Amount;
+        }
+        return (sent, voided);
+    }
+
+    private void RenderTotal()
+    {
+        if (_rows.Count == 0)
+        {
+            _total.IsVisible = false;
+            return;
+        }
+        var (sent, voided) = Totals(_rows);
+        var som = Tr.T("сом", "сом", "som", "som", "so'm");
+        var s = MoneyText.Amount(sent) + " " + som;
+        var v = MoneyText.Amount(voided) + " " + som;
+        _total.Text = Tr.T($"Переведено: {s}, отменено: {v}", $"Которулду: {s}, жокко чыгарылды: {v}", $"Transferred: {s}, cancelled: {v}",
+                          $"Aktarılan: {s}, iptal edilen: {v}", $"O'tkazildi: {s}, bekor qilindi: {v}")
+                      + (_hasMore ? " " + Tr.T("(по загруженным строкам)", "(жүктөлгөн саптар боюнча)", "(loaded rows only)", "(yüklenen satırlara göre)", "(yuklangan qatorlar bo'yicha)") : "");
+        _total.IsVisible = true;
+    }
+
+    /// <summary>2026-12-26 (аудит владельца, п. 5): Excel раздела — общая кнопка «Excel» оболочки владельца (IOwnerSectionExcel → SectionTable),
+    /// строки — как на экране за выбранный период; суммы проведённых и отменённых — разными колонками с итогом.</summary>
+    public SectionTable? BuildExportTable()
+    {
+        if (_rows.Count == 0)
+            return null;
+        var f = _shownFilter ?? Filter();
+        var period = f.From?.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture) + " — " + f.To?.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        if (_cashbox.SelectedIndex > 0 && _cashbox.SelectedItem is string box)
+            period += " · " + box;
+        var rows = _rows.Select(t => new object?[]
+        {
+            t.CreatedAt,
+            t.FromName.Length > 0 ? t.FromName : _cashboxes.FirstOrDefault(c => c.Id == t.FromId)?.Name ?? "",
+            t.ToName.Length > 0 ? t.ToName : _cashboxes.FirstOrDefault(c => c.Id == t.ToId)?.Name ?? "",
+            t.IsVoided ? null : t.Amount,
+            t.IsVoided ? t.Amount : null,
+            t.Author.Length > 0 ? StaffNames.Show(t.Author) : "",
+            t.Comment,
+            t.VoidReason,
+        }).ToList();
+        return new SectionTable(CashTransferText.HistoryTitle, period,
+        [
+            new XlColumn(Tr.T("Дата и время", "Күнү жана убактысы", "Date and time", "Tarih ve saat", "Sana va vaqt"), XlKind.DateTime),
+            new XlColumn(Tr.T("Откуда", "Каяктан", "From", "Nereden", "Qayerdan")),
+            new XlColumn(Tr.T("Куда", "Каякка", "To", "Nereye", "Qayerga")),
+            new XlColumn(Tr.T("Переведено, сом", "Которулду, сом", "Transferred, som", "Aktarılan, som", "O'tkazildi, so'm"), XlKind.Money, XlTotal.Sum),
+            new XlColumn(Tr.T("Отменено, сом", "Жокко чыгарылды, сом", "Cancelled, som", "İptal edilen, som", "Bekor qilindi, so'm"), XlKind.Money, XlTotal.Sum),
+            new XlColumn(Tr.T("Сотрудник", "Кызматкер", "Employee", "Çalışan", "Xodim")),
+            new XlColumn(Tr.T("Комментарий", "Комментарий", "Comment", "Yorum", "Izoh")),
+            new XlColumn(Tr.T("Причина отмены", "Жокко чыгаруунун себеби", "Cancellation reason", "İptal nedeni", "Bekor qilish sababi")),
+        ], rows);
     }
 
     internal async Task LoadAsync()
@@ -224,9 +306,13 @@ public sealed class CashTransfersWindow : Window
         ShowStatus(CashTransferText.Loading, false);
         try
         {
-            var page = await _api.ListAsync(Filter(), _closing.Token).ConfigureAwait(true);
+            var filter = Filter();
+            var page = await _api.ListAsync(filter, _closing.Token).ConfigureAwait(true);
             _rows = page.Rows.ToList();
+            _hasMore = page.HasMore;
+            _shownFilter = filter;
             Render();
+            RenderTotal();
             ShowStatus(_rows.Count == 0 ? CashTransferText.Empty : page.HasMore ? CashTransferText.More : "", false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !_closing.IsCancellationRequested)
@@ -275,7 +361,7 @@ public sealed class CashTransfersWindow : Window
         grid.Children.Add(amount);
         if (CashTransferRules.CanVoid(_ownerOrAdmin, t))
         {
-            var cancel = new Button { Content = CashTransferText.VoidButton, MinHeight = 44, Padding = new Thickness(14, 0), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Tag = "transfer-void" };
+            var cancel = OwnerSizing.ControlHeight(new Button { Content = CashTransferText.VoidButton, Padding = new Thickness(14, 0), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Tag = "transfer-void" }, exact: true);
             cancel.Classes.Add("sec-outline");
             AutomationProperties.SetName(cancel, CashTransferText.VoidButton + " " + MoneyText.Amount(t.Amount));
             cancel.Click += (_, _) => ShowVoid(t);
