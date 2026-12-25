@@ -1,0 +1,93 @@
+using System.Text.Json;
+using NurMarketKassa.Services;
+
+namespace NurMarketKassa.AvaloniaHost.Views;
+
+/// <summary>2026-12-25 (сравнение с UMAG, п. 1: «настройка колонок запоминается»): скрытые владельцем колонки списков — файл owner-columns.json
+/// рядом с настройками (AppPaths.Roaming). Ключ таблицы → ключи скрытых колонок; ключи колонок постоянные (не надписи), поэтому смена языка выбор не сбрасывает.
+/// Нет файла или он испорчен — показываются все колонки, как раньше.</summary>
+public static class OwnerColumnPrefs
+{
+    private static readonly Dictionary<string, HashSet<string>> _hidden = new(StringComparer.Ordinal);
+    private static bool _loaded;
+
+    /// <summary>Стенд проверки: свой файл вместо %APPDATA%\…\owner-columns.json (до первого обращения).</summary>
+    public static string? FileOverride { get; set; }
+
+    private static string FilePath => FileOverride ?? Path.Combine(AppPaths.Roaming, AppMode.DataFolderName, "owner-columns.json");
+
+    private static void EnsureLoaded()
+    {
+        if (_loaded)
+            return;
+        _loaded = true;
+        try
+        {
+            if (!File.Exists(FilePath))
+                return;
+            using var doc = JsonDocument.Parse(File.ReadAllText(FilePath));
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return;
+            foreach (var table in doc.RootElement.EnumerateObject())
+            {
+                if (table.Value.ValueKind != JsonValueKind.Array)
+                    continue;
+                var set = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var key in table.Value.EnumerateArray())
+                    if (key.ValueKind == JsonValueKind.String && key.GetString() is { Length: > 0 } k)
+                        set.Add(k);
+                if (set.Count > 0)
+                    _hidden[table.Name] = set;
+            }
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Колонки списков: файл не прочитан ({ex.GetType().Name}) — показываю все.", "WARNING");
+        }
+    }
+
+    private static void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            var map = _hidden.Where(p => p.Value.Count > 0).ToDictionary(p => p.Key, p => p.Value.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(map));
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Колонки списков: выбор не записан ({ex.GetType().Name}).", "WARNING");
+        }
+    }
+
+    public static bool IsHidden(string table, string column)
+    {
+        EnsureLoaded();
+        return _hidden.TryGetValue(table, out var set) && set.Contains(column);
+    }
+
+    public static void SetHidden(string table, string column, bool hidden)
+    {
+        EnsureLoaded();
+        if (!_hidden.TryGetValue(table, out var set))
+            _hidden[table] = set = new HashSet<string>(StringComparer.Ordinal);
+        if (hidden ? !set.Add(column) : !set.Remove(column))
+            return;
+        Save();
+    }
+
+    /// <summary>«Показать все» — выбор таблицы стирается.</summary>
+    public static void Reset(string table)
+    {
+        EnsureLoaded();
+        if (_hidden.Remove(table))
+            Save();
+    }
+
+    /// <summary>Для проверок: забыть прочитанное, следующее обращение прочитает файл заново.</summary>
+    public static void ResetForTests()
+    {
+        _hidden.Clear();
+        _loaded = false;
+    }
+}

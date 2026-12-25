@@ -494,6 +494,69 @@ public sealed class Receiving1204UiTests : IDisposable
         }
     }
 
+    /// <summary>2026-12-25 (сравнение с UMAG, п. 1): «Колонки ▾» реестра приходов — снятая галочка прячет колонку и запоминается; «Показать все» возвращает.</summary>
+    [AvaloniaTheory]
+    [InlineData(1366, 768, UiTheme.Light, AppLanguage.Russian)]
+    [InlineData(1024, 768, UiTheme.Touch, AppLanguage.Kyrgyz)]
+    public async Task Registry_Columns_HideAndRemembered(int w, int h, UiTheme theme, AppLanguage lang)
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(theme, lang);
+        StubOwner();
+        await LoginOwnerAsync();
+        SetCatalog();
+        OwnerColumnPrefs.ResetForTests();
+        var window = new PurchasesWindow();
+        var tag = $"{w}x{h}-{theme}-{lang}";
+        try
+        {
+            using var _ = UiShot.Render(window, new UiSize(w, h));
+            UiShot.Settle(8);
+            typeof(PurchasesWindow).GetField("_tab", Hidden)!.SetValue(window, "registry");
+            typeof(PurchasesWindow).GetMethod("ShowRegistry", Hidden)!.Invoke(window, null);
+            UiShot.Settle(20, 30);
+            var view = (Control)typeof(PurchasesWindow).GetField("_registry", Hidden)!.GetValue(window)!;
+            var today = DateTime.Today;
+            view.GetType().GetMethod("ShowReceipts")!.Invoke(view, new object?[]
+            {
+                new[] { new SupplierReceipt("r1", "sa", "Альфа Дистрибуция", "кассир", today.AddHours(10), 0, 1250, 0, Array.Empty<SupplierReceiptLine>()) }, false, null,
+            });
+            UiShot.Settle(12);
+            var head = (Grid)view.GetType().GetField("_head", Hidden)!.GetValue(view)!;
+            List<string> Heads() => head.Children.OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
+            var status = Tr.T("Статус", "Абалы", "Status", "Durum", "Holat");
+            Heads().Should().Contain(status, tag + " по умолчанию колонка видна");
+
+            var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RegistryColumns");
+            var flyout = (Flyout)button.Flyout!;
+            flyout.ShowAt(button);
+            UiShot.Settle(6);
+            var panel = (StackPanel)((ScrollViewer)flyout.Content!).Content!;
+            var box = panel.Children.OfType<CheckBox>().Single(c => Equals(c.Content, status));
+            box.IsChecked.Should().BeTrue();
+            box.IsChecked = false;
+            UiShot.Settle(6);
+            Heads().Should().NotContain(status, tag + " снятая галочка прячет колонку");
+            Shot(window, "r1204-columns-" + tag);
+            Problems(window, tag).Where(p => p.Contains("RegistryColumns")).Should().BeEmpty(tag);
+
+            OwnerColumnPrefs.ResetForTests();
+            OwnerColumnPrefs.IsHidden("purchases.docs", "status").Should().BeTrue("выбор запоминается в файле");
+
+            panel.Children.OfType<Button>().Single(b => b is not CheckBox).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            UiShot.Settle(6);
+            Heads().Should().Contain(status, "«Показать все» возвращает колонку");
+            OwnerColumnPrefs.IsHidden("purchases.docs", "status").Should().BeFalse();
+            flyout.Hide();
+        }
+        finally
+        {
+            OwnerColumnPrefs.Reset("purchases.docs");
+            window.Close();
+            UiShot.Pump();
+        }
+    }
+
     [AvaloniaFact]
     public async Task ProductCard_MarkupFollowsThePurchasePrice()
     {

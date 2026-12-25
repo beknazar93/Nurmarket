@@ -215,6 +215,7 @@ internal sealed class PurchasesRegistryView : UserControl
         _toolbar.Children.Add(_search);
         _toolbar.Children.Add(_chips);
         _toolbar.Children.Add(BuildDayToggle()); // 2026-12-04 (В13): «Итоги по дням»
+        _toolbar.Children.Add(BuildColumnsButton()); // 2026-12-25 (сравнение с UMAG, п. 1): «Колонки» — выбор запоминается
         _toolbar.Children.Add(refresh);
         _toolbar.Children.Add(export);
         _toolbar.Children.Add(print);
@@ -899,7 +900,8 @@ internal sealed class PurchasesRegistryView : UserControl
     /// <summary>Подобрать колонки под ширину: убираем наименее важные (по приоритету) — на 1024×600 остаются главные. true — набор изменился.</summary>
     private bool LayoutColumns()
     {
-        var all = Specs().ToList();
+        // 2026-12-25: колонки, скрытые владельцем в «Колонки ▾» (OwnerColumnPrefs), не показываются; главные (имя/поставщик, № и дата) не скрываются
+        var all = Specs().Where(c => !CanHideColumn(c) || !OwnerColumnPrefs.IsHidden(ColumnsTableKey, c.Key)).ToList();
         var avail = Math.Max(300, (_width > 0 ? _width : 1100) - 24);
         var visible = all.ToList();
         double Need(IEnumerable<ColSpec> cols) => cols.Sum(c => c.Star ? c.Min : c.Width);
@@ -1108,6 +1110,62 @@ internal sealed class PurchasesRegistryView : UserControl
     }
 
     // ------------------------------------------------------------------ итоги по дням (2026-12-04, видео клиента Umag, В13)
+
+    /// <summary>2026-12-25: ключ таблицы в owner-columns.json — у документов и строк свой набор колонок.</summary>
+    private string ColumnsTableKey => "purchases." + _mode;
+
+    private static bool CanHideColumn(ColSpec c) => !c.Star && c.Priority > 1;
+
+    /// <summary>2026-12-25 (сравнение с UMAG, п. 1: «настройка колонок запоминается»): «Колонки ▾» — галочки по колонкам текущего вида
+    /// (документы / строки), снятая галочка прячет колонку сразу и запоминается на этом ПК. Выгрузка в Excel/CSV и печать — по-прежнему все колонки.</summary>
+    private Control BuildColumnsButton()
+    {
+        var text = T("Колонки ▾", "Мамычалар ▾", "Columns ▾", "Sütunlar ▾", "Ustunlar ▾");
+        var button = UiKit.Ghost(this, text);
+        button.Name = "RegistryColumns";
+        button.Height = 44;
+        button.Margin = new Thickness(0, 0, 8, 8);
+        button.VerticalAlignment = VerticalAlignment.Top;
+        Avalonia.Automation.AutomationProperties.SetName(button, T("Выбрать колонки списка закупок", "Сатып алуулар тизмесинин мамычаларын тандоо", "Choose the purchases list columns",
+            "Alış listesinin sütunlarını seç", "Xaridlar ro'yxati ustunlarini tanlash"));
+        var panel = new StackPanel { Spacing = 2, MinWidth = 220 };
+        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft, Content = new ScrollViewer { MaxHeight = 420, Content = panel } };
+        void Apply()
+        {
+            _visibleKey = "";
+            LayoutColumns();
+            RebuildList(true);
+        }
+        flyout.Opening += (_, _) =>
+        {
+            panel.Children.Clear();
+            var table = ColumnsTableKey;
+            foreach (var spec in Specs().Where(CanHideColumn))
+            {
+                var key = spec.Key;
+                var box = new CheckBox { Content = spec.Title, IsChecked = !OwnerColumnPrefs.IsHidden(table, key), MinHeight = 40 };
+                box.IsCheckedChanged += (_, _) =>
+                {
+                    OwnerColumnPrefs.SetHidden(table, key, box.IsChecked != true);
+                    Apply();
+                };
+                panel.Children.Add(box);
+            }
+            var all = UiKit.Ghost(this, T("Показать все", "Баарын көрсөтүү", "Show all", "Tümünü göster", "Hammasini ko'rsatish"));
+            all.Height = 40;
+            all.Margin = new Thickness(0, 6, 0, 0);
+            all.Click += (_, _) =>
+            {
+                OwnerColumnPrefs.Reset(table);
+                foreach (var box in panel.Children.OfType<CheckBox>())
+                    box.IsChecked = true;
+                Apply();
+            };
+            panel.Children.Add(all);
+        };
+        button.Flyout = flyout;
+        return button;
+    }
 
     private Control BuildDayToggle()
     {
