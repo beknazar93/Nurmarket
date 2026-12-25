@@ -17,7 +17,7 @@ public partial class WarehouseWindow
 
     private void InitProductsColumnsButton()
     {
-        if (ProductsViewTools is null || _productsColumnsButton is not null)
+        if (WarehouseFiltersRow is null || _productsColumnsButton is not null)
             return;
         var button = OwnerColumnsMenu.Create(this, "ProductsColumns",
             Tr.T("Выбрать колонки списка товаров", "Товарлар тизмесинин мамычаларын тандоо", "Choose the product list columns",
@@ -25,11 +25,12 @@ public partial class WarehouseWindow
             () => ProductsColumnsKey,
             HideableProductColumns,
             ApplyProductColumns);
-        button.Margin = new Thickness(8, 0, 0, 6);
+        button.Margin = new Thickness(0, 0, 0, 6);
         button.IsVisible = ViewTilesRadio.IsChecked != true;
         ViewListRadio.IsCheckedChanged += (_, _) => button.IsVisible = ViewTilesRadio.IsChecked != true;
         ViewTilesRadio.IsCheckedChanged += (_, _) => button.IsVisible = ViewTilesRadio.IsChecked != true;
-        ProductsViewTools.Children.Add(button);
+        // последним в ряду фильтров (WrapPanel): на узком окне переносится, а не налезает на «Список / Плитки»
+        WarehouseFiltersRow.Children.Add(button);
         _productsColumnsButton = button;
         ApplyProductColumns();
     }

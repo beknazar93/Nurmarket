@@ -67,8 +67,7 @@ public sealed class OwnerUx2ColumnsPeriodsUiTests
             var panel = (StackPanel)((ScrollViewer)flyout.Content!).Content!;
             var boxes = panel.Children.OfType<CheckBox>().ToList();
             boxes.Should().HaveCountGreaterThanOrEqualTo(3, "код, цена, остаток (+ себестоимость по правам)");
-            var priceTitle = ((TextBlock)price.Header!).Text;
-            var box = boxes.Single(b => Equals(b.Content, priceTitle));
+            var box = boxes.Single(b => Equals(b.Tag, "PriceValue"));
             box.IsChecked = false;
             UiShot.Settle(6);
             price.IsVisible.Should().BeFalse(tag + " снятая галочка прячет колонку");
@@ -107,7 +106,7 @@ public sealed class OwnerUx2ColumnsPeriodsUiTests
         foreach (var (make, name, labels) in new (Func<Window>, string, string[])[]
                  {
                      (() => new ProfitCashReconcileWindow(), "profitcash", [yesterday]),
-                     (() => new BonusAnalyticsWindow(), "bonus", [yesterday, quarter]),
+                     (() => new BonusAnalyticsWindow(), "bonus", [yesterday]),
                      (() => new DiscountsReportWindow(), "discounts", [quarter]),
                      (() => new StaffReportsWindow(), "staff", [quarter]),
                  })

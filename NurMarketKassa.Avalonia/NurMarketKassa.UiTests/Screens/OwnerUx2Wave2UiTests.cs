@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -176,7 +176,7 @@ public sealed class OwnerUx2Wave2UiTests : IDisposable
         try
         {
             var button = shell.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SectionHelpButton");
-            button.IsEffectivelyVisible.Should().BeTrue("«?» есть и в «Сводке» " + tag);
+            button.IsEffectivelyVisible.Should().Be(w >= 1280, "«?» в «Сводке» — только на широком окне (узкая шапка не сжимается) " + tag);
             shell.HelpKey.Should().Be("overview");
             var content = shell.BuildHelpContent();
             ((Panel)content).Children.OfType<TextBlock>().Select(t => t.Text ?? "").Should().Contain(t => t.Length > 40, "подсказка в несколько слов");
@@ -184,17 +184,27 @@ public sealed class OwnerUx2Wave2UiTests : IDisposable
             ((string)link.Content!).Should().Contain(Tr.T("Видеоурок", "Видеосабак", "Video lesson", "Video ders", "Video dars"), "у статьи «Сводки» есть анимация");
 
             // Подсказка открывается и помещается в окне.
-            var flyout = (Flyout)button.Flyout!;
-            flyout.ShowAt(button);
-            UiShot.Settle(6, 30);
-            var popupPanel = (Control)flyout.Content!;
-            popupPanel.Bounds.Width.Should().BeGreaterThan(100, tag).And.BeLessThanOrEqualTo(400, tag);
-            Save(shell, "help-overview-" + tag);
-            flyout.Hide();
+            if (w >= 1280)
+            {
+                var flyout = (Flyout)button.Flyout!;
+                flyout.ShowAt(button);
+                UiShot.Settle(6, 30);
+                var popupPanel = (Control)flyout.Content!;
+                popupPanel.Bounds.Width.Should().BeGreaterThan(100, tag).And.BeLessThanOrEqualTo(400, tag);
+                Save(shell, "help-overview-" + tag);
+                flyout.Hide();
+            }
 
             // Раздел со статьёй без анимации — «Инструкция с картинками»; переход по ссылке — «База знаний».
             Open(shell, "devices", () => new ShopDevicesWindow());
             shell.HelpKey.Should().Be("devices");
+            button.IsEffectivelyVisible.Should().BeTrue("в разделе «?» есть всегда " + tag);
+            var sectionFlyout = (Flyout)button.Flyout!;
+            sectionFlyout.ShowAt(button);
+            UiShot.Settle(6, 30);
+            ((Control)sectionFlyout.Content!).Bounds.Width.Should().BeGreaterThan(100, tag).And.BeLessThanOrEqualTo(400, tag);
+            Save(shell, "help-devices-" + tag);
+            sectionFlyout.Hide();
             ((Panel)shell.BuildHelpContent()).Children.OfType<Button>().Should().NotContain(b => b.Name == "SectionHelpLink", "у «Касс магазина» статьи нет — без ссылки");
             Open(shell, "timesheet", () => new StaffTimesheetWindow());
             shell.HelpKey.Should().Be("timesheet");

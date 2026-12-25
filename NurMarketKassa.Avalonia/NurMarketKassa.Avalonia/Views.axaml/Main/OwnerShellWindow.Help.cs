@@ -36,6 +36,7 @@ public partial class OwnerShellWindow
         button.Flyout = flyout;
         CaptionButtons.Children.Insert(0, button);
         _sectionHelpButton = button;
+        HookHelpResize();
         return button;
     }
 
@@ -50,7 +51,20 @@ public partial class OwnerShellWindow
         // В режиме касания — цель 44, как у «Обновить» рядом.
         var touch = NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Current(this).IsTouchMode;
         button.MinWidth = button.MinHeight = touch ? NurMarketKassa.AvaloniaHost.Services.ScreenProfile.TouchTarget : 0;
-        button.IsVisible = HelpKey is not null;
+        button.IsVisible = HelpVisible();
+    }
+
+    /// <summary>2026-12-25: в «Сводке» на узком окне (меньше 1280) «?» не показываем — шапка «Сводки» и так тесная (период, «Год назад», Советник),
+    /// лишняя кнопка сжимала заголовок; в разделах строка свободна — «?» есть всегда.</summary>
+    private bool HelpVisible() => HelpKey is not null && (_activeSection is not null || Bounds.Width >= 1280);
+
+    private void HookHelpResize()
+    {
+        SizeChanged += (_, _) =>
+        {
+            if (_sectionHelpButton is { } b)
+                b.IsVisible = HelpVisible();
+        };
     }
 
     /// <summary>Содержимое подсказки для текущего раздела (публичный — для проверок).</summary>

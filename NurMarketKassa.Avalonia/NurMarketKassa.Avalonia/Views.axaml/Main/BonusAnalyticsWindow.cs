@@ -63,10 +63,16 @@ public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh, IOwnerS
 
         // Шапка: период (сегменты + свои даты) слева, действия справа; узко — переносится (WrapPanel).
         var left = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        // 2026-12-25 (волна 2, п. 2): подпись дат — отдельным элементом ряда (переносится), а не в одной строке с сегментами:
+        // с «Вчера» на 1024 подпись налезала на «Excel»
         var segments = UiKit.WithPeriodLabel(UiKit.Segment(_periods), _periodLabel);
-        segments.Margin = new Thickness(0, 0, 12, 6);
+        if (segments is Panel pair)
+            pair.Children.Remove(_periodLabel);
+        segments.Margin = new Thickness(0, 0, 0, 6);
+        _periodLabel.Margin = new Thickness(10, 0, 12, 6);
         _customRow.Margin = new Thickness(0, 0, 12, 6);
         left.Children.Add(segments);
+        left.Children.Add(_periodLabel);
         left.Children.Add(_customRow);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _excel, _word, _csv, _refresh } };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 8) };
@@ -108,7 +114,8 @@ public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh, IOwnerS
         {
             "today" => (today, today),
             // 2026-12-25 (сравнение с UMAG, волна 2, п. 2): готовые «Вчера» / «3 месяца» — общий набор OwnerPeriodPresets
-            OwnerPeriodPresets.Yesterday or OwnerPeriodPresets.Quarter => OwnerPeriodPresets.Bounds(_period, today),
+            // «3 месяца» не добавлен: на 1024 ряд периодов (не переносится) налезал на «Excel / Word»; квартал — через «Свой период»
+            OwnerPeriodPresets.Yesterday => OwnerPeriodPresets.Bounds(_period, today),
             "week" => (PeriodRange.WeekFrom(today), today),
             "custom" => CustomRange(),
             _ => (PeriodRange.MonthFrom(today), today),
@@ -149,7 +156,6 @@ public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh, IOwnerS
         Add(OwnerPeriodPresets.Yesterday, OwnerPeriodPresets.Label(OwnerPeriodPresets.Yesterday)); // 2026-12-25 (волна 2, п. 2)
         Add("week", Tr.T("7 дней", "7 күн", "7 days", "7 gün", "7 kun"));
         Add("month", Tr.T("Этот месяц", "Бул ай", "This month", "Bu ay", "Shu oy"));
-        Add(OwnerPeriodPresets.Quarter, OwnerPeriodPresets.Label(OwnerPeriodPresets.Quarter));
         Add("custom", Tr.T("Свой период", "Өз мезгилим", "Custom period", "Özel dönem", "O'z davrim"));
         _customRow.IsVisible = _period == "custom";
         var (f, t) = Range();

@@ -35,7 +35,7 @@ public static class OwnerColumnsMenu
             var table = tableKey();
             foreach (var (key, title) in columns())
             {
-                var box = new CheckBox { Content = title, IsChecked = !OwnerColumnPrefs.IsHidden(table, key), MinHeight = 40 }; // галочка в списке — плотнее кнопки
+                var box = new CheckBox { Content = title, Tag = key, IsChecked = !OwnerColumnPrefs.IsHidden(table, key), MinHeight = 40 }; // галочка в списке — плотнее кнопки
                 box.IsCheckedChanged += (_, _) =>
                 {
                     OwnerColumnPrefs.SetHidden(table, key, box.IsChecked != true);

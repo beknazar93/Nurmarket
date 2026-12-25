@@ -900,9 +900,7 @@
                         </WrapPanel>
                         <!-- Вид списка. Таблица отвечает на вопрос «сколько и почём» — цифры в колонках сравнивать удобнее;
                              плитки отвечают на «что это» — товар узнают по фотографии. -->
-                        <!-- 2026-12-25 (волна 2, п. 2): рядом с видом списка — «Колонки ▾» (кнопка добавляется в коде, WarehouseWindow.Columns.cs). -->
-                        <StackPanel Grid.Column="1" x:Name="ProductsViewTools" Orientation="Horizontal" VerticalAlignment="Top">
-                        <Border Classes="sec-segment" VerticalAlignment="Top" Margin="12,0,0,6">
+                        <Border Grid.Column="1" Classes="sec-segment" VerticalAlignment="Top" Margin="12,0,0,6">
                             <StackPanel Orientation="Horizontal" Spacing="2">
                                 <RadioButton x:Name="ViewListRadio" GroupName="WarehouseViewMode" Classes="sec-seg" IsChecked="True"
                                              Content="{DynamicResource warehouse.viewList}" Click="WarehouseViewMode_Changed"/>
@@ -910,7 +908,6 @@
                                              Content="{DynamicResource warehouse.viewTiles}" Click="WarehouseViewMode_Changed"/>
                             </StackPanel>
                         </Border>
-                        </StackPanel>
                         </Grid>
                         <!-- 2026-11-22 (возвращено по просьбе владельца): панель массовых действий — видна, пока отмечены товары (галочки в строках, плитках и «выбрать все» в шапке);
                              стоит на месте строки фильтров (та на это время прозрачна — высота не прыгает). Логика — WarehouseWindow.BulkBar.cs. -->
