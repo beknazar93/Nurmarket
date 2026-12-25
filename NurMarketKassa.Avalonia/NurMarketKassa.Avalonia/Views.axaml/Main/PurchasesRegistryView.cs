@@ -429,6 +429,9 @@ internal sealed class PurchasesRegistryView : UserControl
 
     private (DateTime? From, DateTime? To) PeriodBounds() => _period switch
     {
+        // 2026-12-25 (сравнение с UMAG, п. 1): готовые «Сегодня» и «Вчера» — раньше только через «Даты…» (4–5 нажатий)
+        "today" => (PeriodRange.Today(), PeriodRange.Today()),
+        "yesterday" => (PeriodRange.Today().AddDays(-1), PeriodRange.Today().AddDays(-1)),
         "week" => (PeriodRange.WeekFrom(PeriodRange.Today()), null),
         "month" => (PeriodRange.Today().AddDays(-29), null),
         "quarter" => (PeriodRange.Today().AddDays(-89), null),
@@ -759,6 +762,7 @@ internal sealed class PurchasesRegistryView : UserControl
         _periodSeg.Children.Clear();
         foreach (var (key, text) in new[]
                  {
+                     ("today", T("Сегодня", "Бүгүн", "Today", "Bugün", "Bugun")), ("yesterday", T("Вчера", "Кечээ", "Yesterday", "Dün", "Kecha")),
                      ("week", T("Неделя", "Апта", "Week", "Hafta", "Hafta")), ("month", T("Месяц", "Ай", "Month", "Ay", "Oy")),
                      ("quarter", T("3 месяца", "3 ай", "3 months", "3 ay", "3 oy")), ("all", T("Всё", "Баары", "All", "Tümü", "Barchasi")),
                      ("custom", T("Даты…", "Күндөр…", "Dates…", "Tarihler…", "Sanalar…")),
