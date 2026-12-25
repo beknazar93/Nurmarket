@@ -13,7 +13,7 @@ namespace NurMarketKassa.Services;
 /// </summary>
 public sealed partial class SyncService
 {
-    /// <summary>Handled=false — чек идёт старым путём (быстрый выключен, чек ему не подходит или
+    /// <summary>Handled=false — чек идёт старым путём (его уже начал старый путь, чек быстрому не подходит или
     /// сервер отказал по существу 4xx — значит, продажи с этим ключом нет). Ошибки связи и 5xx
     /// пробрасываются как есть: SyncBatchAsync оставит чек в очереди, следующий цикл пошлёт тот же ключ.</summary>
     private async Task<(bool Handled, string? SaleId)> TryQuickReplayAsync(OfflineSaleEntry entry, CancellationToken ct)
@@ -25,13 +25,9 @@ public sealed partial class SyncService
             || !string.IsNullOrWhiteSpace(entry.SyncCartId))
             return (false, null);
 
-        // Если чек уже уходил этим адресом (ответ мог потеряться), дослать его можно только им же —
-        // даже при выключенном в настройках быстром пути.
-        // 2026-11-01 (приёмка Ф-6, К2-07): чек старше суток старый путь провёл бы без даты продажи (сегодняшним числом), поэтому для него быстрый путь (с sold_at)
-        // используется и при выключенной настройке; на проверку уходят только чеки, которые сервер реально отклонил.
-        if (!entry.QuickCheckoutAttempted && !UserPreferences.Instance.QuickCheckoutEnabled
-            && DateTimeOffset.Now - entry.CreatedAt <= DatelessReplayMaxAge)
-            return (false, null);
+        // 2026-12-25 (ответ сервера #0024a): настройка «быстрая оплата» (UserPreferences.QuickCheckoutEnabled) — для оплаты в кассе, досылку она больше не выключает.
+        // Старый путь теряет дату продажи (sold_at) и смену, а чек «в минус по PIN» (negative_sale_pin) он не проведёт вовсе. Чек с отметками старого пути
+        // (корзина/отправка, проверка выше) по-прежнему быстрым путём не идёт.
 
         if (_sales is not IPosQuickCheckoutApi quickApi)
             return (false, null);

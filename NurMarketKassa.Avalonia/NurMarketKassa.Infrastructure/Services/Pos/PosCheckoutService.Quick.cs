@@ -69,6 +69,7 @@ public sealed partial class PosCheckoutService
         try
         {
             if (!UserPreferences.Instance.QuickCheckoutEnabled || OfflineModeHelper.SellLocally || _salesApi is not IPosQuickCheckoutApi
+                || _quickBlockedByLegacyUnknown // 2026-12-25: после неясного старого пути повтор только старым путём
                 || !_cart.HasCart || _cart.LineCount == 0)
                 return false;
             var shiftId = PosApp.ActiveShiftId;
@@ -137,6 +138,7 @@ public sealed partial class PosCheckoutService
         _quickCarcassFallbackNote = null; // 2026-12-19: тост «туша не найдена» — только для этой оплаты
         if (!UserPreferences.Instance.QuickCheckoutEnabled
             || OfflineModeHelper.SellLocally
+            || _quickBlockedByLegacyUnknown // 2026-12-25 (ответ сервера #0024a): исход прошлой попытки старым путём неизвестен — повтор только старым путём (см. ResolveUnknownCheckoutAsync)
             || _salesApi is not IPosQuickCheckoutApi quickApi
             || !_cart.HasCart
             || _cart.LineCount == 0)

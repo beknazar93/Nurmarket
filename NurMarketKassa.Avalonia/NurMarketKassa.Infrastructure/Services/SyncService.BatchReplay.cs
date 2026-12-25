@@ -50,8 +50,7 @@ public sealed partial class SyncService
             // Уже уходил одиночной быстрой досылкой — только ей же (тем же ключом), см. TryQuickReplayAsync.
             if (entry.QuickCheckoutAttempted && !entry.BatchCheckoutAttempted)
                 continue;
-            if (!entry.BatchCheckoutAttempted && !UserPreferences.Instance.QuickCheckoutEnabled)
-                continue;
+            // 2026-12-25 (ответ сервера #0024a): настройка «быстрая оплата» пакет не выключает — она для оплаты в кассе (см. TryQuickReplayAsync).
             var body = BuildQuickReplayBody(entry);
             if (body == null)
                 continue;

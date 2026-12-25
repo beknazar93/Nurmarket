@@ -521,13 +521,14 @@ public sealed class CouponQueueReplayTests : IDisposable
     [Fact]
     public async Task OldPathGuard_CouponReceipt_TextIsNeutral_AndKnowsAboutBatch()
     {
-        var prefs = UserPreferences.Instance;
-        var oldQuick = prefs.QuickCheckoutEnabled;
-        prefs.QuickCheckoutEnabled = false; // быстрый путь выключен — чек сразу доходит до защиты старого пути
         try
         {
             var fresh = QueueCouponReceipt(NewName("coupon-guard-new"));
             var sentByBatch = QueueCouponReceipt(NewName("coupon-guard-batch"), batchAttempted: true);
+            // 2026-12-25 (ответ сервера #0024a): настройка «быстрая оплата» досылку больше не выключает — до защиты старого пути чек доводит корзина старого пути
+            // (checkout не уходил): такой чек быстрый путь и пакет не берут.
+            OfflinePendingSalesStore.Update(fresh, e => e.SyncCartId = Guid.NewGuid().ToString());
+            OfflinePendingSalesStore.Update(sentByBatch, e => e.SyncCartId = Guid.NewGuid().ToString());
             typeof(SyncService).GetField("_batchMissing", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, true);
             await ReplayAsync();
 
@@ -542,7 +543,6 @@ public sealed class CouponQueueReplayTests : IDisposable
         finally
         {
             ResetBatchMissing();
-            prefs.QuickCheckoutEnabled = oldQuick;
         }
     }
 

@@ -337,6 +337,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         // идемпотентности). Если ответ потерялся, запись очереди несёт эту корзину и отметку
         // отправки — досылка сперва спросит сервер о её статусе и второй продажи не создаст.
         _legacyCheckoutPostedCartId = null;
+        _quickBlockedByLegacyUnknown = false; // 2026-12-25: запрет быстрого пути — только на ту оплату, где его выставила сверка
         _quickKeyAbandonedOn500 = null;
         // 2026-10-27 (ревью денег, К-1/К-2): жетон этого чека — по нему сверка отличает «тот же чек» от другого покупателя с тем же составом.
         _checkoutToken = CartJsonHelper.ReadCheckToken(fallbackCartJson);
@@ -1239,6 +1240,10 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
     private UnknownCheckout? _unknownCheckout;
     private bool _unknownLoaded;
 
+    /// <summary>2026-12-25 (ответ сервера #0024a): исход прошлой попытки старым путём по этому чеку так и не узнали (<see cref="UnknownCheckoutGiveUp"/>), повтор разрешён —
+    /// но только старым путём: старый путь ключ идемпотентности в продаже не хранит, и быстрый путь с новым ключом создал бы вторую продажу. Только на эту оплату.</summary>
+    private bool _quickBlockedByLegacyUnknown;
+
     /// <summary>2026-12-17: <c>data.last_shift</c> отказа shift_closed от быстрого пути — после него касса идёт старым путём, а тот отказывает так же; данные не должны потеряться.
     /// Сбрасывается в начале каждой попытки быстрой оплаты, используется только при отказе «смена закрыта» (<see cref="FailedFor"/>).</summary>
     private LastShiftInfo? _quickShiftRefusal;
@@ -1280,8 +1285,10 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
 
     /// <summary>Сколько после неудачи сервер ещё может «дорабатывать» запрос: пока не прошло, статус «открыта» — не доказательство.
     /// 2026-10-27 (ревью денег, К-3): было 30 с, а HTTP-таймаут запроса checkout 55 с и сервер за Cloudflare отвечает до ~100 с — на 31-й секунде
-    /// повтор уходил, пока первый ещё проводился (две продажи). Теперь таймаут запроса 55 с + 15 с.</summary>
-    internal static readonly TimeSpan UnknownCheckoutSettle = TimeSpan.FromSeconds(70);
+    /// повтор уходил, пока первый ещё проводился (две продажи). Теперь таймаут запроса 55 с + 15 с.
+    /// 2026-12-25 (ответ сервера #0024a): 70 с мало — запрос за Cloudflare живёт до ~100 с, а повтор после снятия записи шёл быстрым путём с новым ключом (вторая продажа).
+    /// Срок — как у досылки очереди (<see cref="SyncService.LegacyCheckoutSettleTime"/>, 3 мин).</summary>
+    internal static readonly TimeSpan UnknownCheckoutSettle = SyncService.LegacyCheckoutSettleTime;
 
     /// <summary>Сколько держим повтор, пока статус прошлой попытки вообще не удаётся узнать (нет связи со сверкой).</summary>
     internal static readonly TimeSpan UnknownCheckoutGiveUp = TimeSpan.FromMinutes(5);
@@ -1362,6 +1369,9 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             ? string.Equals(unknown.CheckToken, _checkoutToken, StringComparison.Ordinal)
             : null;
         var sameCheck = sameToken ?? (sameComposition && age <= UnknownCheckoutSameWindow);
+        // 2026-12-25 (ответ сервера #0024a): неясная попытка старым путём висит на ЭТОЙ серверной корзине — держим повтор, даже если чек «другой» по жетону/составу
+        // (кассир добавил товар в тот же чек без жетона): быстрый путь провёл бы старые позиции второй раз.
+        var holdCart = sameCheck || (!string.IsNullOrWhiteSpace(_cart.CartId) && string.Equals(unknown.CartId, _cart.CartId, StringComparison.OrdinalIgnoreCase));
         var oldProducts = unknown.Lines.Select(LinePartProduct).ToHashSet(StringComparer.Ordinal);
         var overlap = CartLineParts(cartJson).Any(p => oldProducts.Contains(LinePartProduct(p)));
         var samePayment = string.Equals(unknown.Method, request.PaymentMethod ?? "", StringComparison.OrdinalIgnoreCase)
@@ -1448,7 +1458,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
 
             case CartSaleSessionHelper.CartCheckoutState.Open or CartSaleSessionHelper.CartCheckoutState.Missing:
                 // Держим повтор только для ТОГО ЖЕ чека: другой чек (кассир ушёл дальше) не должен ждать из-за старой неясности.
-                if (sameCheck && age < UnknownCheckoutSettle)
+                if (holdCart && age < UnknownCheckoutSettle)
                 {
                     PosLogger.Log($"PAY: прошлая попытка ({unknown.Method}, корзина {unknown.CartId}) {ageText} с назад, статус {state} — ждём, повтор не пускаем.", "PAYMENT");
                     return PosCheckoutResult.Failed(Tr.T(
@@ -1459,7 +1469,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                         $"Bu chekning oldingi to'lov urinishi hali tekshirilmoqda ({ageText} s oldin). Biroz kutib «To'lash» tugmasini yana bosing — chek ikki marta o'tkazilmaydi."));
                 }
 
-                if (!sameCheck && age < UnknownCheckoutSettle)
+                if (!holdCart && age < UnknownCheckoutSettle)
                 {
                     // Другой чек: не ждёт, а запись остаётся — если прошлая попытка ещё дойдёт, следующая оплата скажет кассиру.
                     PosLogger.Log($"PAY: прошлая попытка ({unknown.Method}, корзина {unknown.CartId}) ещё может дойти ({ageText} с), но чек другой — оплата продолжается, запись оставлена.", "PAYMENT");
@@ -1471,7 +1481,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 return null;
 
             default:
-                if (sameCheck && age < UnknownCheckoutGiveUp)
+                if (holdCart && age < UnknownCheckoutGiveUp)
                 {
                     PosLogger.Log($"PAY: статус прошлой попытки ({unknown.Method}, корзина {unknown.CartId}) узнать не удалось ({ageText} с) — повтор не пускаем.", "PAYMENT");
                     return PosCheckoutResult.Failed(Tr.T(
@@ -1482,14 +1492,21 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                         "Bu chekning oldingi to'lovi o'tgan-o'tmaganini tekshirib bo'lmadi. Aloqani va «Sotuvlar» bo'limini tekshirib, takrorlang — aks holda ikki marta sotilishi mumkin."));
                 }
 
-                if (!sameCheck && age < UnknownCheckoutGiveUp)
+                if (!holdCart && age < UnknownCheckoutGiveUp)
                 {
                     PosLogger.Log($"PAY: статус прошлой попытки ({unknown.Method}, корзина {unknown.CartId}) узнать не удалось ({ageText} с), чек другой — оплата продолжается, запись оставлена.", "PAYMENT");
                     return null;
                 }
 
                 ClearUnknown();
-                PosLogger.Log($"PAY: статус прошлой попытки ({unknown.Method}, корзина {unknown.CartId}) не удалось узнать за {ageText} с — повтор разрешён, возможен дубль.", "WARNING");
+                if (holdCart)
+                {
+                    // 2026-12-25 (ответ сервера #0024a): после неясного исхода старого пути повтор — только старым путём. Быстрый путь в этой оплате не идёт,
+                    // а если и старый путь не дождётся сервера, запись очереди несёт прежнюю корзину: досылка сначала сверит её статус (оплачена → повтора нет).
+                    _quickBlockedByLegacyUnknown = true;
+                    _legacyCheckoutPostedCartId = unknown.CartId;
+                }
+                PosLogger.Log($"PAY: статус прошлой попытки ({unknown.Method}, корзина {unknown.CartId}) не удалось узнать за {ageText} с — повтор разрешён{(holdCart ? " только старым путём" : "")}, возможен дубль.", "WARNING");
                 return null;
         }
     }
