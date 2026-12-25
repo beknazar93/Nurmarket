@@ -148,7 +148,7 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
             bool? twoRows = null;
             tools.SizeChanged += (_, e) =>
             {
-                var two = e.NewSize.Width < 1060;
+                var two = e.NewSize.Width < 1200; // 2026-12-25: было 1060 — у периода стало 6 сегментов («Вчера», «3 месяца»), поиску в одной строке не хватало места
                 if (twoRows == two)
                     return;
                 twoRows = two;
@@ -175,8 +175,10 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
         _periods.Children.Clear();
         foreach (var (key, text) in new[]
                  {
-                     ("today", T("Сегодня", "Бүгүн", "Today", "Bugün", "Bugun")), ("week", T("Неделя", "Апта", "Week", "Hafta", "Hafta")),
-                     ("month", T("Месяц", "Ай", "Month", "Ay", "Oy")), ("all", T("Всё время", "Бардык убакыт", "All time", "Tüm zamanlar", "Butun davr")),
+                     // 2026-12-25 (сравнение с UMAG, п. 1): + «Вчера» и «3 месяца» — один набор периодов с «Приходами» и «Продажами»
+                     ("today", T("Сегодня", "Бүгүн", "Today", "Bugün", "Bugun")), ("yesterday", T("Вчера", "Кечээ", "Yesterday", "Dün", "Kecha")),
+                     ("week", T("Неделя", "Апта", "Week", "Hafta", "Hafta")), ("month", T("Месяц", "Ай", "Month", "Ay", "Oy")),
+                     ("quarter", T("3 месяца", "3 ай", "3 months", "3 ay", "3 oy")), ("all", T("Всё время", "Бардык убакыт", "All time", "Tüm zamanlar", "Butun davr")),
                  })
         {
             var chip = UiKit.Seg(text, key == _period); // 2026-10-20, этап О9б: сегмент вместо отдельного чипа
@@ -188,7 +190,7 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
             };
             _periods.Children.Add(chip);
         }
-        _periodLabel.Text = PeriodFrom() is { } from ? PeriodRange.Label(from, ServerClock.Today) : ""; // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
+        _periodLabel.Text = PeriodFrom() is { } from ? PeriodRange.Label(from, PeriodTo()) : ""; // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
     }
 
     // 2026-10-20, проверка фильтров: общие правила периода (PeriodRange) и подпись дат рядом с сегментами.
@@ -198,10 +200,15 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
     private DateTime? PeriodFrom() => _period switch
     {
         "today" => ServerClock.Today,
+        "yesterday" => ServerClock.Today.AddDays(-1),
         "week" => PeriodRange.WeekFrom(ServerClock.Today),
         "month" => PeriodRange.MonthFrom(ServerClock.Today),
+        "quarter" => ServerClock.Today.AddDays(-89), // 2026-12-25: «3 месяца» — 90 дней включая сегодня, как в «Приходах»
         _ => (DateTime?)null,
     };
+
+    /// <summary>2026-12-25: конец периода — сегодня, у «Вчера» — вчера (по часам сервера).</summary>
+    private DateTime PeriodTo() => _period == "yesterday" ? ServerClock.Today.AddDays(-1) : ServerClock.Today;
 
     private async Task LoadAsync()
     {
@@ -211,7 +218,7 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
         if (from is { } f)
         {
             query["date_from"] = f.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            query["date_to"] = ServerClock.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
+            query["date_to"] = PeriodTo().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
         }
         if ((_search.Text ?? "").Trim() is { Length: > 0 } search)
             query["search"] = search;
