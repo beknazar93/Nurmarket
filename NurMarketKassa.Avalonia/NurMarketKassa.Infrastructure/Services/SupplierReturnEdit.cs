@@ -27,6 +27,9 @@ public sealed record SupplierReturnEditLine(string Id, string ProductId, string 
 {
     public double Total => ReturnLineMath.LineTotal(Qty, Price, 0); // 2026-11-11: скидку строки сервер не хранит
 
+    /// <summary>2026-12-26 (аудит владельца): сумма строки в decimal — для итогов окна и сравнения «было/стало».</summary>
+    public decimal TotalMoney => ReturnLineMath.LineTotalMoney(Qty, Price, 0);
+
     /// <summary>Штучная единица — количество только целое.</summary>
     public bool IsPiece => Unit.Trim().ToLowerInvariant() is "" or "шт" or "шт." or "даана" or "pcs" or "adet" or "dona";
 }
@@ -62,6 +65,10 @@ public static class SupplierReturnEdit
     }
 
     public static double Total(IEnumerable<SupplierReturnEditLine> lines) => ReturnLineMath.Total(lines.Select(l => (l.Qty, l.Price, 0d))); // 2026-11-11: без скидки строки
+
+    /// <summary>2026-12-26 (аудит владельца): итог возврата в decimal — для окна правки и предпросмотра (сравнение «было/стало» точное, без допуска 0,004).
+    /// На сервер уходят те же количество и цена строк (BuildPatchBody не менялся).</summary>
+    public static decimal TotalMoney(IEnumerable<SupplierReturnEditLine> lines) => ReturnLineMath.TotalMoney(lines.Select(l => (l.Qty, l.Price, 0d)));
 
     /// <summary>Число из поля ввода (запятая или точка); пусто/мусор — null.</summary>
     public static double? ParseNumber(string? text) =>
@@ -235,8 +242,8 @@ public static class SupplierReturnEdit
             result.Add(Tr.T("Склад: ", "Кампа: ", "Stock: ", "Stok: ", "Ombor: ") + s);
         if (stock.Count > Max)
             result.Add(Tr.T($"Склад: и ещё {stock.Count - Max} строк(и)", $"Кампа: дагы {stock.Count - Max} сап", $"Stock: and {stock.Count - Max} more line(s)", $"Stok: ve {stock.Count - Max} satır daha", $"Ombor: yana {stock.Count - Max} qator"));
-        var oldTotal = Total(original);
-        var newTotal = Total(edited);
+        var oldTotal = TotalMoney(original); // 2026-12-26 (аудит владельца): деньги — decimal, разница точная
+        var newTotal = TotalMoney(edited);
         var diff = newTotal - oldTotal;
         var oldComp = (compensation ?? "").Trim().ToLowerInvariant();
         var newComp = (newCompensation ?? compensation ?? "").Trim().ToLowerInvariant();
@@ -258,7 +265,7 @@ public static class SupplierReturnEdit
                 _ => Tr.T("Проведётся новое: только со склада, деньги и долг не затрагиваются", "Жаңысы өткөрүлөт: кампадан гана, акча жана карыз өзгөрбөйт", "Posted anew: from stock only, money and debt are not affected", "Yenisi işlenir: yalnızca stoktan, para ve borç etkilenmez", "Yangisi o'tkaziladi: faqat ombordan, pul va qarz o'zgarmaydi"),
             });
         }
-        else if (Math.Abs(diff) > 0.004)
+        else if (diff != 0m)
         {
             var d = MoneyText.Som(Math.Abs(diff));
             var less = diff < 0;
