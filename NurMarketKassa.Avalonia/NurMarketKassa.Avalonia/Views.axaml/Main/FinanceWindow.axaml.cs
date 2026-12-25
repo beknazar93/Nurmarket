@@ -110,6 +110,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             foreach (var tip in new Control?[] { NetProfitLabel, MarginPercentText, NetProfitText, NonCashBreakdownText, FinLanNote })
                 if (tip != null)
                     NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.TapShowsTip(tip);
+            QuarterPill.Content = Tr.T("3 месяца", "3 ай", "3 months", "3 ay", "3 oy"); // 2026-12-25: готовый период «3 месяца»
             AddEmptyHints(); // 2026-10-18, доводка О4: пустые «Возвраты» и «История» — с подсказкой (FinanceWindow.Merged.cs)
             // 2026-11-21 (жалоба владельца): чек из списка открывается явно — двойной щелчок или кнопка «›»; одно нажатие только выделяет строку.
             SalesGrid.Columns.Add(ReceiptRowOpen.CreateColumn(OpenReceiptFromRow));

@@ -1453,6 +1453,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 // включая сегодня (было — с понедельника), «Месяц» — с 1-го числа.
                 case "Week": from = PeriodRange.WeekFrom(today); to = today; break;
                 case "Month": from = PeriodRange.MonthFrom(today); to = today; break;
+                case "Quarter": from = today.AddDays(-89); to = today; break; // 2026-12-25: «3 месяца» — 90 дней включая сегодня, как в «Приходах»
                 default: from = to = today; break;
             }
 

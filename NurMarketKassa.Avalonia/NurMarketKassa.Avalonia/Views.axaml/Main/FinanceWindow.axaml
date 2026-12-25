@@ -436,6 +436,8 @@
                             <RadioButton Content="{DynamicResource sales.yesterday}" Classes="sec-seg" Tag="Yesterday" GroupName="QuickDate" Click="QuickDate_Click" />
                             <RadioButton Content="{DynamicResource common.week}" Classes="sec-seg" Tag="Week" GroupName="QuickDate" Click="QuickDate_Click" />
                             <RadioButton Content="{DynamicResource common.month}" Classes="sec-seg" Tag="Month" GroupName="QuickDate" Click="QuickDate_Click" />
+                            <!-- 2026-12-25 (сравнение с UMAG, п. 1): «3 месяца» одним нажатием (раньше — два поля дат и листать календарь); надпись на 5 языках — в конструкторе -->
+                            <RadioButton x:Name="QuarterPill" Classes="sec-seg" Tag="Quarter" GroupName="QuickDate" Click="QuickDate_Click" />
                             <RadioButton x:Name="CustomDatePill" Content="{DynamicResource sales.customDate}" Classes="sec-seg" Tag="Custom" GroupName="QuickDate" Click="QuickDate_Click" />
                         </StackPanel>
                         </Border>
