@@ -25,6 +25,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
     {
         private SaleFilterBar _filterBar;
         private Button _filtersToggle;
+        private Button _daysButton; // 2026-12-25: «По дням ▾» — итоги по дням показанных чеков
         private SaleProductQuery _searchProductQuery;
         private string _searchProductText;
 
@@ -141,6 +142,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
             row.Children.Add(search);
             row.Children.Add(_filtersToggle);
             _filtersToggle.VerticalAlignment = VerticalAlignment.Center;
+            _daysButton ??= CreateDaysButton();
+            (_daysButton.Parent as Panel)?.Children.Remove(_daysButton);
+            row.Children.Add(_daysButton);
             var stack = new StackPanel { Margin = search.Margin, HorizontalAlignment = HorizontalAlignment.Stretch };
             search.Margin = new Thickness(0);
             stack.Children.Add(row);
@@ -214,6 +218,64 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     (IEnumerable<string>)new[] { p.Barcode, p.Article, p.ProductCode, p.AlternateBarcodesRaw })));
             }
             return _searchProductQuery?.MatchesText(s.ItemsSummary) == true;
+        }
+
+        /// <summary>2026-12-25 (сравнение с UMAG, п. 1: «итоги по дням»): «По дням ▾» — по каждому дню периода число чеков и их сумма
+        /// по текущему поиску и фильтрам (то, что видно в таблице), внизу — всего. Раньше итог дня — только переключая период на этот день.</summary>
+        private Button CreateDaysButton()
+        {
+            var text = Tr.T("▾ По дням", "▾ Күндөр боюнча", "▾ By day", "▾ Günlere göre", "▾ Kunlar bo'yicha");
+            var b = new Button { Content = text, Height = 44, Padding = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
+            b.Classes.Add("sec-outline");
+            b.Name = "SalesDayTotals";
+            Avalonia.Automation.AutomationProperties.SetName(b, Tr.T("Итоги чеков по дням", "Чектердин күндүк жыйынтыгы", "Receipt totals by day", "Günlük fiş toplamları", "Cheklarning kunlik jamlari"));
+            var host = new StackPanel { Spacing = 0, MinWidth = 320 };
+            var flyout = new Flyout { Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft, Content = new ScrollViewer { MaxHeight = 440, Content = host } };
+            flyout.Opening += (_, _) => FillDayTotals(host);
+            b.Flyout = flyout;
+            return b;
+        }
+
+        internal static IReadOnlyList<(DateTime Day, int Count, decimal Sum)> DayTotals(IEnumerable<SaleItem> shown) =>
+            shown.GroupBy(s => s.CreatedAt.Date).OrderByDescending(g => g.Key)
+                .Select(g => (g.Key, g.Count(), g.Sum(s => s.TotalAmount))).ToList();
+
+        private void FillDayTotals(StackPanel host)
+        {
+            host.Children.Clear();
+            var days = DayTotals(SalesView.Cast<object>().OfType<SaleItem>());
+            Control Row(string date, string count, string sum, bool bold)
+            {
+                var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 4) };
+                TextBlock Cell(string t, int col, HorizontalAlignment align)
+                {
+                    var tb = new TextBlock { Text = t, HorizontalAlignment = align, Margin = new Thickness(col == 0 ? 0 : 16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                    if (bold)
+                        tb.FontWeight = Avalonia.Media.FontWeight.SemiBold;
+                    Grid.SetColumn(tb, col);
+                    return tb;
+                }
+                g.Children.Add(Cell(date, 0, HorizontalAlignment.Left));
+                g.Children.Add(Cell(count, 1, HorizontalAlignment.Right));
+                g.Children.Add(Cell(sum, 2, HorizontalAlignment.Right));
+                return g;
+            }
+            string Checks(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (days.Count == 0)
+            {
+                host.Children.Add(new TextBlock { Text = Tr.T("Чеков за период нет.", "Мезгилде чек жок.", "No receipts for the period.", "Bu dönemde fiş yok.", "Davrda cheklar yo'q."), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+                return;
+            }
+            host.Children.Add(Row(Tr.T("День", "Күн", "Day", "Gün", "Kun"), Tr.T("Чеков", "Чек саны", "Receipts", "Fiş", "Cheklar"), Tr.T("Сумма", "Сумма", "Amount", "Tutar", "Summa"), true));
+            var today = ServerClock.Today;
+            foreach (var (day, count, sum) in days)
+            {
+                var label = (day == today ? Tr.T("Сегодня, ", "Бүгүн, ", "Today, ", "Bugün, ", "Bugun, ") : day == today.AddDays(-1) ? Tr.T("Вчера, ", "Кечээ, ", "Yesterday, ", "Dün, ", "Kecha, ") : "")
+                    + day.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
+                host.Children.Add(Row(label, Checks(count), MoneyText.SomOf(sum), false));
+            }
+            host.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 4), Background = this.FindResource("BrushBorder") as Avalonia.Media.IBrush });
+            host.Children.Add(Row(Tr.T("Всего", "Бардыгы", "Total", "Toplam", "Jami"), Checks(days.Sum(d => d.Count)), MoneyText.SomOf(days.Sum(d => d.Sum)), true));
         }
 
         /// <summary>«Найдено N из M» в панели фильтров.</summary>
