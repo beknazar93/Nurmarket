@@ -242,24 +242,39 @@ public static class ServerStock
     private static string _policiesAccount = "";
     private static DateTime _policiesAt = DateTime.MinValue;
     private static int _policiesBusy;
+    // 2026-12-25 (аудит кассы №17, п. 1): для какого аккаунта уже пробовали взять настройки с диска (как ServerCapabilities._diskTriedFor).
+    private static string? _policiesDiskTriedFor;
+    // 2026-12-25 (аудит кассы №17, п. 4): settings/stock/ ответил 403 (роли кассира чтение закрыто) — для этого аккаунта настройка PIN считается известной:
+    // последние сохранённые или «выключено», а не «неизвестно навсегда». Журнал — один раз на аккаунт.
+    private static string? _policiesForbiddenFor;
 
     /// <summary>Настройки склада из памяти — только если у компании есть признак политики и настройки уже получены (иначе null = «как раньше»).</summary>
-    public static StockPolicies? CachedPolicies =>
-        (ServerCapabilities.Has(ServerCapabilities.ExpiredSalePolicy) || ServerCapabilities.Has(ServerCapabilities.Reservations))
-        && _policiesAccount == ServerCapabilities.AccountKey() ? _policies : null;
+    public static StockPolicies? CachedPolicies
+    {
+        get
+        {
+            TryLoadPoliciesFromDisk(); // 2026-12-25 (аудит кассы №17, п. 1): после перезапуска без связи — последние известные настройки этого аккаунта
+            return (ServerCapabilities.Has(ServerCapabilities.ExpiredSalePolicy) || ServerCapabilities.Has(ServerCapabilities.Reservations))
+                   && _policiesAccount == ServerCapabilities.AccountKey() ? _policies : null;
+        }
+    }
 
     /// <summary>2026-12-23 (выкатка сервера 24.12): у компании включены туши «общий вес» (settings/stock/ carcasses_shared = true, настройки уже прочитаны для этого аккаунта).
     /// Не зависит от признаков политик: настройки читаются и при модуле туш (ServerCarcasses). Не прочитаны / старый сервер — false (как раньше).</summary>
-    public static bool CarcassesSharedKnownOn => _policiesAccount == ServerCapabilities.AccountKey() && _policies is { CarcassesShared: true };
+    public static bool CarcassesSharedKnownOn => TryLoadPoliciesFromDisk() && _policiesAccount == ServerCapabilities.AccountKey() && _policies is { CarcassesShared: true };
 
     /// <summary>2026-12-25 (ответ бэкенда #0019a): магазин требует PIN владельца/админа на продажу кассиром в минус (settings/stock/ negative_sale_pin = true, настройки прочитаны
     /// для этого аккаунта). Как <see cref="CarcassesSharedKnownOn"/>: не зависит от признаков политик. Не прочитаны / старый сервер / поля нет — false (как раньше).</summary>
-    public static bool NegativeSalePinKnownOn => _policiesAccount == ServerCapabilities.AccountKey() && _policies is { NegativeSalePin: true };
+    public static bool NegativeSalePinKnownOn => TryLoadPoliciesFromDisk() && _policiesAccount == ServerCapabilities.AccountKey() && _policies is { NegativeSalePin: true };
 
     /// <summary>2026-12-25 (аудит кассы №16, п. 5): признак negative_sale_pin у сервера есть, а settings/stock/ для этого аккаунта ещё не прочитаны (запуск, смена аккаунта, сбой чтения) —
     /// неизвестно, требует ли магазин PIN. Признака нет — false (как раньше).</summary>
+    // 2026-12-25 (аудит кассы №17, п. 1, 4): последние прочитанные настройки хранятся на диске по аккаунту — «неизвестно» только при самом первом запуске;
+    // 403 на settings/stock/ — «известно» (сохранённые или выключено).
     public static bool NegativeSalePinUnknown =>
-        ServerCapabilities.Has(ServerCapabilities.NegativeSalePin) && !(_policiesAccount == ServerCapabilities.AccountKey() && _policies is not null);
+        TryLoadPoliciesFromDisk() && ServerCapabilities.Has(ServerCapabilities.NegativeSalePin)
+        && !(_policiesAccount == ServerCapabilities.AccountKey() && _policies is not null)
+        && _policiesForbiddenFor != ServerCapabilities.AccountKey();
 
     /// <summary>Запросить settings/stock/ в фоне (не чаще раза в 5 минут); сбой — прежние данные.</summary>
     public static void RefreshPoliciesInBackground()
@@ -285,10 +300,23 @@ public static class ServerStock
             var p = ParsePolicies(await StockServerApi.SettingsAsync(null, ct).ConfigureAwait(false));
             _policies = p;
             _policiesAccount = account;
+            if (p is not null)
+                SavePoliciesToDisk(account, p); // 2026-12-25 (аудит кассы №17, п. 1): последние известные — на диск
             return p;
+        }
+        catch (ApiException ex) when (ex.StatusCode == 403)
+        {
+            // 2026-12-25 (аудит кассы №17, п. 4): роли кассира чтение настроек закрыто — не «неизвестно навсегда», а последние сохранённые (или выключено).
+            TryLoadPoliciesFromDisk();
+            if (_policiesForbiddenFor != account)
+                PosLogger.Log("Склад: settings/stock/ — 403 (нет доступа у этой роли): PIN-настройка берётся последняя сохранённая"
+                              + (_policiesAccount == account && _policies is not null ? "" : " (сохранённой нет — считается выключенной)") + ".", "WARNING");
+            _policiesForbiddenFor = account;
+            return _policiesAccount == account ? _policies : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            TryLoadPoliciesFromDisk(); // 2026-12-25 (аудит кассы №17, п. 1)
             PosLogger.Log($"Склад: настройки settings/stock/ не получены ({ex.Message}) — политики не применяются.", "WARNING");
             return _policiesAccount == account ? _policies : null;
         }
@@ -300,14 +328,113 @@ public static class ServerStock
         _policies = p;
         _policiesAccount = ServerCapabilities.AccountKey();
         _policiesAt = DateTime.UtcNow;
+        SavePoliciesToDisk(_policiesAccount, p); // 2026-12-25 (аудит кассы №17, п. 1)
     }
 
-    /// <summary>Только для тестов: подставить настройки склада для текущего аккаунта.</summary>
+    /// <summary>Только для тестов: подставить настройки склада для текущего аккаунта (диск не трогается и не читается).</summary>
     internal static void SetPoliciesForTests(StockPolicies? p)
     {
         _policies = p;
         _policiesAccount = ServerCapabilities.AccountKey();
         _policiesAt = DateTime.UtcNow;
+        _policiesDiskTriedFor = _policiesAccount;
+        _policiesForbiddenFor = null;
+    }
+
+    /// <summary>2026-12-25 (аудит кассы №17): только для тестов — сбросить память настроек (файл на диске остаётся), как перезапуск кассы.</summary>
+    internal static void ResetPoliciesMemoryForTests()
+    {
+        _policies = null;
+        _policiesAccount = "";
+        _policiesAt = DateTime.MinValue;
+        _policiesDiskTriedFor = null;
+        _policiesForbiddenFor = null;
+    }
+
+    // ───────────── 2026-12-25 (аудит кассы №17, п. 1): последние известные настройки склада — на диске, по аккаунту ─────────────
+    // Раньше настройки жили только в памяти: после запуска без связи у магазина с выключенным PIN (признак negative_sale_pin сервер отдаёт всем) каждая продажа
+    // сверх остатка считалась «PIN мог требоваться». Файл — рядом с server-capabilities.json (та же папка, тот же ключ «сервер + аккаунт|компания»), не больше 8 записей.
+
+    private static string PoliciesFilePath => Path.Combine(ServerCapabilities.DirOverride ?? AppPaths.KassaLocal, "stock-policies.json");
+
+    private static string PoliciesDiskKey(string account) => AppPaths.ServerKeyPrefix + account;
+
+    /// <summary>Если в памяти настроек этого аккаунта нет — взять последние сохранённые (срок чтения не меняется: в фоне они всё равно запросятся заново). Всегда true (для выражений).</summary>
+    private static bool TryLoadPoliciesFromDisk()
+    {
+        var account = ServerCapabilities.AccountKey();
+        if (_policiesDiskTriedFor == account || account.Trim('|').Length == 0)
+            return true;
+        _policiesDiskTriedFor = account;
+        if (_policiesAccount == account && _policies is not null)
+            return true;
+        try
+        {
+            var path = PoliciesFilePath;
+            if (!File.Exists(path))
+                return true;
+            var text = AtomicFile.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(text))
+                return true;
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("accounts", out var accounts) && accounts.ValueKind == JsonValueKind.Object
+                && accounts.TryGetProperty(PoliciesDiskKey(account), out var entry) && entry.ValueKind == JsonValueKind.Object
+                && entry.TryGetProperty("settings", out var settings) && ParsePolicies(settings) is { } p)
+            {
+                _policies = p;
+                _policiesAccount = account;
+                PosLogger.Log($"Склад: взяты последние известные настройки settings/stock/ с диска (PIN на минус: {(p.NegativeSalePin ? "вкл" : "выкл")}), обновление запросится заново.", "INFO");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or System.Security.SecurityException)
+        {
+            PosLogger.Log($"Склад: файл последних настроек не прочитан ({ex.GetType().Name}).", "WARNING");
+        }
+        return true;
+    }
+
+    private static void SavePoliciesToDisk(string account, StockPolicies p)
+    {
+        if (account.Trim('|').Length == 0)
+            return;
+        try
+        {
+            var path = PoliciesFilePath;
+            var accounts = new JsonObject();
+            try
+            {
+                if (File.Exists(path) && AtomicFile.ReadAllText(path) is { Length: > 0 } old
+                    && JsonNode.Parse(old) is JsonObject oldRoot && oldRoot["accounts"] is JsonObject oldAccounts)
+                {
+                    foreach (var kv in oldAccounts.ToArray())
+                        if (accounts.Count < 7 && kv.Key != PoliciesDiskKey(account))
+                            accounts[kv.Key] = kv.Value?.DeepClone();
+                }
+            }
+            catch (Exception ex) when (ex is JsonException or IOException or InvalidOperationException) { /* битый файл — перепишем с нуля */ }
+            // Форма — как ответ settings/stock/: при чтении разбирается тем же ParsePolicies.
+            accounts[PoliciesDiskKey(account)] = new JsonObject
+            {
+                ["saved_at"] = DateTime.UtcNow.ToString("O"),
+                ["settings"] = new JsonObject
+                {
+                    ["costing_method"] = p.CostingMethod,
+                    ["batches"] = p.Batches,
+                    ["expired_sale_policy"] = p.ExpiredSalePolicy,
+                    ["reserved_sale_policy"] = p.ReservedSalePolicy,
+                    ["negative_stock_policy"] = p.NegativeStockPolicy,
+                    ["carcasses_shared"] = p.CarcassesShared,
+                    ["negative_sale_pin"] = p.NegativeSalePin,
+                },
+            };
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            AtomicFile.WriteAllText(path, new JsonObject { ["accounts"] = accounts }.ToJsonString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            PosLogger.Log($"Склад: последние настройки не записаны на диск ({ex.GetType().Name}).", "WARNING");
+        }
     }
 
     // ───────────── резервы чека ─────────────

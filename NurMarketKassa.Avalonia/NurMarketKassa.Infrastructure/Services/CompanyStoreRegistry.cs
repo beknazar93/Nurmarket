@@ -164,6 +164,7 @@ public static class CompanyStoreRegistry
         "accounts", "local_accounts",                                // прежний каталог accounts\{ключ} и автономные аккаунты этого ПК
         "Logs", "device-key.txt", "owner-shortcut.created", "owner-shortcut.state", "install-choice.pending", // 2026-12-04: ярлык программы владельца — про этот ПК
          "server-capabilities.json", "server-capabilities.json.bak", // %LOCALAPPDATA%\NurMarketKassa
+        "stock-policies.json", "stock-policies.json.bak",           // 2026-12-25 (аудит кассы №17, п. 1): последние настройки settings/stock/ — внутри по ключу «сервер + аккаунт|компания», как server-capabilities.json
         // 2026-11-26 (Д2): служебные файлы этого компьютера, которых не было в реестре: вид окна приёмки, офлайн-вход, журнал обращений в поддержку, отчёты о сбоях.
         "receiving-view.json", "offline_auth_session.dat", "offline_auth_session.json", "support-requests.json", "CrashReports", "perf-summary-day.txt", "android-no-nested-loop",
         "phone-scan-buffer.lock",                                    // 2026-12-04: замок переноса накопителя сканов (касса и владелец) — пустой файл этого ПК

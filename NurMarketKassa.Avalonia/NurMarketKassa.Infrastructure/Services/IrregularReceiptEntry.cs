@@ -27,6 +27,11 @@ public sealed class IrregularReceiptEntry
     /// В окне «Некорректные чеки» — в группе «Не хватило остатка».</summary>
     public const string SoldWithoutPin = "sold_without_pin";
 
+    /// <summary>2026-12-25 (аудит кассы №17, п. 2): запись «продано в минус без PIN» кассир сам не закрывает (иначе след для владельца гаснет) — нужен PIN владельца/администратора.
+    /// Владелец и администратор закрывают как раньше; остальные метки — как раньше.</summary>
+    public static bool CloseNeedsOwnerPin(string? tag) =>
+        string.Equals(tag, SoldWithoutPin, StringComparison.Ordinal) && !EmployeeAccessGate.CurrentUserIsOwnerOrAdmin();
+
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;

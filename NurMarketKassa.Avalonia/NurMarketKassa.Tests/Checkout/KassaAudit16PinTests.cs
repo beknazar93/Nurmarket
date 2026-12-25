@@ -225,7 +225,8 @@ public sealed class KassaAudit16PinTests : IDisposable
         Role("cashier");
         ServerCapabilities.SetFeaturesForTests(ServerCapabilities.NegativeSalePin);
         ServerStock.SetPoliciesForTests(null);
-        NegativeStockPolicy.ShortageSoldWithoutPin(cart, false).Should().ContainSingle("настройки не прочитаны — осторожно, запись для владельца");
+        // 2026-12-25 (аудит кассы №17, п. 1): «неизвестно» записи не даёт (признак сервер отдаёт всем — у магазинов без PIN были ложные записи); фон при этом осторожный (тест выше).
+        NegativeStockPolicy.ShortageSoldWithoutPin(cart, false).Should().BeEmpty("настройки не прочитаны — записи нет, только при известном PIN");
     }
 
     [Theory]

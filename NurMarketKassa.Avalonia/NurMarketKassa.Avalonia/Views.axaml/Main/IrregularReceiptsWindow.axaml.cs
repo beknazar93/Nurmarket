@@ -200,6 +200,7 @@ public partial class IrregularReceiptsWindow : Window
                 RawNote = entry.Note ?? "",
                 TotalText = FormatMoney(entry.Total),
                 EntryId = entry.Id,
+                Tag = entry.Tag, // 2026-12-25 (аудит кассы №17, п. 2)
                 CartJson = hasCart ? entry.CartJson : null,
                 IsClosed = entry.ClosedAt is not null,
                 Cashier = entry.CashierName,
@@ -552,6 +553,21 @@ public partial class IrregularReceiptsWindow : Window
                     cancelText: Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish")).ConfigureAwait(true) != MessageBoxResult.Yes)
                 return;
             var who = PosApp.CurrentUserDisplayName;
+            // 2026-12-25 (аудит кассы №17, п. 2): «продано в минус без PIN» кассир закрывает только по PIN владельца/администратора — иначе след для владельца гаснет без его ведома.
+            if (!queue && IrregularReceiptEntry.CloseNeedsOwnerPin(row.Tag))
+            {
+                var pinReason = Tr.T("Эту запись (продажа в минус без PIN) закрывает только владелец или администратор.",
+                    "Бул жазууну (PINсиз минуска сатуу) ээси же администратор гана жабат.",
+                    "Only the owner or an administrator can close this entry (sale into negative stock without PIN).",
+                    "Bu kaydı (PIN olmadan eksiye satış) yalnızca sahip veya yönetici kapatabilir.",
+                    "Bu yozuvni (PIN siz minusga sotuv) faqat egasi yoki administrator yopadi.");
+                if (!await NurMarketKassa.AvaloniaHost.Services.ExpiredSaleGuard.AskOwnerPinAsync(reason: pinReason).ConfigureAwait(true))
+                {
+                    PosLogger.Log($"Некорректные чеки: запись «продано без PIN» {row.EntryId} не закрыта — PIN владельца/администратора не введён ({who ?? "—"}).", "INFO");
+                    return;
+                }
+                who = (who ?? "—") + " (PIN владельца/администратора)";
+            }
             if (queue)
                 OfflinePendingSalesStore.CloseWithoutSending(row.QueueId!, reason);
             else if (row.EntryId is not null)
@@ -918,6 +934,8 @@ public partial class IrregularReceiptsWindow : Window
         public string? QueueId { get; set; }
         /// <summary>Id записи журнала «Некорректные чеки» (только у записей журнала).</summary>
         public string? EntryId { get; set; }
+        /// <summary>2026-12-25 (аудит кассы №17, п. 2): метка записи журнала (sold_without_pin закрывается только владельцем/админом или по PIN).</summary>
+        public string? Tag { get; set; }
         public string? CartJson { get; set; }
         public string? Cashier { get; set; }
         public bool IsClosed { get; set; }

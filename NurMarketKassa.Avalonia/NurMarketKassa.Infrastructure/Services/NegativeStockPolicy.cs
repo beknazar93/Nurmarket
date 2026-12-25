@@ -39,9 +39,11 @@ public static class NegativeStockPolicy
     /// <summary>2026-12-25 (аудит кассы №16, п. 2, 3, 5): чек кассира уходит в очередь без проверки остатка сервером (нет связи, срок ответа, 429, авария, автономно) — досылка
     /// с offline: true пройдёт и без PIN. Если кассиру может понадобиться PIN и подтверждения на этот чек не было, — что по местному остатку не хватает (иначе пусто).
     /// Продажу это не останавливает: список нужен для записи в «Некорректные чеки», чтобы владелец увидел продажу в минус без PIN.</summary>
+    // 2026-12-25 (аудит кассы №17, п. 1): запись — только когда настройка PIN ИЗВЕСТНА и включена (CashierNeedsPin). «Неизвестно» (первый запуск без связи)
+    // записи не даёт: признак negative_sale_pin сервер отдаёт всем, и у магазинов без PIN журнал засорялся ложными «продано без PIN». «Неизвестно» — только для осторожного фона.
     public static IReadOnlyList<string> ShortageSoldWithoutPin(string? cartJson, bool allowNegativeStock)
     {
-        if (allowNegativeStock || !CashierMayNeedPin)
+        if (allowNegativeStock || !CashierNeedsPin)
             return [];
         try
         {
