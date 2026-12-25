@@ -128,7 +128,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
         private static Button LinkButton(string text)
         {
-            var b = new Button { Content = text, MinHeight = 36, Padding = new Thickness(12, 0) };
+            var b = new Button { Content = text, Padding = new Thickness(12, 0) };
+            b.Bind(Layoutable.MinHeightProperty, b.GetResourceObservable("NurHeightControl")); // 2026-12-25 (аудит владельца №17, п. 6): было 36 числом — токен 44
             b.Classes.Add("sec-outline");
             Avalonia.Automation.AutomationProperties.SetName(b, text);
             return b;

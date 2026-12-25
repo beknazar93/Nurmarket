@@ -272,10 +272,13 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         {
             var button = new Button
             {
-                Content = T("Записать долг", "Карызды жазуу", "Record debt", "Borcu kaydet", "Qarzni yozish"), Height = 36, MinHeight = 36, Padding = new Thickness(14, 0),
-                CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), FontSize = 13, FontWeight = FontWeight.SemiBold,
+                Content = T("Записать долг", "Карызды жазуу", "Record debt", "Borcu kaydet", "Qarzni yozish"), Padding = new Thickness(14, 0),
+                CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), FontWeight = FontWeight.SemiBold,
                 VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             };
+            // 2026-12-25 (аудит владельца №17, п. 6): было Height = 36 и FontSize = 13 числами — высота и шрифт по токенам (44 / 13), как у остальных кнопок
+            button.Bind(Layoutable.MinHeightProperty, button.GetResourceObservable("NurHeightControl"));
+            button.Bind(Avalonia.Controls.Primitives.TemplatedControl.FontSizeProperty, button.GetResourceObservable("NurFontSmall"));
             button.Classes.Add("sec-outline");
             Avalonia.Automation.AutomationProperties.SetName(button, T("Записать долг поставщику", "Жеткирүүчүгө карызды жазуу", "Record the debt to the supplier",
                 "Tedarikçiye borcu kaydet", "Yetkazib beruvchiga qarzni yozish"));

@@ -1463,9 +1463,12 @@ public sealed class SupplierCardView : UserControl
     {
         var b = new Button
         {
-            Content = text, Height = 34, MinHeight = 34, Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), FontSize = 13,
+            Content = text, Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
             VerticalContentAlignment = VerticalAlignment.Center,
         };
+        // 2026-12-25 (аудит владельца №17, п. 6): было Height = 34 и FontSize = 13 числами — для пальца мало; высота и шрифт — общие токены (44 / 13)
+        b.Bind(Layoutable.MinHeightProperty, b.GetResourceObservable("NurHeightControl"));
+        b.Bind(Avalonia.Controls.Primitives.TemplatedControl.FontSizeProperty, b.GetResourceObservable("NurFontSmall"));
         b.Classes.Add("sec-outline");
         if (Avalonia.Automation.AutomationProperties.GetName(b) is not { Length: > 0 })
             Avalonia.Automation.AutomationProperties.SetName(b, text.TrimStart('▾', '▴', '←', ' '));
