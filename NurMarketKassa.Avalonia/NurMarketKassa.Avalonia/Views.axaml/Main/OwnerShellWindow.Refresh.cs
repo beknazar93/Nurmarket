@@ -566,7 +566,7 @@ public partial class OwnerShellWindow
             // 2026-10-05, владелец: «где в сводке долги??» — карточка «Долги клиентов» (не чаще раза в 2 минуты).
             _ = RefreshDebtsCardAsync();
             // 2026-12-25 (сравнение с UMAG, волна 2, п. 1): плитка «Кассы» — на связи / всего, старые версии (не чаще раза в минуту).
-            _ = RefreshDevicesCardAsync();
+            RefreshDevicesCardAsync().FireAndForget("Сводка: плитка «Кассы»");
             // 2026-10-05, запрос NurCRM: заметка «Ваш магазин в приложении NurCRM — бесплатно», пока магазин не подключён.
             _ = RefreshAppShopNoteAsync();
             if (DateTime.UtcNow - _abcRefreshedUtc > TimeSpan.FromMinutes(1))

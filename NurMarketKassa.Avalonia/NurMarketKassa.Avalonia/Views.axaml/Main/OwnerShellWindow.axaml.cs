@@ -544,7 +544,7 @@ public partial class OwnerShellWindow : Window, IMainShell
         _salesPlanEditing = false;
         _ = RefreshSalesPlanAsync(force: true);
         _ = RefreshDebtsCardAsync(force: true);
-        _ = RefreshDevicesCardAsync(force: true); // 2026-12-25: плитка «Кассы» собрана кодом — на новом языке
+        RefreshDevicesCardAsync(force: true).FireAndForget("Сводка: плитка «Кассы»"); // 2026-12-25: плитка «Кассы» собрана кодом — на новом языке
         // Заголовки срезов и колонки ABC собраны кодом на прежнем языке — собираем заново.
         DropAbcView();
         _ = RefreshAbcAsync();
