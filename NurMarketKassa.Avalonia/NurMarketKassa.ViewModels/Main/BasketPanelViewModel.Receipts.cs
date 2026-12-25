@@ -526,7 +526,8 @@ public sealed partial class BasketPanelViewModel
             return;
 
         // 2026-10-17, этап 4: строки удаляемой вкладки (это текущий чек) — в журнал «Удалено из чека».
-        LogCartRemovals(CurrentCartItems(), CartRemovalLogStore.KindReceipt, confirmedBy: confirmedBy);
+        var removed = LogCartRemovals(CurrentCartItems(), CartRemovalLogStore.KindReceipt, confirmedBy: confirmedBy);
+        SendRemovalsToServer(TakeServerRemovals(removed), null, "удалена вкладка чека"); // 2026-12-25: чек не оплачен — удаления отдельным POST (deleted_items)
         _sessions.RemoveAt(index);
         RenameReceiptSessions();
         var nextIndex = Math.Clamp(index - 1, 0, _sessions.Count - 1);
@@ -586,20 +587,25 @@ public sealed partial class BasketPanelViewModel
         // 2026-10-17, этап 4: кто подтвердил кодом — снимаем сразу, до следующего вопроса о коде.
         var confirmedBy = _lastAccessCodeOwner;
         string? undoJson = null;
+        ClearedRemovals? serverRemovals = null;
         await _dispatcher.InvokeAsync(() =>
         {
             // 2026-11-06 (Д4-40): снимок чека до очистки — для «Вернуть».
             undoJson = OpenReceiptSnapshot.Capture(_cart).CartJson;
             // 2026-10-17, этап 4: каждая строка очищенного чека — в журнал «Удалено из чека» (одно действие — один BatchId).
-            LogCartRemovals(CurrentCartItems(), CartRemovalLogStore.KindClear, confirmedBy: confirmedBy);
+            var removed = LogCartRemovals(CurrentCartItems(), CartRemovalLogStore.KindClear, confirmedBy: confirmedBy);
+            // 2026-12-25 (deleted_items): чек не оплачен — удаления уйдут отдельным POST (после окна «Вернуть», если оно есть: возвращённый чек их не теряет и не задваивает).
+            serverRemovals = new ClearedRemovals(TakeServerRemovals(removed), PosApp.ActiveShiftId);
             ClearReceipt();
         }).ConfigureAwait(false);
         // 2026-11-06 (Д4-40): плашка «Чек очищен · Вернуть» вместо вопроса.
         if (ClearUndoUiReady && !string.IsNullOrWhiteSpace(undoJson))
         {
-            await _dispatcher.InvokeAsync(() => OfferClearUndo(undoJson!)).ConfigureAwait(false);
+            await _dispatcher.InvokeAsync(() => OfferClearUndo(undoJson!, serverRemovals)).ConfigureAwait(false);
             return;
         }
+        if (serverRemovals is { } sendNow)
+            SendRemovalsToServer(sendNow.Items, sendNow.ShiftId, "очистка чека");
         // 2026-10-23 (аудит П-9): вместо окна «Сообщение» — лёгкая плашка под шапкой; окно — только если плашка недоступна.
         var clearedText = Tr.T("Корзина очищена.", "Себет тазаланды.", "Cart cleared.", "Sepet temizlendi.", "Savat tozalandi.");
         if (!MainStatusViewModel.TryShowInfoToast(clearedText))
@@ -615,6 +621,19 @@ public sealed partial class BasketPanelViewModel
 
     private string? _clearUndoJson;
     private string? _clearUndoSessionId;
+
+    /// <summary>2026-12-25 (deleted_items): удаления очищенного чека для серверного журнала — ждут конца окна «Вернуть» (вернули чек — не отправляются).</summary>
+    private sealed record ClearedRemovals(System.Text.Json.Nodes.JsonArray Items, string? ShiftId);
+
+    private ClearedRemovals? _clearUndoRemovals;
+
+    private void FlushClearUndoRemovals()
+    {
+        var pending = _clearUndoRemovals;
+        _clearUndoRemovals = null;
+        if (pending is not null)
+            SendRemovalsToServer(pending.Items, pending.ShiftId, "очистка чека");
+    }
     private int _clearUndoVersion;
     private bool _isClearUndoVisible;
     private ICommand? _undoClearCommand;
@@ -631,8 +650,10 @@ public sealed partial class BasketPanelViewModel
 
     public ICommand UndoClearCommand => _undoClearCommand ??= new RelayCommand(UndoClear);
 
-    private void OfferClearUndo(string cartJson)
+    private void OfferClearUndo(string cartJson, ClearedRemovals? removals = null)
     {
+        FlushClearUndoRemovals(); // 2026-12-25: прошлую очистку уже не вернуть (её плашку сменила эта) — её удаления уходят сейчас
+        _clearUndoRemovals = removals;
         _clearUndoJson = cartJson;
         _clearUndoSessionId = _activeSessionId;
         var version = Interlocked.Increment(ref _clearUndoVersion);
@@ -646,6 +667,7 @@ public sealed partial class BasketPanelViewModel
                     return;
                 _clearUndoJson = null;
                 IsClearUndoVisible = false;
+                FlushClearUndoRemovals(); // 2026-12-25: окно «Вернуть» закрылось — удаления на сервер
             });
         });
     }
@@ -658,16 +680,21 @@ public sealed partial class BasketPanelViewModel
         _clearUndoJson = null;
         IsClearUndoVisible = false;
         if (string.IsNullOrWhiteSpace(json))
+        {
+            FlushClearUndoRemovals(); // 2026-12-25
             return;
+        }
         // Вернуть можно только в тот же пустой чек: если кассир уже начал новый или перешёл на другую вкладку — не затираем его товары.
         if (!string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal) || _cart.LineCount > 0 || IsBusy)
         {
             CartMessage = Tr.T("Чек уже не вернуть: в нём новые товары или открыта другая вкладка.", "Чекти кайтаруу мүмкүн эмес: ага жаңы товарлар кошулду же башка өтмөк ачык.",
                 "The receipt cannot be restored: new items were added or another tab is open.", "Fiş geri getirilemez: yeni ürünler eklendi veya başka bir sekme açık.",
                 "Chekni qaytarib bo'lmaydi: unga yangi mahsulotlar qo'shilgan yoki boshqa varaq ochiq.");
+            FlushClearUndoRemovals(); // 2026-12-25: чек не вернули — его удаления на сервер
             return;
         }
 
+        _clearUndoRemovals = null; // 2026-12-25: чек вернули — его удаления снова в нём (прежние — в снимке), отдельно не шлём
         ApplyCartJson(json);
         PersistActiveSessionSnapshot();
         SyncLinesAndTotals();

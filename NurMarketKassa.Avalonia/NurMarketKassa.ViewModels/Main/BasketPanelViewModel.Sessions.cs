@@ -62,7 +62,8 @@ public sealed partial class BasketPanelViewModel
             .Where(s => s.Id != _activeSessionId && GetSessionSummary(s).Lines > 0)
             .ToList();
         // 2026-10-17, этап 4: неоплаченные строки текущего чека, стёртые закрытием смены, — в журнал удалений.
-        LogCartRemovals(CurrentCartItems(), CartRemovalLogStore.KindShiftClose, shiftId: closedShiftId);
+        var removed = LogCartRemovals(CurrentCartItems(), CartRemovalLogStore.KindShiftClose, shiftId: closedShiftId);
+        SendRemovalsToServer(TakeServerRemovals(removed), closedShiftId, "закрытие смены"); // 2026-12-25: чек не оплачен — удаления отдельным POST (deleted_items)
         _cart.Clear();
         _sessions.Clear();
         EnsurePrimarySession();

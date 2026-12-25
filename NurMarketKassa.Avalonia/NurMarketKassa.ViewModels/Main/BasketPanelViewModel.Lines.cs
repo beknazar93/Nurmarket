@@ -62,15 +62,16 @@ public sealed partial class BasketPanelViewModel
             _cart.UpdateQuantity(line.ItemId, Math.Round(removed.Quantity - 1, 0));
             var after = CurrentCartItems().FirstOrDefault(item => string.Equals(item.Id, line.ItemId, StringComparison.Ordinal));
             double? oneTotal = after is null ? null : Math.Round(totalBefore - (double)after.LineTotal, 2);
-            LogCartRemovals(new[] { removed }, CartRemovalLogStore.KindOne, reason, confirmedBy, onlyOne: true,
+            var oneRecords = LogCartRemovals(new[] { removed }, CartRemovalLogStore.KindOne, reason, confirmedBy, onlyOne: true,
                 oneLineTotal: oneTotal);
+            KeepRemovalsForServer(oneRecords); // 2026-12-25: и в серверный журнал — вместе с этим чеком (deleted_items)
             RefreshChangedLine(line);
             return;
         }
 
         _cart.RemoveItem(line.ItemId);
         if (removed is not null)
-            LogCartRemovals(new[] { removed }, CartRemovalLogStore.KindLine, reason, confirmedBy);
+            KeepRemovalsForServer(LogCartRemovals(new[] { removed }, CartRemovalLogStore.KindLine, reason, confirmedBy)); // 2026-12-25: + серверный журнал (deleted_items)
         SyncLinesAndTotals();
         RaiseCartCommands();
     }
@@ -100,14 +101,15 @@ public sealed partial class BasketPanelViewModel
     }
 
     /// <summary>2026-10-17, этап 4 («Контроль удалений»): убранные из текущего чека строки — в журнал
-    /// «Удалено из чека» (CartRemovalLogStore, запись в фоне). Ошибка здесь удаление не отменяет.</summary>
-    private void LogCartRemovals(IReadOnlyList<CartItem> items, string kind, CartRemovalReasonAnswer? reason = null,
+    /// «Удалено из чека» (CartRemovalLogStore, запись в фоне). Ошибка здесь удаление не отменяет.
+    /// 2026-12-25: возвращает записанные строки (для серверного журнала, <see cref="CartDeletions"/>); null — ничего не записано (пусто, учебный режим, сбой).</summary>
+    private IReadOnlyList<CartRemovalRecord>? LogCartRemovals(IReadOnlyList<CartItem> items, string kind, CartRemovalReasonAnswer? reason = null,
         string? confirmedBy = null, bool onlyOne = false, string? shiftId = null, double? oneLineTotal = null)
     {
         try
         {
             if (items.Count == 0 || TrainingMode.IsActive) // 2026-11-13 (Н-1): учебный режим — в журнал удалений и «Подозрительные операции» ничего не пишем
-                return;
+                return null;
             var at = DateTimeOffset.Now;
             var batchId = items.Count > 1 ? Guid.NewGuid().ToString("N") : null;
             var receipt = GetActiveSession()?.BaseName;
@@ -145,11 +147,71 @@ public sealed partial class BasketPanelViewModel
             }).ToList();
             CartRemovalLogStore.Append(records);
             FraudMonitor.OnRemovals(records); // 2026-11-05 (волна 2-Б, функция 2): крупные удаления и «много за смену» — в «Подозрительные операции»
+            return records;
         }
         catch (Exception ex)
         {
             PosLogger.Log($"Журнал удалений: запись не поставлена: {ex.Message}", "WARNING");
+            return null;
         }
+    }
+
+    /// <summary>2026-12-25 (ответ бэкенда #0028a, deleted_items): строки, убранные из чека, который ещё будет оплачен, — в снимок чека (уйдут с продажей в pos/checkout/,
+    /// переживут «Отложить», вкладки и очередь). Убрали последнюю строку — чека не будет: всё накопленное уходит сразу отдельным POST.</summary>
+    private void KeepRemovalsForServer(IReadOnlyList<CartRemovalRecord>? records)
+    {
+        if (records is not { Count: > 0 })
+            return;
+        try
+        {
+            if (!_cart.HasCart)
+                return;
+            if (_cart.LineCount == 0)
+            {
+                SendRemovalsToServer(TakeServerRemovals(records), null, "чек опустел");
+                return;
+            }
+
+            CartDeletions.AppendToCart(_cart, records.Select(CartDeletions.FromRecord));
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"DELETED_ITEMS: удаление не добавлено в чек (останется только в местном журнале): {ex.Message}", "WARNING");
+        }
+    }
+
+    /// <summary>2026-12-25: всё, что уйдёт в серверный журнал при отмене чека без оплаты: накопленное в снимке чека + эти строки. Поле в снимке очищается (второй раз не уйдёт).
+    /// Учебный режим — ничего.</summary>
+    private System.Text.Json.Nodes.JsonArray TakeServerRemovals(IReadOnlyList<CartRemovalRecord>? records)
+    {
+        var all = new List<System.Text.Json.Nodes.JsonNode?>();
+        try
+        {
+            if (TrainingMode.IsActive)
+                return new System.Text.Json.Nodes.JsonArray();
+            if (_cart.HasCart)
+            {
+                all.AddRange(CartDeletions.FromSnapshot(_cart.Root, "чек без оплаты").Select(n => n?.DeepClone()));
+                if (_cart.Root.ValueKind == JsonValueKind.Object && _cart.Root.TryGetProperty(CartDeletions.SnapshotField, out _))
+                    ReceiptSnapshotCartEditor.PatchDeletedItems(_cart, null);
+            }
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"DELETED_ITEMS: прежние удаления чека не прочитаны: {ex.Message}", "WARNING");
+        }
+
+        if (records != null)
+            all.AddRange(records.Select(CartDeletions.FromRecord));
+        return CartDeletions.Sanitize(all, "чек без оплаты");
+    }
+
+    /// <summary>2026-12-25: отдельный POST pos/cart-item-deletions/ в фоне, один раз (у адреса нет защиты от повтора).</summary>
+    private static void SendRemovalsToServer(System.Text.Json.Nodes.JsonArray items, string? shiftId, string context)
+    {
+        if (items.Count == 0)
+            return;
+        CartDeletions.SendInBackground(CartDeletions.DefaultApi, items, shiftId ?? PosApp.ActiveShiftId, context);
     }
 
     private static bool CanChangeLineQuantity(CartLineItemVm? line) =>

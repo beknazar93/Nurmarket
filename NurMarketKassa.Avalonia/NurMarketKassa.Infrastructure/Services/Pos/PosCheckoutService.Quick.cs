@@ -166,7 +166,8 @@ public sealed partial class PosCheckoutService
             request.ClientObjectId,
             request.OverrideCreditLimit,
             allowNegativeStock: request.AllowNegativeStock, // 2026-12-23: «Продать по PIN владельца» после insufficient_stock
-            allowCarcass: CarcassAllowedForThisCheck); // 2026-12-23 (аудит №6, Н-1): после отказа по туше этот чек — без carcass_id
+            allowCarcass: CarcassAllowedForThisCheck, // 2026-12-23 (аудит №6, Н-1): после отказа по туше этот чек — без carcass_id
+            includeDeletedItems: true); // 2026-12-25: строки, убранные из чека до оплаты, — в серверный журнал (CartDeletions)
         if (body == null)
         {
             PosLogger.Log($"PAY quick: не подходит ({unsupported}) — старый путь.", "PAYMENT");
@@ -327,6 +328,28 @@ public sealed partial class PosCheckoutService
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            // 2026-12-25 (ответ бэкенда #0028a): 400 из-за списка удалений (fields: deleted_items[N]…) — продажа не записана, ключ не занят. Продажу не теряем и на старый путь не уходим:
+            // тот же чек ТЕМ ЖЕ ключом без списка (попытка не считается), список — из чека убирается (очередь/повтор его не пошлют) и уходит отдельным POST один раз, в фоне.
+            catch (ApiException ex) when (body.ContainsKey(CartDeletions.BodyField) && CartDeletions.IsBodyError(ex))
+            {
+                PosLogger.Log($"PAY quick: 400 по deleted_items ({DescribeQuickError(ex)}) — повтор тем же ключом {key} без списка, удаления — отдельно.", "WARNING");
+                var deleted = body[CartDeletions.BodyField] as System.Text.Json.Nodes.JsonArray;
+                body.Remove(CartDeletions.BodyField);
+                cartJson = CartDeletions.StripFromCartJson(cartJson) ?? cartJson;
+                try
+                {
+                    if (_cart.HasCart)
+                        ReceiptSnapshotCartEditor.PatchDeletedItems(_cart, null);
+                }
+                catch (Exception stripEx)
+                {
+                    PosLogger.Log("PAY quick: список удалений из чека не убран: " + stripEx.Message, "WARNING");
+                }
+
+                if (deleted is { Count: > 0 })
+                    CartDeletions.SendInBackground(_salesApi as IPosCartDeletionsApi, (System.Text.Json.Nodes.JsonArray)deleted.DeepClone(), shiftId, "оплата " + key);
+                attempt--;
             }
             catch (ApiException ex) when (priceRefusalIsFinal && ServerPriceContract.IsPriceChanged(ex))
             {

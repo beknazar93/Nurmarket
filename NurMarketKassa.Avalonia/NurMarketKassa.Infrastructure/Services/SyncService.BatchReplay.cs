@@ -180,6 +180,21 @@ public sealed partial class SyncService
                     Lan.LanJournal.PublishUploaded(entry.Id, saleId);
                     done++;
                 }
+                // 2026-12-25 (ответ бэкенда #0028a): 400 из-за списка удалений — эта продажа не записана. Список убирается из снимка очереди и уходит отдельно (один раз), чек — по одному
+                // тем же ключом уже без списка. Ключ уходил раньше (entry — снимок ДО отметки) — передаём как «исход неизвестен» (HandOverToSingle), иначе — как ясный отказ.
+                else if (status == 400 && sentBody.ContainsKey(CartDeletions.BodyField) && CartDeletions.IsBodyErrorPayload(result))
+                {
+                    DetachDeletedItems(entry, sentBody);
+                    if (entry.BatchCheckoutAttempted || entry.QuickCheckoutAttempted)
+                        HandOverToSingle(entry, skip);
+                    else
+                    {
+                        OfflinePendingSalesStore.Update(entry.Id, e => e.BatchCheckoutAttempted = false);
+                        skip.Remove(entry.Id);
+                    }
+                    PosLogger.Log($"OFFLINE replay batch: чек {entry.Id} — 400 по deleted_items: {Detail(result)} — удаления отдельно, чек по одному тем же ключом без списка.", "WARNING");
+                    single++;
+                }
                 // 2026-12-11 (ответ Умара 11.12): coupon_exhausted на ключ, который уже уходил, — первая отправка могла ещё идти и взять последнее применение купона. Не отказ: повтор пакетом
                 // тем же ключом на следующем проходе (свой счётчик BatchCouponExhaustedRetries, не больше трёх раз, как in_progress); проведённая продажа вернётся 200. Счётчик кончился — ниже «Требует проверки», исход неизвестен.
                 else if (status is >= 400 and < 500 && EntryHasPromoCode(entry) && (entry.BatchCheckoutAttempted || entry.QuickCheckoutAttempted)

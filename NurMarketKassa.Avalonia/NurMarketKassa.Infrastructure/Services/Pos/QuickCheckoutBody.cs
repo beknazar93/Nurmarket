@@ -74,7 +74,8 @@ public static class QuickCheckoutBody
         bool overrideCreditLimit = false,
         bool keepExpenseLines = false,
         bool allowNegativeStock = false,
-        bool allowCarcass = true) // 2026-12-23 (аудит №6, Н-1): false — сервер уже отказал по туше этого чека, повтор без carcass_id (FIFO)
+        bool allowCarcass = true, // 2026-12-23 (аудит №6, Н-1): false — сервер уже отказал по туше этого чека, повтор без carcass_id (FIFO)
+        bool includeDeletedItems = false) // 2026-12-25 (deleted_items): только тело продажи (оплата и досылка); quote / проверки остатка — без списка удалений
     {
         unsupportedReason = null;
         var salePackageOk = SalePackageSupported(); // 2026-12-11 (аудит 11.12, п. 1): sale_package — только по признаку сервера
@@ -306,6 +307,10 @@ public static class QuickCheckoutBody
             // просрочку касса останавливает раньше — при добавлении товара (ExpiredSaleGuard). Флаг ставится только при включённой «Продавать без остатка».
             else if (keepExpenseLines)
                 NegativeStockPolicy.ApplyTo(body); // 2026-11-21: «Продавать товар без остатка (в минус)» включено — allow_negative_stock (без него сервер откажет 409 insufficient_stock); до полей устройства: те дописываются в конец (ReplaceDeviceFields)
+            // 2026-12-25 (ответ бэкенда #0028a): строки, убранные из этого чека до оплаты, — в серверный журнал pos/cart-item-deletions/. Каждая проверена (CartDeletions.SanitizeLine):
+            // ошибка в списке отменила бы весь чек. Пустой список — поля нет (тело как раньше). В ключ повтора не входит (Fingerprint).
+            if (includeDeletedItems && CartDeletions.FromSnapshot(root, "тело чека") is { Count: > 0 } deleted)
+                body[CartDeletions.BodyField] = deleted;
             DeviceIdentity.ApplyTo(body); // 2026-11-05: device_key / device_name / branch — только при признаке сервера checkout_branch
             ServerStock.ApplyReservationIds(body); // 2026-11-19 (склад К-8): reservation_ids — только при признаке reservations и выбранном резерве (иначе тело прежнее)
             return body;
@@ -438,6 +443,7 @@ public static class QuickCheckoutBody
                 foreach (var name in DeviceFieldNames)
                     o.Remove(name);
                 o.Remove(NegativeStockPolicy.BodyField);
+                o.Remove(CartDeletions.BodyField); // 2026-12-25: список удалений — не состав продажи; после 400 по нему чек повторяется тем же ключом без списка
                 o.Remove(ExpectedTotalField); // 2026-11-27: признак pos_quote мог «мигнуть» между попытками — ключ повтора от него не зависит // 2026-11-21: настройку могли переключить между первой попыткой и повтором — ключ повтора от неё не зависит
                 // 2026-12-05: prepayment_method в отпечаток не входит — запись «неясная оплата», сделанная до обновления без этого поля, должна повториться тем же ключом (нал/безнал различают cash_amount/card_amount).
                 if (o["payment"] is JsonObject paid)

@@ -488,6 +488,21 @@ public static partial class ReceiptSnapshotCartEditor
         ApplyRoot(cart, root);
     }
 
+    /// <summary>2026-12-25 (deleted_items): строки, убранные из этого чека до оплаты (<see cref="CartDeletions"/>), в корне снимка; пустой список/null — поле убирается.</summary>
+    public static void PatchDeletedItems(ICartService cart, JsonArray? lines)
+    {
+        EnsureCart(cart);
+        var root = ParseRoot(cart);
+        if (lines is null || lines.Count == 0)
+        {
+            if (!root.Remove(CartDeletions.SnapshotField))
+                return;
+        }
+        else
+            root[CartDeletions.SnapshotField] = lines;
+        ApplyRoot(cart, root);
+    }
+
     public static void PatchOrderDiscount(ICartService cart, string? percent, string? total)
     {
         EnsureCart(cart);

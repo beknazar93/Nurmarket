@@ -84,6 +84,14 @@ public sealed partial class SyncService
                 PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — 409 in_progress (повтор {inProgressRetries} из {CheckoutIdempotency.MaxInProgressRetries}), пауза {pause.TotalSeconds:0.#} с, тот же ключ.", "OFFLINE");
                 await Task.Delay(pause, ct).ConfigureAwait(false);
             }
+            // 2026-12-25 (ответ бэкенда #0028a): 400 из-за списка удалений (fields: deleted_items[N]…) — продажа не записана, ключ не занят. Продажу не теряем: тот же чек ТЕМ ЖЕ ключом
+            // без списка (сразу, в этом же проходе), список — из снимка очереди убирается (больше с чеком не уйдёт) и отправляется отдельным POST один раз. Счётчик попыток не тратится.
+            catch (ApiException ex) when (body.ContainsKey(CartDeletions.BodyField) && CartDeletions.IsBodyError(ex))
+            {
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — 400 по deleted_items ({ex.Message}): повтор тем же ключом без списка, удаления — отдельно.", "WARNING");
+                DetachDeletedItems(entry, body);
+                attempt--;
+            }
             // 2026-12-11 (ответ Умара 11.12): повтор ключа, который уже мог уйти, получил coupon_exhausted — сервер мог проверить купон, пока первая отправка этого же ключа ещё шла
             // (и именно она взяла последнее применение). Это не отказ: тот же ключ через несколько секунд (общий счётчик повторов in_progress) — проведённая продажа вернётся 200 "replayed".
             // Повторы кончились — ниже обычный разбор отказа по купону: «Требует проверки», исход неизвестен (не «отклонён»).
@@ -285,6 +293,25 @@ public sealed partial class SyncService
 
         await ResyncStockAfterReplayAsync(entry, ct).ConfigureAwait(false);
         return (true, saleId);
+    }
+
+    /// <summary>2026-12-25 (deleted_items): сервер отказал чеку из-за списка удалений — список убирается из тела и из снимка чека очереди (повторная досылка его не пошлёт,
+    /// и отдельный POST не повторится), а сам уходит отдельно в фоне, один раз.</summary>
+    private void DetachDeletedItems(OfflineSaleEntry entry, System.Text.Json.Nodes.JsonObject body)
+    {
+        var deleted = body[CartDeletions.BodyField] as System.Text.Json.Nodes.JsonArray;
+        body.Remove(CartDeletions.BodyField);
+        if (CartDeletions.StripFromCartJson(entry.CartJson) is { } stripped)
+        {
+            OfflinePendingSalesStore.Update(entry.Id, e => e.CartJson = stripped);
+            entry.CartJson = stripped;
+        }
+
+        if (deleted is { Count: > 0 })
+        {
+            var shift = Guid.TryParse(entry.ShiftId, out _) ? entry.ShiftId : null;
+            CartDeletions.SendInBackground(_sales as IPosCartDeletionsApi, (System.Text.Json.Nodes.JsonArray)deleted.DeepClone(), shift, "чек " + entry.Id);
+        }
     }
 
     /// <summary>2026-12-11 (ответ Умара 11.12): пауза перед повтором ключа после coupon_exhausted — срок сервера (Retry-After / retry_after, не больше 5 с), иначе 3 с («через несколько секунд»).</summary>
@@ -518,7 +545,8 @@ public sealed partial class SyncService
             entry.ClientObjectId, // 2026-12-05: объект прораба и «сверх лимита» едут с чеком очереди (раньше досылка их теряла: долг без объекта или отказ credit_limit_exceeded)
             entry.OverrideCreditLimit,
             keepExpenseLines: true, // 2026-12-05: офлайн-досылка («offline»: true) — строку с минусом сервер принимает сам
-            allowNegativeStock: entry.AllowNegativeStock); // 2026-12-23: продажа в минус, подтверждённая владельцем
+            allowNegativeStock: entry.AllowNegativeStock, // 2026-12-23: продажа в минус, подтверждённая владельцем
+            includeDeletedItems: true); // 2026-12-25: тот же список удалений, что и при оплате (лежит в снимке чека очереди); повтор ключа журнал не задваивает
         if (body == null)
         {
             PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} не подходит ({unsupported}) — старый путь.", "OFFLINE");
