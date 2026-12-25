@@ -55,6 +55,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
     private readonly Grid _head = new();
     private readonly Button _more;
     private readonly Grid _filters;
+    private bool _tightFilters; // 2026-12-25: строка фильтров «Покупок» в три строки (ширина < 900)
     private bool _narrow;
     private bool _hintRoom = true; // 2026-12-07: хватает ли в верхней строке места под подсказку (см. top.LayoutUpdated)
     private bool _embedded;
@@ -254,9 +255,12 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         {
             var narrow = e.NewSize.Width < 1060;
             var compact = e.NewSize.Height < 600;
-            if (narrow == _narrow && compact == _compact && _head.ColumnDefinitions.Count > 0)
+            // 2026-12-25: у периода 7 сегментов («Сегодня», «Вчера») — уже 900 точек (планшет 768) период отдельной строкой, иначе поставщик сжимался в 46 точек
+            var tight = e.NewSize.Width < 900;
+            if (narrow == _narrow && compact == _compact && tight == _tightFilters && _head.ColumnDefinitions.Count > 0)
                 return;
             _narrow = narrow;
+            _tightFilters = tight;
             _compact = compact;
             // Низкий экран (касса 1024×600): плитки — одной строкой, название окна — слева от кнопок вместо подсказки.
             var titleInBar = compact && !_embedded;
@@ -269,13 +273,17 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             _kpi.IsVisible = !compact;
             _kpiLine.IsVisible = compact;
             _filters.ColumnDefinitions = narrow ? new ColumnDefinitions("*,Auto") : new ColumnDefinitions("1.2*,Auto,*,Auto");
-            _filters.RowDefinitions = narrow ? new RowDefinitions("Auto,10,Auto") : new RowDefinitions();
-            Grid.SetRow(periods, 0);
-            Grid.SetColumn(periods, 1);
-            Grid.SetRow(_search, narrow ? 2 : 0);
+            _filters.RowDefinitions = tight ? new RowDefinitions("Auto,10,Auto,10,Auto") : narrow ? new RowDefinitions("Auto,10,Auto") : new RowDefinitions();
+            Grid.SetRow(periods, tight ? 2 : 0);
+            Grid.SetColumn(periods, tight ? 0 : 1);
+            Grid.SetColumnSpan(periods, tight ? 2 : 1);
+            periods.Margin = new Thickness(tight ? 0 : 10, 0, 0, 0);
+            periods.HorizontalAlignment = HorizontalAlignment.Left;
+            Grid.SetColumnSpan(_filterSupplier, tight ? 2 : 1);
+            Grid.SetRow(_search, tight ? 4 : narrow ? 2 : 0);
             Grid.SetColumn(_search, narrow ? 0 : 2);
             _search.Margin = new Thickness(narrow ? 0 : 10, 0, 0, 0);
-            Grid.SetRow(refresh, narrow ? 2 : 0);
+            Grid.SetRow(refresh, tight ? 4 : narrow ? 2 : 0);
             Grid.SetColumn(refresh, narrow ? 1 : 3);
             ApplyRegistryMode();
             Render();
