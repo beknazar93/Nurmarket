@@ -933,6 +933,11 @@ public partial class OwnerShellWindow : Window, IMainShell
         // 2026-10-01, ТЗ-BE-2026-04 (AN-11, AN-12 сделаны сервером): прибыль (P&L), движение денег и сверка отчётов.
         Add("profitcash", "ProfitIcon", Tr.T("Прибыль и деньги", "Пайда жана акча", "Profit & cash", "Kâr ve nakit", "Foyda va pul"), TariffGate.CanUseSalesAnalytics,
             () => { if (Authorize(PosPermissions.ViewAnalytics)) OpenSection("profitcash", () => new ProfitCashReconcileWindow()); });
+        // 2026-12-25 (модуль «Касса Плюс», признак сервера finance_transfers): «Переводы между кассами» — история, новый перевод и отмена; только владелец и админ
+        // (кассир переводит в сейф из кассы, из своей смены). Без модуля или без признака сервера пункта нет.
+        Add("cashtransfers", "ProfitIcon", NurMarketKassa.Services.Finance.CashTransferText.HistoryTitle,
+            NurMarketKassa.Services.Finance.CashTransferFeature.IsAvailable && NurMarketKassa.AvaloniaHost.Services.QuickReceiptAccess.IsOwnerOrAdmin,
+            () => OpenSection("cashtransfers", () => new CashTransfersWindow()));
         // 2026-10-29, владелец: «Для аналитики как расход на начало бизнеса» + макет Investments: окупаемость вложений, инвесторы, выплаты. Деньги владельца — право как у «Зарплаты».
         Add("investments", "InvestIcon", Tr.T("Инвестиции и окупаемость", "Инвестициялар жана кайтарым", "Investments and payback", "Yatırımlar ve geri dönüş", "Investitsiyalar va o'zini oqlash"), TariffGate.CanUseSalesAnalytics,
             () => { if (Authorize(PosPermissions.ViewSettings)) OpenSection("investments", () => new InvestmentsWindow()); });

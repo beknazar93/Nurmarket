@@ -108,6 +108,8 @@ public static class ServerCapabilities
     /// <summary>2026-12-17: GET stock/turnover/?date_from=&amp;date_to= — оборотная ведомость (ТМЗ): остаток на начало, приход, расход, остаток на конец по товарам за период.
     /// Ответ Умара 17.12: запрос уже есть на сервере (from/to, количество без себестоимости, complete/ledger_since), признак stock_turnover он подтвердит вместе с реализацией — поэтому окно «Отчёт по ТМЗ» за признаком НЕ прячется и запрашивает всегда; 404/405/501 — честная заглушка. Касса себестоимость не считает.</summary>
     public const string StockTurnover = "stock_turnover";
+    /// <summary>2026-12-25: переводы денег между кассами и сейфом (POST/GET construction/cashboxes/transfers/, отмена …/void/). Без признака кнопок перевода нет (CashTransferFeature).</summary>
+    public const string FinanceTransfers = "finance_transfers";
     /// <summary>2026-12-17 (сфера «Аптека»): справочник лекарств (Госреестр КР / ЭБД ndb.med.kg) на сервере — поиск при создании товара. Запрошен у Умара, признака пока нет:
     /// без него касса ничего из справочника не показывает (<see cref="NurMarketKassa.Services.PharmacyProfile.DrugReferenceAvailable"/>). Имя признака — предположение, уточнить у сервера.</summary>
     public const string DrugReference = "drug_reference";

@@ -566,14 +566,37 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
 
         // 2026-12-12 (решение владельца, аудит 12.12): «Внесение / изъятие» бесплатно на всех тарифах — учёт денег смены не продаётся (иначе «должно быть в ящике» не сходится).
         var dialog = new NewOperationDialog(isDeposit: true);
-        if (await PosDialogHost.ShowAsync(dialog, this).ConfigureAwait(true) != true
-            || dialog.ResultOperation is not { } op)
+        var shown = await PosDialogHost.ShowAsync(dialog, this).ConfigureAwait(true);
+        // 2026-12-25 (модуль «Касса Плюс»): из окна внесения выбран перевод денег или история переводов.
+        if (dialog.TransferRequested != NewOperationDialog.CashTransferRequestKind.None)
+        {
+            await Task.Yield();
+            await OpenCashTransferAsync(dialog.TransferRequested == NewOperationDialog.CashTransferRequestKind.History).ConfigureAwait(true);
+            return;
+        }
+        if (shown != true || dialog.ResultOperation is not { } op)
             return;
 
         // 2026-11-27 (живой проход 27.11, Диктор): продолжение после закрытия окна выполнялось прямо внутри нажатия его кнопки (UIA Invoke) — запись, печать
         // и сообщения держали вызов диктора. Сначала отпускаем нажатие, запись — следующим проходом цикла.
         await Task.Yield();
         await RecordCashOperationAsync(op).ConfigureAwait(true);
+    }
+
+    /// <summary>2026-12-25 (модуль «Касса Плюс», признак finance_transfers): «Перевод денег» (кассир — из своей смены в сейф) или «История переводов» (владелец/админ).
+    /// Деньги считает сервер: после перевода — свежий остаток смены с сервера, в журнал смены касса ничего не дописывает.</summary>
+    private async Task OpenCashTransferAsync(bool history)
+    {
+        if (history)
+        {
+            await PosDialogHost.ShowModalAsync(new CashTransfersWindow(), this).ConfigureAwait(true);
+            RefreshShiftBalanceQuietAsync().FireAndForget("смена: обновление баланса после переводов");
+            return;
+        }
+        if (await CashTransferLauncher.OpenTransferAsync(this, CashTransferContext.Current()).ConfigureAwait(true) is not { } done)
+            return;
+        RefreshShiftBalanceQuietAsync().FireAndForget("смена: обновление баланса после перевода");
+        _viewModel.Basket.CartMessage = NurMarketKassa.Services.Finance.CashTransferText.Done(done.Amount, done.Result.Replayed);
     }
 
     /// <summary>Общая запись внесения/изъятия — и из меню, и из «Доп. услуга → Расход»: журнал

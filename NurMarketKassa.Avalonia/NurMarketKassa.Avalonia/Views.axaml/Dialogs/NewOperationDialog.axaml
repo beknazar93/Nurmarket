@@ -127,6 +127,13 @@
                      Content="{DynamicResource shiftActions.withdraw}"/>
       </Grid>
 
+      <!-- 2026-12-25 (модуль «Касса Плюс», признак finance_transfers): «Перевод денег» (владелец/админ) или «Перевод в сейф» (кассир, из своей смены) и «История переводов» —
+           видны, только если модуль включён и сервер умеет переводы (CashTransferFeature). Окно внесения закрывается, перевод открывает касса. -->
+      <WrapPanel x:Name="TransferBar" IsVisible="False" Orientation="Horizontal">
+        <Button x:Name="TransferButton" Classes="modal-cancel" MinHeight="44" Margin="0,0,8,0" Click="Transfer_Click"/>
+        <Button x:Name="TransferHistoryButton" Classes="modal-cancel" MinHeight="44" IsVisible="False" Click="TransferHistory_Click"/>
+      </WrapPanel>
+
       <!-- Дата скрыта (2026-09-25): операция всегда уходит в текущую открытую смену и на
            сервер с текущим временем — выбранная задним числом дата только путала бы отчёты. -->
       <StackPanel Spacing="6" IsVisible="False">

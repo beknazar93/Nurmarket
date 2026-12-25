@@ -20,6 +20,11 @@ public partial class NewOperationDialog : Window
     public CashOperationModel? ResultOperation { get; set; }
     public bool? DialogResult { get; set; }
 
+    /// <summary>2026-12-25: что открыть вместо внесения/изъятия — «Перевод денег» или «История переводов» (модуль «Касса Плюс»).</summary>
+    public CashTransferRequestKind TransferRequested { get; private set; }
+
+    public enum CashTransferRequestKind { None, Transfer, History }
+
     public NewOperationDialog() : this(isDeposit: true) { }
 
     public NewOperationDialog(bool isDeposit)
@@ -58,6 +63,26 @@ public partial class NewOperationDialog : Window
         CommentBox.TextChanged += (_, _) => SectionCards.ShowError(CommentError, null);
         BuildArticles();
         _ = RefreshArticlesAsync();
+        // 2026-12-25 (модуль «Касса Плюс», признак finance_transfers): рядом с внесением/изъятием — перевод денег; кассиру — только «в сейф» из своей смены.
+        TransferBar.IsVisible = NurMarketKassa.Services.Finance.CashTransferFeature.IsAvailable;
+        var ownerOrAdmin = QuickReceiptAccess.IsOwnerOrAdmin;
+        TransferButton.Content = ownerOrAdmin ? NurMarketKassa.Services.Finance.CashTransferText.Title : NurMarketKassa.Services.Finance.CashTransferText.ToSafe;
+        TransferHistoryButton.Content = NurMarketKassa.Services.Finance.CashTransferText.History;
+        TransferHistoryButton.IsVisible = ownerOrAdmin;
+    }
+
+    private void Transfer_Click(object? sender, RoutedEventArgs e)
+    {
+        TransferRequested = CashTransferRequestKind.Transfer;
+        DialogResult = false;
+        Close(false);
+    }
+
+    private void TransferHistory_Click(object? sender, RoutedEventArgs e)
+    {
+        TransferRequested = CashTransferRequestKind.History;
+        DialogResult = false;
+        Close(false);
     }
 
     public NewOperationDialog(object? arg) : this(arg is true) { }

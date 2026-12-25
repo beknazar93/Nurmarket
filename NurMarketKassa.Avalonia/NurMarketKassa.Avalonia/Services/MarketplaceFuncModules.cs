@@ -52,9 +52,10 @@ internal static class MarketplaceFuncModules
             "Сайт магазина, заказы с него и Telegram-бот", "Дүкөндүн сайты, андан келген буйрутмалар жана Telegram-бот",
             "The shop website, its orders and a Telegram bot", "Mağaza sitesi, siparişleri ve Telegram botu", "Do'kon sayti, undan buyurtmalar va Telegram-bot")),
         // 2026-12-25 (сравнение с UMAG, п. 6): + запреты продажи (18+ и по часам, обход по PIN владельца)
+        // 2026-12-25: + переводы денег между кассами и в сейф (признак сервера finance_transfers)
         [FuncModuleIds.KassaPlus] = new("monitor-account", "#C2410C", MarketplaceGroup.Sales, () => T(
-            "Экран покупателя, телефон как сканер, проверка цены и запреты продажи (18+, по часам)", "Сатып алуучунун экраны, телефон сканер катары, баасын текшерүү жана сатууга тыюулар (18+, саат боюнча)",
-            "Customer display, phone as a scanner, price check and sale restrictions (18+, by hours)", "Müşteri ekranı, tarayıcı olarak telefon, fiyat sorgulama ve satış kısıtlamaları (18+, saate göre)", "Xaridor ekrani, telefon skaner sifatida, narxni tekshirish va sotuv cheklovlari (18+, soat bo'yicha)")),
+            "Экран покупателя, телефон как сканер, проверка цены, запреты продажи (18+, по часам) и переводы денег между кассами и в сейф", "Сатып алуучунун экраны, телефон сканер катары, баасын текшерүү, сатууга тыюулар (18+, саат боюнча) жана кассалар ортосунда, сейфке акча которуу",
+            "Customer display, phone as a scanner, price check, sale restrictions (18+, by hours) and money transfers between cash desks and to the safe", "Müşteri ekranı, tarayıcı olarak telefon, fiyat sorgulama, satış kısıtlamaları (18+, saate göre) ve kasalar arası ile seyfe para transferi", "Xaridor ekrani, telefon skaner sifatida, narxni tekshirish, sotuv cheklovlari (18+, soat bo'yicha) va kassalar orasida hamda seyfga pul o'tkazish")),
     };
 
     internal const string CardPrefix = "func:";
