@@ -51,19 +51,50 @@ public partial class OwnerShellWindow
         // В режиме касания — цель 44, как у «Обновить» рядом.
         var touch = NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Current(this).IsTouchMode;
         button.MinWidth = button.MinHeight = touch ? NurMarketKassa.AvaloniaHost.Services.ScreenProfile.TouchTarget : 0;
+        PlaceHelpButton();
         button.IsVisible = HelpVisible();
     }
 
-    /// <summary>2026-12-25: в «Сводке» на узком окне (меньше 1280) «?» не показываем — шапка «Сводки» и так тесная (период, «Год назад», Советник),
-    /// лишняя кнопка сжимала заголовок; в разделах строка свободна — «?» есть всегда.</summary>
-    private bool HelpVisible() => HelpKey is not null && (_activeSection is not null || Bounds.Width >= 1280);
+    /// <summary>2026-12-25: в «Сводке» на узком окне (меньше 1280) «?» рядом с кнопками окна сжимал заголовок.
+    /// 2026-12-26 (аудит владельца: на 1024 справки и видеоурока «Сводки» не было вовсе): там «?» стоит последним в ряду инструментов
+    /// (обновить, период, Советник) — это WrapPanel, на нехватке места кнопка переносится, а не налезает. В разделах — у кнопок окна, как было.</summary>
+    private bool HelpVisible() => HelpKey is not null;
+
+    /// <summary>2026-12-26: «?» в ряду инструментов «Сводки» (узкое окно), а не у кнопок окна.</summary>
+    private bool HelpInOverviewTools => _activeSection is null && Bounds.Width < 1280;
+
+    private void PlaceHelpButton()
+    {
+        if (_sectionHelpButton is not { } button)
+            return;
+        var inTools = HelpInOverviewTools;
+        Panel target = inTools ? OverviewTools : CaptionButtons;
+        if (ReferenceEquals(button.Parent, target))
+            return;
+        (button.Parent as Panel)?.Children.Remove(button);
+        if (inTools)
+        {
+            button.Margin = new Thickness(10, 0, 0, 3); // как у соседних кнопок ряда (нижнее поле 3 — общий базис)
+            target.Children.Add(button);
+        }
+        else
+        {
+            button.Margin = new Thickness(0, 0, 6, 0);
+            // на прежнее место: перед колокольчиком (или кнопками окна), после «Обновить» и «Excel» раздела
+            Control anchor = _bellButton is { } bell && ReferenceEquals(bell.Parent, CaptionButtons) ? bell : MinimizeCaptionButton;
+            target.Children.Insert(Math.Max(0, target.Children.IndexOf(anchor)), button);
+        }
+    }
 
     private void HookHelpResize()
     {
         SizeChanged += (_, _) =>
         {
             if (_sectionHelpButton is { } b)
+            {
+                PlaceHelpButton();
                 b.IsVisible = HelpVisible();
+            }
         };
     }
 

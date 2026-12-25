@@ -190,15 +190,26 @@ public sealed class OwnerUx2Wave2UiTests : IDisposable
         try
         {
             var button = shell.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SectionHelpButton");
-            button.IsEffectivelyVisible.Should().Be(w >= 1280, "«?» в «Сводке» — только на широком окне (узкая шапка не сжимается) " + tag);
+            // 2026-12-26 (аудит владельца): справка и видеоурок «Сводки» есть и на 1024 — «?» в ряду инструментов (WrapPanel), не у кнопок окна.
+            button.IsEffectivelyVisible.Should().BeTrue("«?» в «Сводке» есть на любой ширине " + tag);
+            var tools = Field<WrapPanel>(shell, "OverviewTools");
+            ReferenceEquals(button.Parent, tools).Should().Be(w < 1280, "на узком окне «?» — в ряду инструментов " + tag);
+            var helpBox = new Rect(button.TranslatePoint(new Point(0, 0), shell)!.Value, button.Bounds.Size);
+            helpBox.Right.Should().BeLessThanOrEqualTo(w + 1, tag);
+            foreach (var other in tools.Children.Where(c => c.IsVisible && !ReferenceEquals(c, button)))
+            {
+                var box = new Rect(other.TranslatePoint(new Point(0, 0), shell)!.Value, other.Bounds.Size);
+                box.Intersects(helpBox).Should().BeFalse($"«?» не налезает на {other.Name ?? other.GetType().Name} {tag}");
+            }
+            var title = Field<TextBlock>(shell, "DashboardTitle");
+            new Rect(title.TranslatePoint(new Point(0, 0), shell)!.Value, title.Bounds.Size).Intersects(helpBox).Should().BeFalse("«?» не налезает на заголовок " + tag);
             shell.HelpKey.Should().Be("overview");
             var content = shell.BuildHelpContent();
             ((Panel)content).Children.OfType<TextBlock>().Select(t => t.Text ?? "").Should().Contain(t => t.Length > 40, "подсказка в несколько слов");
             var link = ((Panel)content).Children.OfType<Button>().Single(b => b.Name == "SectionHelpLink");
             ((string)link.Content!).Should().Contain(Tr.T("Видеоурок", "Видеосабак", "Video lesson", "Video ders", "Video dars"), "у статьи «Сводки» есть анимация");
 
-            // Подсказка открывается и помещается в окне.
-            if (w >= 1280)
+            // Подсказка открывается и помещается в окне (2026-12-26: и на узком тоже).
             {
                 var flyout = (Flyout)button.Flyout!;
                 flyout.ShowAt(button);
