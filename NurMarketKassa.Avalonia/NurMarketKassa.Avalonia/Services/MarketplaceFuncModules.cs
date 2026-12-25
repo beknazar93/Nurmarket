@@ -21,9 +21,10 @@ internal static class MarketplaceFuncModules
         [FuncModuleIds.StockPro] = new("checkbox-multiple-marked-outline", "#B45309", MarketplaceGroup.Warehouse, () => T(
             "Ревизия вслепую и по частям, проверка магазина, объединение дублей", "Сокур жана жарым-жартылай ревизия, дүкөндү текшерүү, кайталангандарды бириктирүү",
             "Blind and partial stock counts, shop check, merging duplicates", "Kör ve kısmi sayım, mağaza kontrolü, yinelenenleri birleştirme", "Yashirin va qisman inventarizatsiya, do'konni tekshirish, takrorlarni birlashtirish")),
+        // 2026-12-25 (сравнение с UMAG, п. 4): + массовые действия в приёмке (галочки, цена/наценка выбранным, прежняя цена, ценники выбранным)
         [FuncModuleIds.Purchasing] = new("cart-arrow-down", "#0F766E", MarketplaceGroup.Warehouse, () => T(
-            "Заказы поставщикам, быстрая приёмка одной суммой и консигнация", "Жеткирүүчүлөргө буйрутма, бир суммага тез кабыл алуу жана консигнация",
-            "Supplier orders, quick one-total receiving and consignment", "Tedarikçi siparişleri, tek tutarla hızlı kabul ve konsinye", "Yetkazib beruvchilarga buyurtma, bitta summada tez qabul va konsignatsiya")),
+            "Заказы поставщикам, быстрая приёмка одной суммой, консигнация и массовая смена цен в приёмке", "Жеткирүүчүлөргө буйрутма, бир суммага тез кабыл алуу, консигнация жана кабыл алууда бааларды топтоп өзгөртүү",
+            "Supplier orders, quick one-total receiving, consignment and bulk price changes in receiving", "Tedarikçi siparişleri, tek tutarla hızlı kabul, konsinye ve mal kabulünde toplu fiyat değişikliği", "Yetkazib beruvchilarga buyurtma, bitta summada tez qabul, konsignatsiya va qabulda narxlarni ommaviy o'zgartirish")),
         [FuncModuleIds.Branches] = new("lan", "#1D4ED8", MarketplaceGroup.Warehouse, () => T(
             "Перемещение товаров между филиалами и остатки по точкам", "Филиалдар ортосунда товар жылдыруу жана түйүндөр боюнча калдыктар",
             "Stock transfers between branches and stock by location", "Şubeler arası stok transferi ve noktalara göre stok", "Filiallar o'rtasida mahsulot ko'chirish va nuqtalar bo'yicha qoldiq")),

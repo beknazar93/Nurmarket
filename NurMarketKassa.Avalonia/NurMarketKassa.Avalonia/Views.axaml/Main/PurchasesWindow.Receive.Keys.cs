@@ -230,11 +230,12 @@ public partial class PurchasesWindow
 
     /// <summary>2026-11-27: «🏷 Ценники» до проведения — товары склада из накладной (с количеством) уходят в «Ценники и штрихкоды»: копий = количество строки (меняется в окне печати).
     /// Новых товаров в каталоге ещё нет — они появятся после «Оприходовать» (тогда сработает предложение «Этикетки на приход»). Если цена продажи в накладной новая, а в каталоге прежняя — спрашиваем.</summary>
-    private async Task ReceivePrintLabelsAsync(ReceiveState s)
+    /// 2026-12-25 (модуль «Закупки»): <paramref name="only"/> — «Ценники выбранным» из панели массовых действий (только отмеченные строки); null — все строки, как раньше.
+    private async Task ReceivePrintLabelsAsync(ReceiveState s, IReadOnlyList<ReceivingLineVm>? only = null)
     {
         if (!BarcodePrintAccess.Ensure(this)) // право «Печать штрих-кодов»: понятное сообщение, не исключение
             return;
-        var lines = s.Lines.Where(l => l.Quantity > 0).ToList();
+        var lines = (only ?? (IReadOnlyList<ReceivingLineVm>)s.Lines).Where(l => l.Quantity > 0).ToList();
         var plan = ReceiptLabelsUi.FromLines(lines);
         if (plan.Items.Count == 0)
         {

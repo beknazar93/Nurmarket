@@ -113,6 +113,8 @@ public sealed partial class PurchasesWindow
         /// <summary>2026-12-03: кнопки «Из списка · + Новый товар · Загрузить накладную» и строка под таблицей, где они лежат, если не помещаются в ряд «Сразу к скану».</summary>
         public Panel? AddBar, AddRow;
         public readonly Dictionary<ReceivingLineVm, RowParts> RowMap = new();
+        /// <summary>2026-12-25 (модуль «Закупки»): галочки строк и панель массовых действий (PurchasesWindow.Receive.Bulk.cs).</summary>
+        public readonly ReceiveBulkState Bulk = new();
         // Скан внутри ячейки таблицы (поле «Количество» и др.): быстрая серия символов + Enter — это сканер, а не человек.
         /// <summary>2026-11-09 (владелец: «повторный скан того же товара — спросить количество»): «тот же код подряд» этой приёмки (закрыли приёмку — отсчёт заново).</summary>
         public readonly ReceivingRepeatScanGuard RepeatGuard = new();
@@ -539,9 +541,13 @@ public sealed partial class PurchasesWindow
         Use(headBox, Border.BackgroundProperty, "BrushPanelSoft");
         Use(headBox, Border.BorderBrushProperty, "BrushBorder");
         var scroll = s.Scroll = new ScrollViewer { Content = s.Rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        var table = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        // 2026-12-25 (модуль «Закупки»): между шапкой и строками — панель массовых действий (видна, только когда отмечена хоть одна строка).
+        var table = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
         table.Children.Add(headBox);
-        Grid.SetRow(scroll, 1);
+        var bulkBar = ReceiveBulkBuildBar(s);
+        Grid.SetRow(bulkBar, 1);
+        table.Children.Add(bulkBar);
+        Grid.SetRow(scroll, 2);
         table.Children.Add(scroll);
         var card = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), ClipToBounds = true, Child = table };
         Use(card, Border.BackgroundProperty, "BrushPanel");

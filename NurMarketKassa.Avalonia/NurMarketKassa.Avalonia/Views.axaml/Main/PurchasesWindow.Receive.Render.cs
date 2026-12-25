@@ -40,6 +40,7 @@ public partial class PurchasesWindow
         ReceiveFooter();
         ReceiveHeldRefresh(s); // 2026-12-04 (В9): «Черновики ▾» — по наличию набранного и отложенных
         ReceiveVerifyRefresh(s); // 2026-12-04 (В11): «Сверка сканером» — итог и пометки строк
+        ReceiveBulkRefresh(s); // 2026-12-25 (модуль «Закупки»): панель массовых действий
     }
 
     /// <summary>2026-11-12 (аудит Д-9): сумма в ячейке и в итоге не рвётся между числом и «сом» («4 800,00» / «сом» на разных строках) — пробелы внутри суммы неразрывные.</summary>
@@ -67,8 +68,9 @@ public partial class PurchasesWindow
             if (i == 0)
                 t.Margin = new Thickness(0, 0, 4, 0);
             Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
-            Grid.SetColumn(t, i);
-            s.Head.Children.Add(t);
+            Control headCell = i == 1 ? ReceiveBulkHeader(s, t) : t; // 2026-12-25 (модуль «Закупки»): «выбрать все» перед «Товар»
+            Grid.SetColumn(headCell, i);
+            s.Head.Children.Add(headCell);
         }
         ReceivingListOrder.Renumber(s.Lines); // 2026-11-07: «№» без пропусков после удаления/очистки; новые строки (прием из заказа, возврат из очереди) — следующими
         s.Rows.Children.Clear();
@@ -306,8 +308,13 @@ public partial class PurchasesWindow
         who.Children.Add(scanPackNote);
         // 2026-11-09 (владелец: «указывать вначале как на старом — база / база NurCRM / неизвестно / из интернета, значками, с подсказкой»): значок источника — первый в строке, перед названием.
         var badge = new ReceivingSourceBadge { Source = line.Source, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 8, 0) };
-        var whoRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-        Grid.SetColumn(who, 1);
+        // 2026-12-25 (модуль «Закупки»): галочка строки для массовых действий — перед значком, место берётся у названия (числовые колонки не сужаются). Модуль выключен — null, строка как раньше.
+        var bulkCheck = ReceiveBulkRowCheck(s, line);
+        var whoRow = new Grid { ColumnDefinitions = new ColumnDefinitions(bulkCheck is null ? "Auto,*" : "Auto,Auto,*") };
+        if (bulkCheck is not null)
+            whoRow.Children.Add(bulkCheck);
+        Grid.SetColumn(badge, bulkCheck is null ? 0 : 1);
+        Grid.SetColumn(who, bulkCheck is null ? 1 : 2);
         whoRow.Children.Add(badge);
         whoRow.Children.Add(who);
         who.Margin = default;
