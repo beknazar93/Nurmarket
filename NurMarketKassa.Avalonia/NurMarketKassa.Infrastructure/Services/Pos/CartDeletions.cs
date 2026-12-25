@@ -270,15 +270,26 @@ public static class CartDeletions
     internal static TimeSpan StandaloneTimeout = TimeSpan.FromSeconds(20);
 
     /// <summary>Отдельный POST pos/cart-item-deletions/ {"items": [...], "shift"?}. Один раз, без повтора (у адреса нет защиты от повтора). Ошибки — только в журнал кассы.
-    /// true — сервер принял. Вызывать в фоне (<see cref="SendInBackground"/>): продажу и кассира не задерживает.</summary>
+    /// true — сервер принял. Вызывать в фоне (<see cref="SendInBackground"/>): продажу и кассира не задерживает.
+    /// 2026-12-26 (аудит кассы, п.2): запрос ТОЧНО не ушёл (нет сети, DNS, отказ соединения) — пачка ложится в очередь на диске (<see cref="PendingStandalone"/>)
+    /// и досылается проходом синхронизации (<see cref="FlushPendingAsync"/>). При неясном исходе (таймаут, обрыв после отправки) по-прежнему без повтора.</summary>
     public static async Task<bool> SendStandaloneAsync(IPosCartDeletionsApi? api, JsonArray items, string? shiftId, string context)
     {
+        var (ok, notSent) = await PostOnceAsync(api, items, shiftId, context).ConfigureAwait(false);
+        if (!ok && notSent)
+            PendingStandalone.Enqueue(items, shiftId, context);
+        return ok;
+    }
+
+    /// <summary>2026-12-26: одна попытка POST. notSent — запрос точно не ушёл (можно досылать без риска задвоить).</summary>
+    private static async Task<(bool Ok, bool NotSent)> PostOnceAsync(IPosCartDeletionsApi? api, JsonArray items, string? shiftId, string context)
+    {
         if (items.Count == 0)
-            return false;
+            return (false, false);
         if (api is null)
         {
             PosLogger.Log($"DELETED_ITEMS ({context}): отправка недоступна — {items.Count} строк(и) только в местном журнале.", "WARNING");
-            return false;
+            return (false, false);
         }
 
         var body = new JsonObject { ["items"] = items };
@@ -288,13 +299,143 @@ public static class CartDeletions
         {
             await api.PostCartItemDeletionsAsync(body, StandaloneTimeout, CancellationToken.None).ConfigureAwait(false);
             PosLogger.Log($"DELETED_ITEMS ({context}): на сервер ушло строк: {items.Count}.", "CART");
-            return true;
+            return (true, false);
         }
         catch (Exception ex)
         {
+            if (PosCheckoutService.DefinitelyNotSent(ex))
+            {
+                PosLogger.Log($"DELETED_ITEMS ({context}): запрос не ушёл (нет связи) — {items.Count} строк(и) в очередь досылки: {ex.Message}", "WARNING");
+                return (false, true);
+            }
+
             // Без повтора: после таймаута/обрыва запрос мог дойти — повтор задвоил бы журнал на сервере.
             PosLogger.Log($"DELETED_ITEMS ({context}): сервер не принял {items.Count} строк(и), повтор не делаем (местный журнал остаётся): {ex.Message}", "WARNING");
-            return false;
+            return (false, false);
+        }
+    }
+
+    private static readonly SemaphoreSlim FlushGate = new(1, 1);
+
+    /// <summary>2026-12-26 (аудит кассы, п.2): досылка пачек, которые точно не ушли (нет связи). Вызывается проходом синхронизации (SyncService), когда связь есть.
+    /// Пачки чужой компании не трогаем. Снова «не ушло» — остановка до следующего прохода; принято или неясный исход/отказ сервера — пачка убирается (без повтора, как и раньше).</summary>
+    public static async Task FlushPendingAsync(IPosCartDeletionsApi? api, CancellationToken ct)
+    {
+        if (api is null || !await FlushGate.WaitAsync(0, ct).ConfigureAwait(false))
+            return;
+        try
+        {
+            var company = CompanyInfoService.LastCompany?.Id;
+            foreach (var entry in PendingStandalone.LoadAll())
+            {
+                if (ct.IsCancellationRequested)
+                    return;
+                if (!string.IsNullOrEmpty(entry.CompanyId) && !string.IsNullOrEmpty(company)
+                    && !string.Equals(entry.CompanyId, company, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (JsonNode.Parse(entry.ItemsJson) is not JsonArray items || items.Count == 0)
+                {
+                    PendingStandalone.Remove(entry.Id);
+                    continue;
+                }
+
+                var (ok, notSent) = await PostOnceAsync(api, items, entry.ShiftId, (entry.Context ?? "") + ", досылка").ConfigureAwait(false);
+                if (!ok && notSent)
+                    return; // связи снова нет — остальное в следующий проход
+                PendingStandalone.Remove(entry.Id);
+            }
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"DELETED_ITEMS: досылка очереди не удалась: {ex.Message}", "WARNING");
+        }
+        finally
+        {
+            FlushGate.Release();
+        }
+    }
+
+    /// <summary>2026-12-26 (аудит кассы, п.2): очередь пачек журнала удалений, которые точно не ушли (файл pending_cart_deletions.json в папке данных кассы).</summary>
+    public static class PendingStandalone
+    {
+        private const int MaxEntries = 300;
+        private static readonly object Gate = new();
+
+        public sealed class Entry
+        {
+            public string Id { get; set; } = Guid.NewGuid().ToString("N");
+            public string ItemsJson { get; set; } = "[]";
+            public string? ShiftId { get; set; }
+            public string? Context { get; set; }
+            public string? CompanyId { get; set; }
+            public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+        }
+
+        private static string FilePath => Path.Combine(AppPaths.Roaming, AppMode.DataFolderName, "pending_cart_deletions.json");
+
+        public static List<Entry> LoadAll()
+        {
+            lock (Gate)
+            {
+                try
+                {
+                    var text = AtomicFile.ReadAllText(FilePath);
+                    return string.IsNullOrWhiteSpace(text) ? new List<Entry>() : JsonSerializer.Deserialize<List<Entry>>(text) ?? new List<Entry>();
+                }
+                catch (Exception ex)
+                {
+                    PosLogger.Log($"DELETED_ITEMS: очередь досылки не прочитана: {ex.Message}", "WARNING");
+                    return new List<Entry>();
+                }
+            }
+        }
+
+        public static void Enqueue(JsonArray items, string? shiftId, string? context)
+        {
+            lock (Gate)
+            {
+                try
+                {
+                    var all = LoadAll();
+                    all.Add(new Entry
+                    {
+                        ItemsJson = items.ToJsonString(),
+                        ShiftId = Guid.TryParse(shiftId, out _) ? shiftId!.Trim() : null,
+                        Context = context,
+                        CompanyId = CompanyInfoService.LastCompany?.Id,
+                    });
+                    if (all.Count > MaxEntries)
+                        all.RemoveRange(0, all.Count - MaxEntries); // переполнение — теряем самые старые (местный журнал их хранит)
+                    Save(all);
+                }
+                catch (Exception ex)
+                {
+                    PosLogger.Log($"DELETED_ITEMS: пачка не поставлена в очередь досылки (останется в местном журнале): {ex.Message}", "WARNING");
+                }
+            }
+        }
+
+        public static void Remove(string id)
+        {
+            lock (Gate)
+            {
+                try
+                {
+                    var all = LoadAll();
+                    if (all.RemoveAll(e => e.Id == id) > 0)
+                        Save(all);
+                }
+                catch (Exception ex)
+                {
+                    PosLogger.Log($"DELETED_ITEMS: пачка не убрана из очереди досылки: {ex.Message}", "WARNING");
+                }
+            }
+        }
+
+        private static void Save(List<Entry> all)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(all));
         }
     }
 
