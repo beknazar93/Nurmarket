@@ -91,6 +91,7 @@ public static class SectionVisibility
         ("rentals", Tr.T("Прокат", "Прокат", "Rentals", "Kiralama", "Prokat")),
         ("salary", Tr.T("Зарплата", "Эмгек акы", "Salary", "Maaş", "Ish haqi")),
         ("timesheet", Tr.T("Табель", "Табель", "Timesheet", "Çizelge", "Tabel")), // 2026-11-08
+        ("devices", Tr.T("Кассы магазина", "Дүкөндүн кассалары", "Shop tills", "Mağaza kasaları", "Do'kon kassalari")), // 2026-12-25: версия и связь каждой кассы
         ("repair", Tr.T("Ремонт и сервис", "Оңдоо жана тейлөө", "Repair and service", "Tamir ve servis", "Ta'mirlash va servis")), // 2026-11-13
         ("tradein", Tr.T("Trade-in / скупка", "Trade-in / сатып алуу", "Trade-in / buy-back", "Trade-in / alım", "Trade-in / sotib olish")), // 2026-11-13
         ("estimate", Tr.T("Смета", "Смета", "Estimate", "Keşif", "Smeta")), // 2026-11-19

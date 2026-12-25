@@ -421,6 +421,9 @@ public partial class App : Application
         ErrorReportService.Sender = body => reportsApi.RequestAsync(System.Net.Http.HttpMethod.Post, "api/support/error-reports/", body, null,
             CancellationToken.None, TimeSpan.FromSeconds(20));
         ErrorReportService.Start();
+        // 2026-12-25 (ответ бэкенда #0027a): касса раз в 60 с сообщает серверу, что на связи (окно владельца «Кассы магазина»); программа владельца сигнал не шлёт.
+        NurMarketKassa.Services.Devices.DeviceHeartbeat.ApiProvider = () => AppHost?.Services.GetService<NurMarketApiClient>();
+        NurMarketKassa.Services.Devices.DeviceHeartbeat.Start();
         // Догрузка истории продаж с сервера живёт в приложении, а вызывает её фоновая
         // синхронизация из Infrastructure — связываем их здесь.
         SalesHistoryBackfillHook.Register(SalesHistoryBackfill.RunAsync);

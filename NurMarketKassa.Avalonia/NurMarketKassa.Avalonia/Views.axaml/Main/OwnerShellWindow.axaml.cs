@@ -1024,6 +1024,9 @@ public partial class OwnerShellWindow : Window, IMainShell
         // Права — как у «Зарплаты»; деньги и расчёт зарплаты окно не трогает.
         Add("timesheet", "TimesheetIcon", Tr.T("Табель", "Табель", "Timesheet", "Çizelge", "Tabel"), true,
             () => { if (Authorize(PosPermissions.ViewSettings)) OpenSection("timesheet", () => new StaffTimesheetWindow()); });
+        // 2026-12-25 (ответ бэкенда #0027a, как у UMAG): «Кассы магазина» — версия и связь каждой кассы (окно ShopDevicesWindow); список видят владелец и админ — право «Настройки».
+        Add("devices", "IconMonitor", ShopDevicesWindow.TitleText, true,
+            () => { if (Authorize(PosPermissions.ViewSettings)) OpenSection("devices", () => new ShopDevicesWindow()); });
         Add("crm", "CrmIcon", "NurCRM", TariffGate.CanUseService,
             () => OpenSection("crm", () => App.GetRequiredService<CrmWebViewWindow>()));
         // 2026-12-17: пункт «Оплата тарифа» переехал наверх (группа «Главная», под «Сводкой»), см. выше.
