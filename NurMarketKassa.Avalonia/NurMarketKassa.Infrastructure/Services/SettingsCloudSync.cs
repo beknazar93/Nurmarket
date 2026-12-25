@@ -75,7 +75,8 @@ public static class SettingsCloudSync
         "ScalesUnlocked", SecureCodesKey, CodesVersionKey, LegacyCodesKey, "DynamicPaymentQrEnabled", "VisibleBankNames", "CustomBankNames",
         "DebtPrepaymentChooseMethod", "OwnerPhone",
         // 2026-11-21: «Продавать товар без остатка (в минус)» — правило магазина, одинаковое на всех кассах.
-        "SellWithoutStock",
+        // 2026-12-25: ключ SellIntoMinus вместо SellWithoutStock — с 1.18.15 по умолчанию выключено, прежнее облачное «включено» не подхватывается.
+        "SellIntoMinus",
         // 2026-10-06: штрафы за просрочку проката и долга — одинаковые в чеках всех касс.
         "RentalLatePenaltyPerDay", "DebtLatePenaltyText",
         // 2026-10-06: срок обмена и категории без обмена (магазин одежды) — одинаковые на всех кассах.

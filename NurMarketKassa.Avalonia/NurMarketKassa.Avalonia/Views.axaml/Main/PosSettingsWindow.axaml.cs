@@ -635,7 +635,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             DoubleClickToCartRadio.IsCheckedChanged += ClickToCartMode_Changed;
             SingleClickToCartRadio.IsCheckedChanged += ClickToCartMode_Changed;
             ResetManualAddQtyCheck.IsCheckedChanged += ClickToCartMode_Changed;
-            // 2026-11-21, владелец: «если товара нет на складе, кассир может продавать в минус». Включено по умолчанию; сохраняется сразу (общее для магазина — уходит на другие кассы через SettingsCloudSync).
+            // 2026-11-21, владелец: «если товара нет на складе, кассир может продавать в минус». 2026-12-25: с 1.18.15 по умолчанию выключено (ключ SellIntoMinus); сохраняется сразу (общее для магазина — уходит на другие кассы через SettingsCloudSync).
             _operationsView.SellWithoutStockLabel.Text = Tr.T("Продавать товар без остатка (в минус)", "Калдыксыз товарды сатуу (минуска)", "Sell products without stock (into negative)",
                 "Stoksuz ürün sat (eksiye)", "Qoldiqsiz mahsulotni sotish (minusga)");
             _operationsView.SellWithoutStockHint.Text = Tr.T(

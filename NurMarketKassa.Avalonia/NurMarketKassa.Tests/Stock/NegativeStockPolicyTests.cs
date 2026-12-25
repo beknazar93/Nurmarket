@@ -20,10 +20,19 @@ public sealed class NegativeStockPolicyTests
         finally { UserPreferences.Instance.SellWithoutStock = before; }
     }
 
+    // 2026-12-25, владелец: «убери по умолчанию продажу в минус … при следующем обновлении кому нужно включат сами» — умолчание сменилось на «выключено».
     [Fact]
-    public void Default_IsOn()
+    public void Default_IsOff_Since1815()
     {
-        new UserPreferences().SellWithoutStock.Should().BeTrue("владелец хочет, чтобы кассир мог продавать в минус");
+        new UserPreferences().SellWithoutStock.Should().BeFalse("с 1.18.15 продажа в минус по умолчанию выключена, кому нужно — включают сами");
+    }
+
+    [Fact]
+    public void TurningOn_IsStoredUnderNewKey()
+    {
+        // Старый ключ SellWithoutStock в файле и облаке больше не читается (у всех он был «включено» по умолчанию) — значение живёт в SellIntoMinus.
+        var p = new UserPreferences { SellWithoutStock = true };
+        p.SellIntoMinus.Should().BeTrue("включение кассиром/владельцем пишется в новый ключ");
     }
 
     [Theory]

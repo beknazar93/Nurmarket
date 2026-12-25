@@ -527,8 +527,9 @@ public sealed partial class UserPreferences
                 p.TelegramCommandsEnabled = fromFile.TelegramCommandsEnabled.Value;
             if (fromFile.DebtPrepaymentChooseMethod is not null)
                 p.DebtPrepaymentChooseMethod = fromFile.DebtPrepaymentChooseMethod.Value;
-            if (fromFile.SellWithoutStock is not null) // 2026-11-21: нет в файле — остаётся умолчание «включено»
-                p.SellWithoutStock = fromFile.SellWithoutStock.Value;
+            // 2026-12-25: старое поле SellWithoutStock не читается — с 1.18.15 продажа в минус по умолчанию выключена, включают заново (новое поле SellIntoMinus).
+            if (fromFile.SellIntoMinus is not null)
+                p.SellIntoMinus = fromFile.SellIntoMinus.Value;
             if (!string.IsNullOrWhiteSpace(fromFile.AdvisorCapabilitiesJson))
                 p.AdvisorCapabilitiesJson = fromFile.AdvisorCapabilitiesJson;
             // 2026-11-27: реестр QR-бейджей кассиров (слишком большой — не берём).

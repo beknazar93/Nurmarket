@@ -199,7 +199,7 @@ public sealed partial class UserPreferences
                 ShiftAnalyticsUnlocked = ShiftAnalyticsUnlocked,
                 TelegramCommandsEnabled = TelegramCommandsEnabled,
                 DebtPrepaymentChooseMethod = DebtPrepaymentChooseMethod,
-                SellWithoutStock = SellWithoutStock, // 2026-11-21
+                SellIntoMinus = SellIntoMinus, // 2026-12-25: новый ключ (старый SellWithoutStock больше не пишется)
                 AdvisorCapabilitiesJson = AdvisorCapabilitiesJson,
                 CashierBadgesJson = CashierBadgesJson, // 2026-11-27: QR-бейджи кассиров
                 SphereSettingsJson = SphereSettingsJson, // 2026-11-12: ХМ15
@@ -631,7 +631,8 @@ public sealed partial class UserPreferences
         public bool? ShiftAnalyticsUnlocked { get; set; }
         public bool? TelegramCommandsEnabled { get; set; }
         public bool? DebtPrepaymentChooseMethod { get; set; }
-        public bool? SellWithoutStock { get; set; } // 2026-11-21
+        public bool? SellWithoutStock { get; set; } // 2026-11-21: только для чтения старых файлов (с 1.18.15 не используется)
+        public bool? SellIntoMinus { get; set; } // 2026-12-25
         public string? AdvisorCapabilitiesJson { get; set; }
         public string? CashierBadgesJson { get; set; } // 2026-11-27
         public string? SphereSettingsJson { get; set; }
