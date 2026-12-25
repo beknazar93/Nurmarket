@@ -886,6 +886,10 @@ public sealed partial class UserPreferences
     /// (SettingsCloudSync, CompanyKeys; серверное поле — позже), локально — кэш. Разбор и запись — <see cref="NoFactoryBarcodes"/>.</summary>
     public string? NoFactoryBarcodeIdsJson { get; set; }
 
+    /// <summary>2026-12-25 (модуль «Касса Плюс»): запреты продажи — товары/категории 18+ и «не продаётся с … до …», JSON ≤ 64 КБ; null — правил нет. Общее для магазина
+    /// (SettingsCloudSync, CompanyKeys), правит владелец; разбор и запись — <see cref="SaleRestrictions"/>.</summary>
+    public string? SaleRestrictionsJson { get; set; }
+
     /// <summary>2026-10-30, редактор накладных закупок: окно правки проведённой накладной — "24" (по умолчанию) / "48" / "always". Общее для магазина:
     /// меняет владелец (Настройки → Операции), на все кассы идёт через SettingsCloudSync (CompanyKeys). null — ничего не меняли (24 ч). См. ReceiptEditPolicy.</summary>
     public string? PurchaseEditWindow { get; set; }

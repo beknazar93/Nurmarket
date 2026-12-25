@@ -103,6 +103,9 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         // 2026-11-05 (волна 2-А, функция 1): просроченный товар — «Продать всё равно? / Убрать» (или PIN владельца) по настройке; логика в ExpiredSaleGuard.
         if (!TrainingMode.IsActive && !await ExpiredSaleGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm.Id, vm.Title).ConfigureAwait(true))
             return;
+        // 2026-12-25 (модуль «Касса Плюс»): запреты продажи — «18+» (одно нажатие «Покупателю есть 18») и «по часам» (обход только по PIN владельца/администратора).
+        if (!TrainingMode.IsActive && !await SaleRestrictionGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm).ConfigureAwait(true))
+            return;
 
         // 2026-12-17 (сфера «Аптека»): «Проверьте рецепт» у рецептурного препарата и плашка «срок скоро выйдет»; вне «Аптеки» сервис ничего не делает.
         if (!TrainingMode.IsActive && !await PharmacySaleGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm).ConfigureAwait(true))
@@ -453,6 +456,9 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
 
         // 2026-11-05 (ревью волн 0–3, В4): весовые этикетки (мясо, сыр, колбаса) — главный случай просрочки; проверка та же, что в AddProductFromCatalogAsync.
         if (!TrainingMode.IsActive && !await ExpiredSaleGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm.Id, vm.Title).ConfigureAwait(true))
+            return;
+        // 2026-12-25 (модуль «Касса Плюс»): запреты продажи — «18+» (одно нажатие «Покупателю есть 18») и «по часам» (обход только по PIN владельца/администратора).
+        if (!TrainingMode.IsActive && !await SaleRestrictionGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm).ConfigureAwait(true))
             return;
 
         var cart = ResolveCartService();

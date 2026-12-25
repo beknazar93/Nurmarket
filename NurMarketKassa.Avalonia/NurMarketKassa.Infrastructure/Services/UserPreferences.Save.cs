@@ -210,6 +210,7 @@ public sealed partial class UserPreferences
                 QuickLabelsJson = QuickLabelsJson, // 2026-11-27: «Быстрая печать» ценников
                 ReceiptTemplateJson = ReceiptTemplateJson, // 2026-11-21: редактор чека
                 NoFactoryBarcodeIdsJson = NoFactoryBarcodeIdsJson, // 2026-11-21: отметки «Без заводского штрихкода»
+                SaleRestrictionsJson = SaleRestrictionsJson, // 2026-12-25: запреты продажи (модуль «Касса Плюс»)
                 PurchaseEditWindow = PurchaseEditWindow,
                 StaffAutoMarkMode = StaffAutoMarkMode,
                 IdleLogoutMinutes = IdleLogoutMinutes, // 2026-11-08
@@ -643,6 +644,7 @@ public sealed partial class UserPreferences
         public string? QuickLabelsJson { get; set; } // 2026-11-27
         public string? ReceiptTemplateJson { get; set; } // 2026-11-21
         public string? NoFactoryBarcodeIdsJson { get; set; } // 2026-11-21
+        public string? SaleRestrictionsJson { get; set; } // 2026-12-25
         public string? PurchaseEditWindow { get; set; }
         public string? StaffAutoMarkMode { get; set; }
         public int? IdleLogoutMinutes { get; set; }

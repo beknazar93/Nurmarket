@@ -373,6 +373,7 @@ public static class FraudText
         nameof(GuardAction.RemovalAfterRing) => Tr.T("удаление строки после пробития", "сап урандан кийин өчүрүү", "removing a line after ringing it up", "okutulan satırı silme", "urilgan qatorni o'chirish"),
         nameof(GuardAction.OpenDrawer) => Tr.T("открытие ящика без продажи", "сатуусуз кутуну ачуу", "opening the drawer without a sale", "satışsız çekmece açma", "sotuvsiz tortmani ochish"),
         nameof(GuardAction.ShiftShortage) => Tr.T("закрытие смены с недостачей", "жетишпестик менен сменаны жабуу", "closing the shift with a shortage", "eksikle vardiya kapatma", "kamomad bilan smenani yopish"),
+        nameof(GuardAction.SaleRestriction) => Tr.T("продажа в запрещённые часы", "тыюу салынган саатта сатуу", "sale during restricted hours", "yasak saatlerde satış", "taqiqlangan soatlarda sotish"), // 2026-12-25
         _ => action ?? "",
     };
 

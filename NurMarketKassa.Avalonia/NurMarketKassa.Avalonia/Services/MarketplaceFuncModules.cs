@@ -51,9 +51,10 @@ internal static class MarketplaceFuncModules
         [FuncModuleIds.OnlineStore] = new("store-outline", "#15803D", MarketplaceGroup.Sales, () => T(
             "Сайт магазина, заказы с него и Telegram-бот", "Дүкөндүн сайты, андан келген буйрутмалар жана Telegram-бот",
             "The shop website, its orders and a Telegram bot", "Mağaza sitesi, siparişleri ve Telegram botu", "Do'kon sayti, undan buyurtmalar va Telegram-bot")),
+        // 2026-12-25 (сравнение с UMAG, п. 6): + запреты продажи (18+ и по часам, обход по PIN владельца)
         [FuncModuleIds.KassaPlus] = new("monitor-account", "#C2410C", MarketplaceGroup.Sales, () => T(
-            "Экран покупателя, телефон как сканер и проверка цены", "Сатып алуучунун экраны, телефон сканер катары жана баасын текшерүү",
-            "Customer display, phone as a scanner and price check", "Müşteri ekranı, tarayıcı olarak telefon ve fiyat sorgulama", "Xaridor ekrani, telefon skaner sifatida va narxni tekshirish")),
+            "Экран покупателя, телефон как сканер, проверка цены и запреты продажи (18+, по часам)", "Сатып алуучунун экраны, телефон сканер катары, баасын текшерүү жана сатууга тыюулар (18+, саат боюнча)",
+            "Customer display, phone as a scanner, price check and sale restrictions (18+, by hours)", "Müşteri ekranı, tarayıcı olarak telefon, fiyat sorgulama ve satış kısıtlamaları (18+, saate göre)", "Xaridor ekrani, telefon skaner sifatida, narxni tekshirish va sotuv cheklovlari (18+, soat bo'yicha)")),
     };
 
     internal const string CardPrefix = "func:";

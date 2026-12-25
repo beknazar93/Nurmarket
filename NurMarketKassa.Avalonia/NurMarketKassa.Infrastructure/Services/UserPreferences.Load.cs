@@ -553,6 +553,8 @@ public sealed partial class UserPreferences
                 p.ReceiptTemplateJson = fromFile.ReceiptTemplateJson; // 2026-11-21: редактор чека
             if (!string.IsNullOrWhiteSpace(fromFile.NoFactoryBarcodeIdsJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.NoFactoryBarcodeIdsJson) <= NoFactoryBarcodes.MaxJsonBytes)
                 p.NoFactoryBarcodeIdsJson = fromFile.NoFactoryBarcodeIdsJson; // 2026-11-21
+            if (!string.IsNullOrWhiteSpace(fromFile.SaleRestrictionsJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.SaleRestrictionsJson) <= SaleRestrictions.MaxJsonBytes)
+                p.SaleRestrictionsJson = fromFile.SaleRestrictionsJson; // 2026-12-25: запреты продажи (модуль «Касса Плюс»)
             if (!string.IsNullOrWhiteSpace(fromFile.PurchaseEditWindow))
                 p.PurchaseEditWindow = fromFile.PurchaseEditWindow;
             if (!string.IsNullOrWhiteSpace(fromFile.StaffAutoMarkMode))

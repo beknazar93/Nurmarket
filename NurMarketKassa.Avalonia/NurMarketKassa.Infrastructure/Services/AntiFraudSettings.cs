@@ -93,6 +93,8 @@ public enum GuardAction
     RemovalAfterRing,
     OpenDrawer,
     ShiftShortage,
+    /// <summary>2026-12-25 (модуль «Касса Плюс»): обход запрета продажи по часам PIN-ом владельца/администратора (запись в журнал; в правилах «PIN старшего» не участвует).</summary>
+    SaleRestriction,
 }
 
 /// <summary>Правила «спросить PIN старшего». Выключено = как раньше (никаких вопросов).</summary>

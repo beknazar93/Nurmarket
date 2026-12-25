@@ -215,6 +215,9 @@ public partial class OperationsSettingsView : UserControl
             OpsCardList.Children.Add(new RememberSearchSettingsCard());
         // 2026-11-14 (П0-1): «Налоги и ККМ» — режим фискализации, ставки НДС и НсП; только владелец и администратор, только когда сервер знает fiscal_kassa (FiscalSettingsCard).
         OpsCardList.Children.Add(new FiscalSettingsCard());
+        // 2026-12-25 (модуль «Касса Плюс»): «Запреты продажи» (18+ и по часам) — правит владелец, только в программе владельца; без модуля карточка скрыта.
+        if (NurMarketKassa.Services.AppMode.IsOwner)
+            OpsCardList.Children.Add(new SaleRestrictionsSettingsCard());
         // 2026-10-30: тумблеры возможностей Нур Советника — карточка из кода сразу за карточкой Telegram-бота и ключей ИИ.
         _advisorCard = new AdvisorSettingsCard();
         OpsCardList.Children.Insert(OpsCardList.Children.IndexOf(AiKeysCard) + 1, _advisorCard);
