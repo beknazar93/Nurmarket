@@ -37,6 +37,16 @@ public static class ShiftCashFlowSync
     private static readonly Dictionary<string, int> ClosedShiftFailures = new(StringComparer.OrdinalIgnoreCase);
     private const int ClosedShiftMaxAttempts = 3;
 
+    /// <summary>2026-12-26 (логи сервера, п. 2): сервер впервые отказал операции (403 «нет права», shift_closed, другой 4xx) — текст для кассира. Подписчик — окно кассы;
+    /// приходит с потока пула, один раз на новую отметку отказа (повторы по паузе молчат).</summary>
+    public static event Action<string>? RefusalNotice;
+
+    private static void RaiseRefusalNotice(string text)
+    {
+        try { RefusalNotice?.Invoke(text); }
+        catch (Exception ex) { PosLogger.Log($"Внесение/изъятие: сообщение об отказе сервера не показано: {ex.Message}", "WARNING"); }
+    }
+
     /// <summary>2026-10-27 (аудит кассы, В-5): внесения/изъятия, не дошедшие до сервера, раньше уходили только в ТЕКУЩУЮ смену. Если
     /// смену закрыли (кассир без связи, сервер сам в 01:00), хвосты оставались в cash_history.json навсегда, а Z на сайте показывал
     /// недостачу, которой нет. Теперь досылаем и для остальных смен с хвостами. Возвращает число смен, по которым ещё остались хвосты.</summary>
@@ -99,7 +109,8 @@ public static class ShiftCashFlowSync
     }
 
     /// <param name="external">2026-11-03 (ревью С-3): внешний токен с «скользящим» сроком (закрытие смены: 8 с с последнего ответа сервера) — тогда общий срок budget не ставится.</param>
-    public static async Task PushPendingAsync(string? shiftId, TimeSpan? budget = null, CancellationToken external = default)
+    /// <param name="manual">2026-12-26: «Отправить» в «Неотправленном» — паузы после отказа сервера (403, shift_closed) не ждём.</param>
+    public static async Task PushPendingAsync(string? shiftId, TimeSpan? budget = null, CancellationToken external = default, bool manual = false)
     {
         if (string.IsNullOrWhiteSpace(shiftId) || !Guid.TryParse(shiftId, out _))
             return;
@@ -139,9 +150,16 @@ public static class ShiftCashFlowSync
             // операции одним коротким запросом вместо чтения всех движений смены (у большого
             // магазина это десятки страниц). Фильтр не ответил — как раньше, по всей смене.
             Dictionary<string, (string Id, string? Kind)>? existing = null;
+            // 2026-12-26 (логи сервера, п. 2): операции с отметкой отказа (403 / shift_closed / другой 4xx) шлём только по паузе CashFlowRefusalPolicy, не каждую минуту.
+            var refusals = ShiftCashOperationsStore.RefusalStates();
+            var currentUser = PosApp.CurrentUserId;
 
             foreach (var op in pending)
             {
+                if (refusals.TryGetValue(op.Id, out var refused)
+                    && !CashFlowRefusalPolicy.ShouldTry(refused.Code, refused.Attempts, refused.RefusedAtUtc, refused.UserId, currentUser, DateTime.UtcNow, manual))
+                    continue;
+
                 var known = await NurCrmReportsApi.CashFlowsBySourceIdAsync(op.Id, cts.Token).ConfigureAwait(false);
                 if (known is null)
                 {
@@ -196,18 +214,41 @@ public static class ShiftCashFlowSync
                 JsonElement created;
                 try
                 {
-                    created = await PosApp.ShiftApi.ConstructionCashFlowCreateAsync(body, cts.Token).ConfigureAwait(false);
+                    try
+                    {
+                        created = await PosApp.ShiftApi.ConstructionCashFlowCreateAsync(body, cts.Token).ConfigureAwait(false);
+                    }
+                    catch (ApiException ex) when (ex.StatusCode == 400 && body.ContainsKey("category")
+                                                  && (ex.Message.Contains("category", StringComparison.OrdinalIgnoreCase)
+                                                      || ex.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("category", out _)))
+                    {
+                        // Отказ 400 по category — движение не записано: повторяем без неё (статья остаётся в названии).
+                        // Сервер не принимает category вместе со сменой — больше не шлём до перезапуска (ТЗ ч. 24.4).
+                        _categoryRejected = true;
+                        PosLogger.Log($"{op.Type}: сервер отверг category статьи «{op.ArticleRu}» ({ex.Message}) — без неё, статья в названии.", "WARNING");
+                        body.Remove("category");
+                        created = await PosApp.ShiftApi.ConstructionCashFlowCreateAsync(body, cts.Token).ConfigureAwait(false);
+                    }
                 }
-                catch (ApiException ex) when (ex.StatusCode == 400 && body.ContainsKey("category")
-                                              && (ex.Message.Contains("category", StringComparison.OrdinalIgnoreCase)
-                                                  || ex.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("category", out _)))
+                catch (ApiException ex) when (CashFlowRefusalPolicy.Classify(ex) is var refusal and not CashFlowRefusal.None)
                 {
-                    // Отказ 400 по category — движение не записано: повторяем без неё (статья остаётся в названии).
-                    // Сервер не принимает category вместе со сменой — больше не шлём до перезапуска (ТЗ ч. 24.4).
-                    _categoryRejected = true;
-                    PosLogger.Log($"{op.Type}: сервер отверг category статьи «{op.ArticleRu}» ({ex.Message}) — без неё, статья в названии.", "WARNING");
-                    body.Remove("category");
-                    created = await PosApp.ShiftApi.ConstructionCashFlowCreateAsync(body, cts.Token).ConfigureAwait(false);
+                    // 2026-12-26 (логи сервера, п. 2): постоянный отказ — операцию не удаляем, ставим отметку и паузу; 403 (нет права «Менять: кассы») и
+                    // shift_closed касаются всех операций этой смены — отмечаем их все сразу, остальные запросы не шлём.
+                    var code = CashFlowRefusalPolicy.CodeOf(refusal)!;
+                    var ids = refusal is CashFlowRefusal.Forbidden or CashFlowRefusal.ShiftClosed
+                        ? pending.Select(x => x.Id).ToList()
+                        : new List<string> { op.Id };
+                    var fresh = ShiftCashOperationsStore.MarkRefused(ids, code, currentUser, ex.Message);
+                    var attempts = ShiftCashOperationsStore.RefusalStates().TryGetValue(op.Id, out var st) ? st.Attempts : 1;
+                    var next = refusal == CashFlowRefusal.ShiftClosed
+                        ? "сама больше не отправляется — нужно решение владельца"
+                        : $"следующая попытка не раньше чем через {CashFlowRefusalPolicy.PauseAfter(attempts).TotalMinutes:0} мин";
+                    PosLogger.Log($"{op.Type} {op.Amount:0.00}: сервер отказал ({ex.StatusCode}, {code}: {ex.Message}) — операция сохранена на кассе, {next} (отмечено операций: {ids.Count}).", "WARNING");
+                    if (fresh.Count > 0 && CashFlowRefusalPolicy.ReasonText(code) is { } reason)
+                        RaiseRefusalNotice(reason);
+                    if (refusal is CashFlowRefusal.Forbidden or CashFlowRefusal.ShiftClosed)
+                        break;
+                    continue;
                 }
                 var flowId = Str(created, "id");
                 // Вид берём из ответа: старый сервер без «shift_drawer_inflow» мог записать другой.

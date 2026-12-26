@@ -1465,17 +1465,129 @@ public static class SettingsCloudSync
         }
     }
 
+    // 2026-12-26 (логи сервера: PATCH app-settings/nurmarket-kassa/ — 413 Payload Too Large, 31 раз за день): пределы сервера — 64 КБ на один ключ, 256 КБ на весь документ.
+    internal const int MaxKeyBytes = 64 * 1024;
+    internal const int MaxDocumentBytes = 256 * 1024;
+
+    /// <summary>2026-12-26: хэш тела, на которое сервер ответил 413 (по адресу): то же тело больше не шлём — ответ был бы тем же.</summary>
+    private static readonly Dictionary<string, string> Rejected413 = new(StringComparer.Ordinal);
+
+    /// <summary>2026-12-26: о каких ключах уже сказали «слишком большой» в этом запуске (один раз на ключ).</summary>
+    private static readonly HashSet<string> ReportedTooBig = new(StringComparer.Ordinal);
+
+    /// <summary>2026-12-26: ключи, из-за которых сервер ответил 413 (адрес|ключ), — до перезапуска не отправляются, остальные настройки уходят без них.</summary>
+    private static readonly HashSet<string> Deferred413 = new(StringComparer.Ordinal);
+
+    /// <summary>2026-12-26 (логи сервера, 413): настройка не ушла на сервер из-за размера — текст для владельца/кассира (один раз на ключ). Подписчик — App (плашка).</summary>
+    public static event Action<string>? PushProblem;
+
+    /// <summary>2026-12-26: последнее такое сообщение (для окна настроек и журнала); null — проблем не было.</summary>
+    public static string? LastPushProblem { get; private set; }
+
+    /// <summary>2026-12-26: размер ключа в теле PATCH — имя и значение JSON в UTF-8.</summary>
+    internal static int KeyBytes(string key, string json) => System.Text.Encoding.UTF8.GetByteCount(key) + System.Text.Encoding.UTF8.GetByteCount(json) + 4;
+
+    /// <summary>2026-12-26 (логи сервера, 413): что отправить и что оставить на компьютере. Ключ больше 64 КБ не отправляется; если всё тело больше 256 КБ —
+    /// откладываются самые большие ключи, пока остальное не влезет. Локально ничего не удаляется.</summary>
+    internal static (List<KeyValuePair<string, string>> Send, List<(string Key, int Bytes)> TooBig) SplitBySize(IReadOnlyList<KeyValuePair<string, string>> changed)
+    {
+        var send = new List<KeyValuePair<string, string>>();
+        var tooBig = new List<(string Key, int Bytes)>();
+        foreach (var kv in changed)
+        {
+            var bytes = KeyBytes(kv.Key, kv.Value);
+            if (bytes > MaxKeyBytes)
+                tooBig.Add((kv.Key, bytes));
+            else
+                send.Add(kv);
+        }
+        var total = send.Sum(kv => KeyBytes(kv.Key, kv.Value)) + 2;
+        while (total > MaxDocumentBytes && send.Count > 0)
+        {
+            var biggest = send.OrderByDescending(kv => KeyBytes(kv.Key, kv.Value)).First();
+            var bytes = KeyBytes(biggest.Key, biggest.Value);
+            send.Remove(biggest);
+            tooBig.Add((biggest.Key, bytes));
+            total -= bytes;
+        }
+        return (send, tooBig);
+    }
+
+    internal static string PayloadHash(string path, JsonObject body) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(path + "\n" + body.ToJsonString())));
+
+    internal static string TooBigText(string key, int bytes) => Tr.T(
+        $"Настройка «{key}» слишком большая для сервера ({bytes / 1024} КБ, предел {MaxKeyBytes / 1024} КБ на настройку). На другие устройства она не перенесётся, на этом компьютере сохранена.",
+        $"«{key}» жөндөөсү сервер үчүн өтө чоң ({bytes / 1024} КБ, бир жөндөөгө чек {MaxKeyBytes / 1024} КБ). Башка түзмөктөргө өтпөйт, бул компьютерде сакталды.",
+        $"The setting “{key}” is too large for the server ({bytes / 1024} KB, limit {MaxKeyBytes / 1024} KB per setting). It will not move to other devices; it is kept on this computer.",
+        $"«{key}» ayarı sunucu için çok büyük ({bytes / 1024} KB, ayar başına sınır {MaxKeyBytes / 1024} KB). Diğer cihazlara taşınmayacak, bu bilgisayarda saklandı.",
+        $"«{key}» sozlamasi server uchun juda katta ({bytes / 1024} KB, bitta sozlamaga chegara {MaxKeyBytes / 1024} KB). Boshqa qurilmalarga o'tmaydi, bu kompyuterda saqlandi.");
+
+    internal static string DocumentTooBigText(string key, int bytes) => Tr.T(
+        $"Сервер не принял настройки: общий объём больше предела ({MaxDocumentBytes / 1024} КБ). Самая большая из отправленных — «{key}» ({bytes / 1024} КБ). Настройки сохранены на этом компьютере.",
+        $"Сервер жөндөөлөрдү кабыл алган жок: жалпы көлөмү чектен ашты ({MaxDocumentBytes / 1024} КБ). Жөнөтүлгөндөрдүн эң чоңу — «{key}» ({bytes / 1024} КБ). Жөндөөлөр бул компьютерде сакталды.",
+        $"The server did not accept the settings: the total size is over the limit ({MaxDocumentBytes / 1024} KB). The largest one sent is “{key}” ({bytes / 1024} KB). The settings are kept on this computer.",
+        $"Sunucu ayarları kabul etmedi: toplam boyut sınırı aşıyor ({MaxDocumentBytes / 1024} KB). Gönderilenlerin en büyüğü «{key}» ({bytes / 1024} KB). Ayarlar bu bilgisayarda saklandı.",
+        $"Server sozlamalarni qabul qilmadi: umumiy hajm chegaradan katta ({MaxDocumentBytes / 1024} KB). Yuborilganlarning eng kattasi — «{key}» ({bytes / 1024} KB). Sozlamalar bu kompyuterda saqlandi.");
+
+    private static void ReportTooBig(string path, string key, int bytes, string? text = null)
+    {
+        PosLogger.Log($"Настройки на сервере: ключ «{key}» — {bytes} байт (предел {MaxKeyBytes} на ключ, {MaxDocumentBytes} на документ) — в {path} не отправлен, остаётся на этом компьютере.", "WARNING");
+        lock (ReportedTooBig)
+        {
+            if (!ReportedTooBig.Add(path + "|" + key))
+                return;
+        }
+        text ??= TooBigText(key, bytes);
+        LastPushProblem = text;
+        try { PushProblem?.Invoke(text); }
+        catch (Exception ex) { PosLogger.Log($"Настройки: сообщение о большом ключе не показано: {ex.Message}", "WARNING"); }
+    }
+
     private static async Task<bool> PatchAsync(NurMarketApiClient api, string path, List<KeyValuePair<string, string>> changed)
     {
+        // 2026-12-26 (логи сервера: 413 31 раз за день): слишком большие ключи не отправляем (остаются на компьютере и не считаются отправленными), остальное — уходит.
+        lock (Deferred413)
+            changed.RemoveAll(kv => Deferred413.Contains(path + "|" + kv.Key));
+        var (send, tooBig) = SplitBySize(changed);
+        foreach (var (key, bytes) in tooBig)
+            ReportTooBig(path, key, bytes);
+        if (tooBig.Count > 0)
+            changed.RemoveAll(kv => tooBig.Any(t => t.Key == kv.Key));
+        if (send.Count == 0)
+            return false;
         var settings = new JsonObject();
-        foreach (var (key, json) in changed)
+        foreach (var (key, json) in send)
             settings[key] = JsonNode.Parse(json);
+        var hash = PayloadHash(path, settings);
+        lock (Rejected413)
+        {
+            if (Rejected413.TryGetValue(path, out var rejected) && rejected == hash)
+                return false; // 2026-12-26: то же тело сервер уже отклонил 413 — не шлём, ответ был бы тем же
+        }
         try
         {
             // Тело — сами настройки (проверено 05.10: сервер сливает верхний уровень, null удаляет ключ).
             await api.RequestAsync(new HttpMethod("PATCH"), path, settings, null, CancellationToken.None, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
             PosLogger.Log($"Настройки на сервере: {path.Split('/')[1]} — {string.Join(", ", changed.Select(c => c.Key))}.", "INFO");
+            lock (Rejected413)
+                Rejected413.Remove(path);
             return true;
+        }
+        catch (ApiException ex) when (ex.StatusCode == 413)
+        {
+            // 2026-12-26 (логи сервера): сервер считает и ключи, которых в этом теле нет (весь документ ≤ 256 КБ). Запоминаем тело, называем самый большой ключ.
+            lock (Rejected413)
+                Rejected413[path] = hash;
+            var biggest = send.Select(kv => (kv.Key, Bytes: KeyBytes(kv.Key, kv.Value))).OrderByDescending(x => x.Bytes).First();
+            PosLogger.Log($"Настройки на сервере: 413 (слишком большое тело) в {path}; ключи: {string.Join(", ", send.Select(kv => $"{kv.Key}={KeyBytes(kv.Key, kv.Value)}"))} байт. То же тело больше не отправляется.", "WARNING");
+            ReportTooBig(path, biggest.Key, biggest.Bytes, biggest.Bytes > MaxKeyBytes ? null : DocumentTooBigText(biggest.Key, biggest.Bytes));
+            // Остальные настройки — без самого большого ключа (он остаётся на компьютере до перезапуска); одним запросом, без повтора того же тела.
+            lock (Deferred413)
+                Deferred413.Add(path + "|" + biggest.Key);
+            if (send.Count > 1)
+                return await PatchAsync(api, path, changed).ConfigureAwait(false);
+            return false;
         }
         catch (ApiException ex) when (ex.StatusCode == 403)
         {

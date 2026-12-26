@@ -211,6 +211,14 @@ public static class ServerErrorCodes
         "PIN belirlenmemiş — Ayarlar → Çalışanlar bölümünde belirleyin.",
         "PIN o'rnatilmagan — Sozlamalar → Xodimlar bo'limida o'rnating.");
 
+    /// <summary>2026-12-26 (логи сервера, просьба бэкенда п. 1): продажа в минус, а PIN владельца/админа не задан (has_pin=false или 400 pin_not_set) — окно PIN не спрашиваем.</summary>
+    public static string OwnerPinNotSetForMinusText() => Tr.T(
+        "Владелец ещё не задал PIN. Задайте PIN или разрешите продажу без остатка.",
+        "Ээси PIN кодду азырынча койгон жок. PIN коюңуз же калдыксыз сатууга уруксат бериңиз.",
+        "The owner has not set a PIN yet. Set a PIN or allow selling without stock.",
+        "Sahip henüz PIN belirlemedi. PIN belirleyin veya stoksuz satışa izin verin.",
+        "Egasi hali PIN o'rnatmagan. PIN o'rnating yoki qoldiqsiz sotishga ruxsat bering.");
+
     /// <summary>2026-11-19 (ответ Умара 19.11, п. 5): сумма оплаты (payment.received) длиннее 12 цифр — сервер отвечает 400 validation_error и ничего не пишет.
     /// Поле ищется в fields / errors / вложенном payment и, как запасной путь, в тексте тела.</summary>
     public static bool IsPaymentReceivedError(Exception? ex)

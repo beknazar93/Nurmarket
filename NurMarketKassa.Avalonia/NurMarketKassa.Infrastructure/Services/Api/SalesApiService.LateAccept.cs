@@ -15,6 +15,9 @@ public interface IPosLateAcceptApi
 
     /// <summary>POST pos/checkout/ с Idempotency-Key и (если есть) X-Confirm-Token; accept_late уже должен стоять в теле.</summary>
     Task<JsonElement> PosLateCheckoutAsync(JsonObject body, string idempotencyKey, string? confirmToken, TimeSpan timeout, CancellationToken ct = default);
+
+    /// <summary>2026-12-26 (логи сервера: 400 pin_not_set): GET users/auth/pin/settings/ → has_pin. null — неизвестно (заглушки, старый сервер, поля нет).</summary>
+    Task<bool?> OwnerPinIsSetAsync(CancellationToken ct = default) => Task.FromResult<bool?>(null);
 }
 
 /// <summary>Итог проверки PIN владельца. Token — значение для X-Confirm-Token (значение в журнал не пишется). Rejected — сервер ЯВНО сказал «PIN неверен»; Unauthorized — 401/403 (сессия истекла/нет прав, попытка PIN не тратится).</summary>
@@ -30,6 +33,20 @@ public sealed partial class SalesApiService : IPosLateAcceptApi
     // Сначала явные имена подтверждения, затем `token` — но только если в ответе нет access/refresh (иначе это ответ входа, а не подтверждение).
     // access/refresh НЕ принимаются никогда: токен сессии нельзя подставлять в X-Confirm-Token. Значение токена не логируется.
     private static readonly string[] ConfirmTokenFieldCandidates = ["confirm_token", "confirmation_token", "x_confirm_token", "token"];
+
+    /// <summary>2026-12-26 (логи сервера, жалоба бэкенда п. 1): перед окном PIN смотрим has_pin — у большинства компаний PIN не задан, и кассир с любым кодом получал 400 pin_not_set.
+    /// Ответ сервера: <c>{"require_pin": false, "has_pin": false}</c>.</summary>
+    public async Task<bool?> OwnerPinIsSetAsync(CancellationToken ct = default)
+    {
+        var response = await _client.RequestAsync(HttpMethod.Get, "api/users/auth/pin/settings/", null, null, ct, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        return ParseHasPin(response);
+    }
+
+    /// <summary>2026-12-26: поле has_pin ответа users/auth/pin/settings/ (true/false); нет поля или не логическое — null.</summary>
+    public static bool? ParseHasPin(JsonElement response) =>
+        response.ValueKind == JsonValueKind.Object && response.TryGetProperty("has_pin", out var v)
+            ? v.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null }
+            : null;
 
     public async Task<OwnerPinResult> VerifyOwnerPinAsync(string pin, CancellationToken ct = default)
     {

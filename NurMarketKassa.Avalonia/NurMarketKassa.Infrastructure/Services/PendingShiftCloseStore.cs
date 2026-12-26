@@ -51,6 +51,45 @@ public static class PendingShiftCloseStore
         /// <summary>2026-10-30 (приёмка 1.17.65, «Важно»): компания, в которой смена закрыта на кассе. Фоновое закрытие выполняется только для неё: после входа в другую
         /// компанию чужую смену «закрыть» нельзя (она не найдётся или, хуже, закроется по чужому токену). Пусто — запись старого формата (как раньше, без проверки).</summary>
         public string? CompanyId { get; set; }
+
+        /// <summary>2026-12-26 (логи сервера: close/ одной смены — 401 запрос за день): после постоянного отказа сервера (4xx) — не раньше этого момента (UTC).
+        /// Хранится в файле, поэтому перезапуск кассы паузу не сбрасывает. Пусто — пробовать сразу.</summary>
+        public DateTime? NextTryUtc { get; set; }
+
+        /// <summary>2026-12-26: сколько постоянных отказов (4xx) подряд — от него растёт пауза (<see cref="RefusalPause"/>).</summary>
+        public int Refusals { get; set; }
+    }
+
+    /// <summary>2026-12-26 (логи сервера): паузы после постоянных отказов закрытия подряд: 10 мин, 30 мин, 1 ч, 3 ч, далее не чаще раза в 6 ч.</summary>
+    internal static readonly TimeSpan[] RefusalSteps =
+    {
+        TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), TimeSpan.FromHours(3), TimeSpan.FromHours(6),
+    };
+
+    internal static TimeSpan RefusalPause(int refusals) => RefusalSteps[Math.Clamp(refusals, 1, RefusalSteps.Length) - 1];
+
+    /// <summary>2026-12-26: рано ли ещё повторять закрытие этой смены после постоянного отказа.</summary>
+    public static bool IsPaused(Entry entry, DateTime nowUtc) => entry.NextTryUtc is { } next && nowUtc < next;
+
+    /// <summary>2026-12-26 (логи сервера): постоянный отказ закрытия (4xx) — запись остаётся видимой в «Неотправленном», следующая попытка — по растущей паузе.
+    /// Возвращает назначенную паузу.</summary>
+    public static TimeSpan RecordRefusal(string shiftId, string? error, DateTime nowUtc)
+    {
+        lock (Gate)
+        {
+            if (!TryLoadForWrite(out var all))
+                return RefusalSteps[0];
+            var entry = all.FirstOrDefault(e => string.Equals(e.ShiftId, shiftId, StringComparison.OrdinalIgnoreCase));
+            if (entry == null)
+                return RefusalSteps[0];
+            entry.Attempts++;
+            entry.Refusals++;
+            entry.LastError = error;
+            var pause = RefusalPause(entry.Refusals);
+            entry.NextTryUtc = nowUtc + pause;
+            SaveNoLock(all);
+            return pause;
+        }
     }
 
     public static List<Entry> LoadAll()

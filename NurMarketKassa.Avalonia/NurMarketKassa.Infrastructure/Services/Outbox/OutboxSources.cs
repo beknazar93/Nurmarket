@@ -330,6 +330,15 @@ public sealed class ShiftCloseOutboxSource : IOutboxSource
             var reason = e.LastError;
             if (queuedShifts.Contains(e.ShiftId))
                 reason = Tr.T("Ждёт отправки чеков этой смены — закрытие уйдёт после них.", "Бул сменанын чектеринин жөнөтүлүшүн күтөт — жабуу алардан кийин кетет.", "Waiting for this shift's receipts to be sent — the closing goes after them.", "Bu vardiyanın fişlerinin gönderilmesini bekliyor — kapanış onlardan sonra gider.", "Shu smena cheklari yuborilishini kutmoqda — yopish ulardan keyin ketadi.");
+            // 2026-12-26 (логи сервера: close/ одной смены 401 раз за день): сервер постоянно отказывает (4xx) — запись видна красным, с причиной и временем следующей попытки.
+            var refused = e.Refusals > 0 && !queuedShifts.Contains(e.ShiftId);
+            if (refused && e.NextTryUtc is { } next)
+                reason = (string.IsNullOrWhiteSpace(reason) ? "" : reason.Trim() + "\n") + Tr.T(
+                    $"Сервер не принимает закрытие. Следующая попытка не раньше {next.ToLocalTime():dd.MM HH:mm} (можно «Повторить» сейчас).",
+                    $"Сервер жабууну кабыл албай жатат. Кийинки аракет {next.ToLocalTime():dd.MM HH:mm} мурун эмес («Кайра аракет» азыр болот).",
+                    $"The server does not accept the closing. Next attempt not before {next.ToLocalTime():dd.MM HH:mm} (you can “Retry” now).",
+                    $"Sunucu kapanışı kabul etmiyor. Sonraki deneme {next.ToLocalTime():dd.MM HH:mm} öncesinde değil (şimdi «Tekrar dene» yapılabilir).",
+                    $"Server yopishni qabul qilmayapti. Keyingi urinish {next.ToLocalTime():dd.MM HH:mm} dan oldin emas (hozir «Qayta urinish» mumkin).");
             return new OutboxItem
             {
                 Source = SourceName,
@@ -340,12 +349,12 @@ public sealed class ShiftCloseOutboxSource : IOutboxSource
                         + DateTime.SpecifyKind(e.ClosedLocallyAtUtc, DateTimeKind.Utc).ToLocalTime().ToString("dd.MM HH:mm", CultureInfo.InvariantCulture),
                 Amount = decimal.TryParse(e.ClosingCash, NumberStyles.Any, CultureInfo.InvariantCulture, out var cash) ? cash : null,
                 CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(e.ClosedLocallyAtUtc, DateTimeKind.Utc)),
-                Status = OutboxStatus.Waiting,
+                Status = refused ? OutboxStatus.Error : OutboxStatus.Waiting, // 2026-12-26
                 Reason = reason,
                 Attempts = e.Attempts,
                 Details = Tr.T("Наличных при закрытии: ", "Жабууда накталай: ", "Cash at closing: ", "Kapanışta nakit: ", "Yopishda naqd: ") + (e.ClosingCash ?? "—"),
                 CanSend = !foreign && !queuedShifts.Contains(e.ShiftId),
-                CanRetry = false,
+                CanRetry = refused && !foreign, // 2026-12-26: «Повторить» — сразу, мимо паузы после отказа
                 CanRemove = false,
             };
         }).ToList();
@@ -358,7 +367,8 @@ public sealed class ShiftCloseOutboxSource : IOutboxSource
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { id }), ct).ConfigureAwait(false);
     }
 
-    public bool Retry(string id) => false;
+    // 2026-12-26: «Повторить» у закрытия с отказом сервера — запись остаётся, отправка идёт сразу (SendAsync: ручная отправка паузу не ждёт).
+    public bool Retry(string id) => PendingShiftCloseStore.TryGet(id) is not null;
 
     public bool Remove(string id, string who) => false;
 

@@ -125,7 +125,8 @@ public static class ExpiredSaleGuard
     // 2026-12-23 (аудит №3 кассы, п. 8, У-2/У-3): PIN проверяется сервером ПРЯМО В ОКНЕ PIN («Проверяю PIN…», ошибка красным там же, неверный — повтор там же, до 3 попыток).
     // Раньше окно закрывалось до ответа сервера (кассир не видел, принят ли PIN), а «нет связи»/блокировка показывались отдельным окном, за которым шло второе сообщение.
     // reason — строка «зачем PIN» над приглашением (например, пополнение при продаже).
-    internal static async Task<bool> AskOwnerPinAsync(Action<string>? onSeniorBadge = null, string? reason = null)
+    // 2026-12-26 (логи сервера: 400 pin_not_set): notSetText — текст вместо общего «PIN не задан», если сервер так ответил (продажа в минус говорит, что делать владельцу).
+    internal static async Task<bool> AskOwnerPinAsync(Action<string>? onSeniorBadge = null, string? reason = null, string? notSetText = null)
     {
         LastPinCheckUnavailable = false;
         LastPinToken = null;
@@ -148,6 +149,9 @@ public static class ExpiredSaleGuard
             LastPinCheckUnavailable = verified.Status == LatePinStatus.Unavailable;
             if (verified.Status == LatePinStatus.Ok)
                 LastPinToken = verified.Token;
+            // 2026-12-26 (логи сервера): pin_not_set — повторять бесполезно при любом коде, окно выключает ввод (Final).
+            if (verified.PinNotSet)
+                return new CodeCheckReply(false, notSetText ?? verified.Message, false, Final: true);
             return verified.Status == LatePinStatus.Ok
                 ? CodeCheckReply.Accepted
                 : new CodeCheckReply(false, verified.Message, verified.Status == LatePinStatus.Wrong);

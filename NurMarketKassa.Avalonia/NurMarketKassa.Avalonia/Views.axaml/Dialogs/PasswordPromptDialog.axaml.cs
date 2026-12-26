@@ -197,6 +197,17 @@ public partial class PasswordPromptDialog : Window, ICashierBadgeScanTarget
             Close(true);
             return;
         }
+        if (reply.Final)
+        {
+            // 2026-12-26 (логи сервера: касса 4 раза слала PIN и 4 раза получала 400 pin_not_set): PIN не задан — любой код получит тот же отказ.
+            // Текст причины остаётся в окне, ввод и «Подтвердить» выключены, кассир закрывает окно «Отменой».
+            _attemptsOver = true;
+            ShowBadgeError(reply.Error ?? "");
+            ConfirmButton.IsEnabled = false;
+            PasswordBox.IsEnabled = false;
+            CancelButton.Focus();
+            return;
+        }
         if (reply.Wrong && --_wrongLeft <= 0)
         {
             // 2026-12-23 (аудит №4 кассы, п. 10, У-2): после трёх неверных PIN окно раньше закрывалось молча, дальше только «не хватает товара». Теперь — ясное сообщение
