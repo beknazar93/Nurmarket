@@ -91,6 +91,29 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
     private Task<List<ProductVariantDto>?> LoadProductVariantsAsync(string productId) =>
         ProductVariantCache.GetAsync(productId, TimeSpan.FromSeconds(4));
 
+    /// <summary>2026-12-26 (аудит кассы, п.8): запреты продажи при добавлении — подтверждения привязаны к текущему чеку.</summary>
+    private Task<bool> ConfirmSaleRestrictionsAsync(CatalogProductTileVm vm)
+    {
+        var cart = ResolveCartService();
+        return SaleRestrictionGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm, cart.HasCart ? cart.CartId : null, !cart.HasCart || cart.LineCount == 0);
+    }
+
+    /// <summary>2026-12-26 (аудит кассы, п.8): id корзины чека, ушедшего в оплату, — после успеха его подтверждения забываются.</summary>
+    private string? _restrictionPaidCartId;
+
+    /// <summary>2026-12-26 (аудит кассы, п.4): перед оплатой — запреты по всем строкам чека (модуль «Касса Плюс»; выключен — сразу true).</summary>
+    private async Task<bool> ConfirmSaleRestrictionsBeforePaymentAsync()
+    {
+        if (TrainingMode.IsActive || !SaleRestrictionFeature.IsAvailable)
+            return true;
+        var cart = ResolveCartService();
+        if (!cart.HasCart)
+            return true;
+        _restrictionPaidCartId = cart.CartId;
+        var lines = cart.Items.Where(i => !string.IsNullOrWhiteSpace(i.ProductId)).Select(i => (i.ProductId!, i.Name)).ToList();
+        return await SaleRestrictionGuard.ConfirmBeforePaymentAsync(PosDialogHost.ResolveOwner(this), lines, cart.CartId).ConfigureAwait(true);
+    }
+
     internal async Task AddProductFromCatalogAsync(CatalogProductTileVm vm, string? lineNameOverride = null)
     {
         if (!_session.IsShiftOpen && !TrainingMode.IsActive) // 2026-11-13 (Н-1): в учебном режиме смену не открываем
@@ -104,7 +127,8 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         if (!TrainingMode.IsActive && !await ExpiredSaleGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm.Id, vm.Title).ConfigureAwait(true))
             return;
         // 2026-12-25 (модуль «Касса Плюс»): запреты продажи — «18+» (одно нажатие «Покупателю есть 18») и «по часам» (обход только по PIN владельца/администратора).
-        if (!TrainingMode.IsActive && !await SaleRestrictionGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm).ConfigureAwait(true))
+        // 2026-12-26 (аудит кассы, п.8): подтверждения — в пределах этого чека (id корзины); пустой чек — прошлые подтверждения не действуют.
+        if (!TrainingMode.IsActive && !await ConfirmSaleRestrictionsAsync(vm).ConfigureAwait(true))
             return;
 
         // 2026-12-17 (сфера «Аптека»): «Проверьте рецепт» у рецептурного препарата и плашка «срок скоро выйдет»; вне «Аптеки» сервис ничего не делает.
@@ -458,7 +482,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         if (!TrainingMode.IsActive && !await ExpiredSaleGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm.Id, vm.Title).ConfigureAwait(true))
             return;
         // 2026-12-25 (модуль «Касса Плюс»): запреты продажи — «18+» (одно нажатие «Покупателю есть 18») и «по часам» (обход только по PIN владельца/администратора).
-        if (!TrainingMode.IsActive && !await SaleRestrictionGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm).ConfigureAwait(true))
+        if (!TrainingMode.IsActive && !await ConfirmSaleRestrictionsAsync(vm).ConfigureAwait(true))
             return;
 
         var cart = ResolveCartService();

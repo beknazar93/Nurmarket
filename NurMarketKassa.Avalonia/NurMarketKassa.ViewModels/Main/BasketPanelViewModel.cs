@@ -269,6 +269,9 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     /// сервером и при необходимости открывает смену; false — платить нельзя.</summary>
     public Func<Task<bool>>? EnsureShiftBeforePayment { get; set; }
 
+    /// <summary>2026-12-26 (аудит кассы, п.4): запреты продажи («по часам», «18+») по строкам чека перед оплатой (на UI-потоке); false — платить нельзя.</summary>
+    public Func<Task<bool>>? ConfirmRestrictionsBeforePayment { get; set; }
+
     /// <summary>Оплата прошла (на UI-потоке). Окно кассы по нему подтягивает остаток смены.</summary>
     public event EventHandler? CheckoutSucceeded;
 

@@ -191,6 +191,9 @@ public partial class MainWindow : Window
         ShiftQueueGate.ClosedByServer -= OnQueueShiftClosedByServer;
         ShiftQueueGate.ClosedByServer += OnQueueShiftClosedByServer;
         _viewModel.Basket.EnsureShiftBeforePayment = EnsureShiftBeforePaymentAsync;
+        // 2026-12-26 (аудит кассы, п.4 и п.8): запреты «по часам» и «18+» — ещё раз перед оплатой; после оплаты подтверждения этого чека забываются.
+        _viewModel.Basket.ConfirmRestrictionsBeforePayment = ConfirmSaleRestrictionsBeforePaymentAsync;
+        _viewModel.Basket.CheckoutSucceeded += (_, _) => SaleRestrictionGuard.ForgetReceipt(_restrictionPaidCartId);
         // 2026-12-23 (решение владельца): «Продать по PIN владельца» после отказа «не хватает товара» — тот же PIN, что у старого чека и просрочки (окно — на UI-потоке).
         // 2026-12-23 (ответ бэкенда #0019a): токен принятого PIN — для X-Confirm-Token повтора этого чека (OwnerPinConfirm; корзина забывает его сразу после повтора).
         _viewModel.Basket.AskOwnerPin = reason => Dispatcher.UIThread.InvokeAsync(async () =>

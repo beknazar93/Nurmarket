@@ -115,11 +115,26 @@ public sealed class SaleRestrictionsTests : IDisposable
         File.ReadAllText(Path.Combine(dir!.FullName, "NurMarketKassa.Infrastructure", "Services", "SettingsCloudSync.cs")).Should().Contain("SaleRestrictions.CloudKey");
     }
 
+    /// <summary>2026-12-26 (аудит кассы, п.5): поправка, при которой «сейчас» в поясе магазина (Бишкек) — <paramref name="hour"/>:00 сегодняшнего дня магазина, какой бы ни был пояс ПК.</summary>
+    private static TimeSpan ShopSkew(int hour)
+    {
+        var shopNow = ServerClock.ShopTimeFor(DateTimeOffset.UtcNow);
+        return shopNow.Date.AddHours(hour) - shopNow;
+    }
+
+    [Fact]
+    public void Shop_time_is_bishkek_not_pc_zone()
+    {
+        ServerClock.ShopTimeFor(new DateTimeOffset(2026, 12, 26, 17, 0, 0, TimeSpan.Zero)).Should().Be(new DateTime(2026, 12, 26, 23, 0, 0), "Бишкек — UTC+6");
+        ServerClock.ShopTimeFor(new DateTimeOffset(2026, 12, 26, 18, 30, 0, TimeSpan.Zero)).Should().Be(new DateTime(2026, 12, 27, 0, 30, 0));
+        ServerClock.ShopZone.GetUtcOffset(DateTime.UtcNow).Should().Be(TimeSpan.FromHours(6));
+    }
+
     [Fact]
     public void Module_off_means_till_checks_nothing()
     {
         UserPreferences.Instance.SaleRestrictionsJson = SaleRestrictions.Serialize(Rules());
-        ServerClock.SetSkewForTests(DateTime.Today.AddHours(2) - DateTime.Now); // «сейчас» по серверу — 02:00
+        ServerClock.SetSkewForTests(ShopSkew(2)); // «сейчас» по серверу — 02:00
         SaleRestrictionFeature.IsAvailable.Should().BeFalse("ответа сервера по модулям нет");
         SaleRestrictions.CheckNow("beer-7", "Алкоголь").Any.Should().BeFalse("без модуля «Касса Плюс» всё как раньше");
 
@@ -134,12 +149,12 @@ public sealed class SaleRestrictionsTests : IDisposable
         KassaPlus(enabled: true);
         SaleRestrictionFeature.IsAvailable.Should().BeTrue();
 
-        ServerClock.SetSkewForTests(DateTime.Today.AddHours(2) - DateTime.Now); // сервер: 02:00 — запрет действует, какие бы ни были часы ПК
+        ServerClock.SetSkewForTests(ShopSkew(2)); // сервер: 02:00 — запрет действует, какие бы ни были часы ПК
         var night = SaleRestrictions.CheckNow("beer-7", "Алкоголь");
         night.Blocked.Should().BeTrue();
         night.Adult.Should().BeTrue();
 
-        ServerClock.SetSkewForTests(DateTime.Today.AddHours(13) - DateTime.Now); // сервер: 13:00
+        ServerClock.SetSkewForTests(ShopSkew(13)); // сервер: 13:00
         var day = SaleRestrictions.CheckNow("beer-7", "Алкоголь");
         day.Blocked.Should().BeFalse();
         day.Adult.Should().BeTrue("18+ — в любое время");
