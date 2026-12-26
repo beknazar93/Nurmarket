@@ -140,7 +140,10 @@ public static class MeatCarcassParser
             }
             var closed = Flag(el, "closed") || Flag(el, "is_closed") || (el.TryGetProperty("closed_at", out var closedAt) && closedAt.ValueKind == JsonValueKind.String)
                          || (Str(el, "status") is { } st && st.ToLowerInvariant() is "closed" or "done" or "finished" or "written_off" or "sold");
-            var open = !closed && (leftKg is null || leftKg > 0m);
+            // 2026-12-26 (живая проверка: «Туш за этот период нет» при открытых тушах от 17.12): явный статус сервера «open»/«active» главнее остатка — туша с остатком 0
+            //   (всё разделано на куски) остаётся открытой, пока её не закрыли, и должна попадать в блок «Туши» как открытая.
+            var statusOpen = Str(el, "status") is { } so && so.ToLowerInvariant() is "open" or "active" or "in_progress" or "opened";
+            var open = !closed && (statusOpen || leftKg is null || leftKg > 0m);
 
             return new MeatCarcassFigures(id, number, label, Date(el, "arrived_at", "received_at", "date", "created_at"), open, weight, purchaseNum,
                 soldKg, soldRevenue, soldCost, leftKg, lossKg, lossCost, lossPercent, profit, Parts(el), expensesTotal, pricePerKg);

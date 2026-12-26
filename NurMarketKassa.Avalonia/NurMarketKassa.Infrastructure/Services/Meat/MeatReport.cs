@@ -85,7 +85,8 @@ public sealed record MeatCarcassBlock(
     decimal? SoldRevenue,
     decimal? LossKg,
     decimal? LossCost,
-    decimal? Profit)
+    decimal? Profit,
+    int TotalOnServer = 0)
 {
     /// <summary>2026-12-23 (аудит владельца №3, п. 7): у скольких туш число неизвестно — итог по нему сложен без них («без N туш»), а не выдан за полный.</summary>
     public int Missing(Func<MeatCarcassFigures, decimal?> field) => Rows.Count(r => field(r) is null);
@@ -217,7 +218,7 @@ public static class MeatReportBuilder
         }
 
         return new MeatCarcassBlock(rows, Sum(rows.Select(r => r.PurchaseSum)), Sum(rows.Select(r => r.SoldKg)), Sum(rows.Select(r => r.SoldRevenue)),
-            Sum(rows.Select(r => r.LossKg)), Sum(rows.Select(r => r.LossCost)), Sum(rows.Select(r => r.Profit)));
+            Sum(rows.Select(r => r.LossKg)), Sum(rows.Select(r => r.LossCost)), Sum(rows.Select(r => r.Profit)), all.Count); // 2026-12-26: сколько туш всего прислал сервер — для честной надписи «нет туш»
     }
 
     /// <summary>Деньги — копейки, «от нуля» (как в кассе).</summary>

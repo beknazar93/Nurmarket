@@ -1,7 +1,9 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
@@ -71,6 +73,22 @@ public sealed partial class MeatCounterWindow : Window, IOwnerSectionReload
     private readonly TabItem _settingsTab = new();
     private readonly TabItem _carcassTab = new();
 
+    /// <summary>2026-12-26: стиль вкладок «ownerTabs» (как в SalesWindow.axaml) — 13 pt, SemiBold, отступы 14×8; невыбранная — BrushTextSoft.</summary>
+    internal static Styles OwnerTabsStyle()
+    {
+        var item = new Style(x => x.OfType<TabControl>().Class("ownerTabs").Descendant().OfType<TabItem>());
+        item.Setters.Add(new Setter(TemplatedControl.FontSizeProperty, 13d));
+        item.Setters.Add(new Setter(TemplatedControl.FontWeightProperty, FontWeight.SemiBold));
+        item.Setters.Add(new Setter(TemplatedControl.PaddingProperty, new Avalonia.Thickness(14, 8)));
+        item.Setters.Add(new Setter(Layoutable.MarginProperty, new Avalonia.Thickness(0, 0, 6, 0)));
+        item.Setters.Add(new Setter(TemplatedControl.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("BrushTextSoft")));
+        var hot = new Style(x => x.OfType<TabControl>().Class("ownerTabs").Descendant().OfType<TabItem>().Class(":selected"));
+        hot.Setters.Add(new Setter(TemplatedControl.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("BrushText")));
+        var over = new Style(x => x.OfType<TabControl>().Class("ownerTabs").Descendant().OfType<TabItem>().Class(":pointerover"));
+        over.Setters.Add(new Setter(TemplatedControl.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("BrushText")));
+        return new Styles { item, over, hot };
+    }
+
     /// <summary>Для проверок: текст/состояние можно найти по этим вкладкам.</summary>
     public int SelectedTab
     {
@@ -109,6 +127,10 @@ public sealed partial class MeatCounterWindow : Window, IOwnerSectionReload
         _settingsTab.Header = Tr.T("Настройки", "Жөндөөлөр", "Settings", "Ayarlar", "Sozlamalar");
         foreach (var tab in new[] { _reportTab, _setsTab, _settingsTab })
             tab.MinHeight = 48;
+        // 2026-12-26 (живая проверка): вкладки были крупными тонкими вкладками Fluent по умолчанию — теперь как вкладки остальных разделов владельца (ownerTabs в «Продажах»/«Финансах»):
+        //   13 pt, полужирные, приглушённый цвет у невыбранных.
+        _tabs.Classes.Add("ownerTabs");
+        _tabs.Styles.Add(OwnerTabsStyle());
         _reportTab.Content = Scroll(BuildReport());
         _setsTab.Content = Scroll(BuildSets());
         _settingsTab.Content = Scroll(BuildSettings());
