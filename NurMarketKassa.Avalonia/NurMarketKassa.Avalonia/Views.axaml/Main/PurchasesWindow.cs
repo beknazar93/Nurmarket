@@ -697,13 +697,17 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         _kpi.Children.Add(UiKit.Kpi(T("Общая сумма", "Жалпы сумма", "Total amount", "Toplam tutar", "Umumiy summa"), ReceiptsUnknown ? "—" : MoneyText.Som(_receiptTotal)));
         // 2026-10-27, аудит владельца С-2: плитка «В долг (по этому ПК)» показывала 0,00 при строке «В долг» в списке — она считала только
         // заметки закупок, а строка берёт ещё и записанные долги по приходам. Теперь та же двойная проверка, что у значка оплаты строки (PayPill).
-        var debt = _receipts.Sum(r => _notes.TryGetValue(r.Id, out var n) ? n.Debt : _debtAmounts.GetValueOrDefault(SupplierDebtRecorder.MarkerForReceipt(r.Id)));
+        // 2026-12-26 (живая проверка: «В долг 0,00» при приходах «Оплачено 0 · Остаток 195 000»): плитка = сумма колонки «Остаток» — сначала debt_amount сервера,
+        //   потом подпись «Закупок» этого ПК и журнал долгов (ReceiptPaymentColumns.Resolve, как у строки); приход на реализации долга при приёмке не даёт.
+        var debt = _receipts.Where(r => !ConsignmentRules.IsConsignment(r, _notes.GetValueOrDefault(r.Id)))
+            .Sum(r => ReceiptPaymentColumns.Resolve(r, _notes.GetValueOrDefault(r.Id),
+                _debtAmounts.TryGetValue(SupplierDebtRecorder.MarkerForReceipt(r.Id), out var rec) ? rec : null).Rest ?? 0);
         var debtTile = UiKit.Kpi(T("В долг", "Карызга", "On credit", "Veresiye", "Qarzga"), MoneyText.Som(debt), danger: debt > 0.005);
-        ToolTip.SetTip(debtTile, T("Приходы, оплаченные в долг и записанные в программе. Способ оплаты прихода сервер NurCRM не хранит, поэтому закупки, проведённые не здесь, в плитке не видны.",
-            "Карызга төлөнүп, программада жазылган кирешелер. NurCRM сервери кириштин төлөм ыкмасын сактабайт, ошондуктан бул жерде өткөрүлбөгөн сатып алуулар плиткада көрүнбөйт.",
-            "Deliveries paid on credit and recorded in the program. The NurCRM server does not store the payment method of a delivery, so purchases made elsewhere are not shown in the tile.",
-            "Veresiye ödenen ve programda kaydedilen girişler. NurCRM sunucusu girişin ödeme yöntemini saklamaz, bu yüzden başka yerde yapılan alımlar kutuda görünmez.",
-            "Qarzga to'langan va dasturda yozilgan kirimlar. NurCRM serveri kirimning to'lov usulini saqlamaydi, shu sababli boshqa joyda o'tkazilgan xaridlar kartada ko'rinmaydi."));
+        ToolTip.SetTip(debtTile, T("Сколько ещё не оплачено поставщикам по приходам в списке — сумма колонки «Остаток».",
+            "Тизмедеги кирүүлөр боюнча жеткирүүчүлөргө дагы канча төлөнө элек — «Калдык» тилкесинин суммасы.",
+            "How much is still unpaid to suppliers for the deliveries in the list — the total of the “Balance” column.",
+            "Listedeki girişler için tedarikçilere henüz ödenmeyen tutar — «Kalan» sütununun toplamı.",
+            "Ro'yxatdagi kirimlar bo'yicha yetkazib beruvchilarga hali to'lanmagan summa — «Qoldiq» ustunining jami."));
         _kpi.Children.Add(debtTile);
         _kpi.Children.Add(UiKit.Kpi(T("Возвращено", "Кайтарылды", "Returned", "İade edilen", "Qaytarildi"), MoneyText.Som(_receipts.Sum(r => r.ReturnedAmount))));
     }
@@ -1255,6 +1259,14 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             if (_debtAmounts.GetValueOrDefault(SupplierDebtRecorder.MarkerForReceipt(r.Id)) is var recorded && recorded > 0.005)
                 sub = T("долг ", "карыз ", "debt ", "borç ", "qarz ") + MoneyText.Som(recorded);
         }
+        // 2026-12-26 (живая проверка): сервер присылает paid_amount / debt_amount — вид оплаты берём из них (раньше «—» у всех приходов, сделанных не здесь).
+        else if (ReceiptPaymentColumns.ServerPayKind(r) is { Length: > 0 } serverKind)
+            (text, bg, fg) = serverKind switch
+            {
+                "cash" => (T("Оплачено", "Төлөндү", "Paid", "Ödendi", "To'landi"), "BrushSuccessSoft", "BrushSuccess"),
+                "partial" => (T("Частично", "Жарым-жартылай", "Partly paid", "Kısmen", "Qisman"), "BrushWarningSoft", "BrushText"),
+                _ => (T("В долг", "Карызга", "On credit", "Veresiye", "Qarzga"), "BrushWarningSoft", "BrushText"),
+            };
         else
             (text, bg, fg) = ("—", "BrushPanelSoft", "BrushTextSoft");
         var box = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };

@@ -336,6 +336,17 @@ public sealed class QuickReceiptTests
         ReceiptPaymentColumns.Resolve(Receipt(1000, 300, 700, true), null, null).AtReceiptTime.Should().BeFalse("ответ сервера — текущий");
     }
 
+    // 2026-12-26 (живая проверка «Закупок»): колонка «Оплата» была «—» у приходов с «Оплачено 0 · Остаток 195 000» — вид оплаты берётся из полей сервера.
+    [Fact]
+    public void ServerPayKind_FromPaidAndDebtAmounts()
+    {
+        ReceiptPaymentColumns.ServerPayKind(Receipt(195000, 0, 195000, true)).Should().Be("debt");
+        ReceiptPaymentColumns.ServerPayKind(Receipt(1000, 300, 700, true)).Should().Be("partial");
+        ReceiptPaymentColumns.ServerPayKind(Receipt(1000, 1000, 0, true)).Should().Be("cash");
+        ReceiptPaymentColumns.ServerPayKind(Receipt(1000)).Should().Be("", "сервер не прислал сумм — вид оплаты неизвестен");
+        ReceiptPaymentColumns.ServerPayKind(Receipt(1000, 0, 0, true)).Should().Be("", "оба поля 0 при ненулевой сумме — сервер ничего не посчитал");
+    }
+
     [Fact]
     public void Columns_ServerDebtOnly_PaidIsZero() =>
         ReceiptPaymentColumns.Resolve(Receipt(500, 0, 500, true), null, null).Should().Be(new ReceiptPaymentColumns(0, 500, "server"));
