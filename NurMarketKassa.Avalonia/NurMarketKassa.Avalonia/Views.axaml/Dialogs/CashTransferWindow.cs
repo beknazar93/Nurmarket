@@ -53,6 +53,13 @@ public sealed class CashTransferWindow : Window
     private bool _busy;
     private bool _filling; // выбор в списках ставит код — события выбора не обрабатываем
     private bool _loaded;
+    private readonly bool _resumed; // 2026-12-26 (аудит кассы, п.3): окно продолжает незавершённый перевод
+    private bool _closeConfirmed;
+
+    /// <summary>2026-12-26 (аудит кассы, п.3): незавершённая попытка (запрос ушёл, ответа нет или окно закрыли во время запроса) — живёт, пока сервер не ответит успехом
+    /// или явным отказом. Раньше закрытие окна теряло ключ, и «повтор» в новом окне уходил новым ключом — возможен двойной перевод. Привязка к пользователю — чужой вход её не берёт.</summary>
+    private static CashTransferAttempt? s_unfinished;
+    private static string? s_unfinishedUser;
 
     /// <summary>Проведённый перевод (после закрытия с true).</summary>
     public CashTransferResult? Result { get; private set; }
@@ -60,11 +67,23 @@ public sealed class CashTransferWindow : Window
     /// <summary>Сумма проведённого перевода (как ушла на сервер).</summary>
     public decimal SentAmount { get; private set; }
 
+    /// <summary>2026-12-26 (аудит кассы, п.7): проведённый запрос (откуда/куда, смены) — для записи в журнал смены этой кассы.</summary>
+    public CashTransferRequest? SentRequest { get; private set; }
+
     public CashTransferWindow(ICashTransfersApi api, CashTransferContext ctx, Func<string>? newKey = null)
     {
         _api = api;
+        if (s_unfinished is { Done: false, Pending: { } unfinished } prev && string.Equals(s_unfinishedUser, PosApp.CurrentUserId, StringComparison.Ordinal))
+        {
+            // 2026-12-26 (аудит кассы, п.3): тот же запрос и тот же ключ; поля заморожены, кнопка — «Повторить тот же перевод».
+            _attempt = prev;
+            _attempt.OnUnknown();
+            _resumed = true;
+            ctx = ctx with { Prefill = unfinished };
+        }
+        else
+            _attempt = new CashTransferAttempt(newKey);
         _ctx = ctx;
-        _attempt = new CashTransferAttempt(newKey);
         Title = ctx.IsOwnerOrAdmin ? CashTransferText.Title : CashTransferText.ToSafe;
         Width = 520;
         SizeToContent = SizeToContent.Height;
@@ -177,6 +196,29 @@ public sealed class CashTransferWindow : Window
             ShowStatus(CashTransferText.CashierNeedsShift, true);
         else if (!_ctx.IsOwnerOrAdmin && _toList.Count == 0)
             ShowStatus(CashTransferText.NoSafe, true);
+        if (_resumed && _attempt.Pending is { } pending)
+            ShowStatus(CashTransferText.UnfinishedNote(pending.Amount), true);
+        UpdateState();
+    }
+
+    /// <summary>2026-12-26 (аудит кассы, п.3): закрытие во время запроса — только после подтверждения (попытка сохраняется, повтор — тем же ключом).</summary>
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (_busy && !_closeConfirmed)
+        {
+            e.Cancel = true;
+            ConfirmCloseAsync().FireAndForget("перевод денег: закрытие во время отправки");
+        }
+        base.OnClosing(e);
+    }
+
+    private async Task ConfirmCloseAsync()
+    {
+        if (!await PosConfirmDialog.ShowModalAsync(this, Title ?? CashTransferText.Title, CashTransferText.CloseWhileSending,
+                CashTransferText.Close, CashTransferText.Cancel, PosConfirmAccent.Danger, enterCancels: true).ConfigureAwait(true))
+            return;
+        _closeConfirmed = true;
+        Close(Result is not null);
     }
 
     private CashTransferCashbox? SelectedFrom => _from.SelectedIndex >= 0 && _from.SelectedIndex < _fromList.Count ? _fromList[_from.SelectedIndex] : null;
@@ -218,7 +260,7 @@ public sealed class CashTransferWindow : Window
         _amount.IsEnabled = _comment.IsEnabled = _shift.IsEnabled = !locked && !_busy;
         var amountOk = CashAmountInput.TryParse(_amount.Text, out var a) && a > 0;
         var rule = CashTransferRules.Check(_ctx.IsOwnerOrAdmin, SelectedFrom?.Id, SelectedTo?.Id, _cashboxes, _ctx.ShiftCashboxId, _ctx.ShiftId);
-        _send.Content = _attempt.Locked ? CashTransferText.SendAgain : CashTransferText.Send;
+        _send.Content = _attempt.Locked ? (_resumed ? CashTransferText.RepeatSame : CashTransferText.SendAgain) : CashTransferText.Send;
         _send.IsEnabled = _loaded && !_busy && !_attempt.Done && (_attempt.Locked || (amountOk && rule is null && (!_shiftBox.IsVisible || _shift.SelectedIndex >= 0)));
         _cancel.Content = _attempt.Done ? CashTransferText.Close : CashTransferText.Cancel;
     }
@@ -283,12 +325,16 @@ public sealed class CashTransferWindow : Window
         UpdateState();
         _send.IsEnabled = false;
         _attempt.OnSent(request);
+        s_unfinished = _attempt; // 2026-12-26 (аудит кассы, п.3): до успеха или явного отказа сервера
+        s_unfinishedUser = PosApp.CurrentUserId;
         CashTransferError? error = null;
         try
         {
             Result = await _api.CreateAsync(request, _attempt.Key).ConfigureAwait(true);
             _attempt.OnSuccess();
+            ForgetUnfinished();
             SentAmount = request.Amount;
+            SentRequest = request;
             PosLogger.Log($"Перевод денег: проведён{(Result.Replayed ? " (повтор, сервер вернул прежний)" : "")}, {request.Amount:0.00}.", "INFO");
             ShowStatus(CashTransferText.Done(request.Amount, Result.Replayed), false, success: true);
         }
@@ -299,15 +345,24 @@ public sealed class CashTransferWindow : Window
             if (error.OutcomeUnknown)
                 _attempt.OnUnknown();
             else
+            {
                 _attempt.OnRejected();
+                ForgetUnfinished();
+            }
         }
         finally
         {
             _busy = false;
             UpdateState();
         }
-        if (error is not null)
+        if (error is not null && IsVisible) // 2026-12-26: окно закрыли во время запроса — вопросов не задаём (попытка сохранена)
             await HandleErrorAsync(error).ConfigureAwait(true);
+    }
+
+    private void ForgetUnfinished()
+    {
+        if (ReferenceEquals(s_unfinished, _attempt))
+            s_unfinished = null;
     }
 
     private async Task HandleErrorAsync(CashTransferError error)

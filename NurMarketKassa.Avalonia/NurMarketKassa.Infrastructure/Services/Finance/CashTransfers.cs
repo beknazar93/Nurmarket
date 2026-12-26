@@ -454,6 +454,20 @@ public static class CashTransferText
     public static string ShiftWord => T("Смена", "Смена", "Shift", "Vardiya", "Smena");
     public static string Send => T("Перевести", "Которуу", "Transfer", "Transfer et", "O'tkazish");
     public static string SendAgain => T("Повторить отправку", "Кайра жөнөтүү", "Send again", "Yeniden gönder", "Qayta yuborish");
+    // 2026-12-26 (аудит кассы, п.3): незавершённый перевод (ответа сервера не было) — при новом открытии окна только «повторить тем же ключом».
+    public static string RepeatSame => T("Повторить тот же перевод", "Ошол эле которууну кайталоо", "Repeat the same transfer", "Aynı transferi tekrarla", "Xuddi shu o'tkazmani takrorlash");
+    public static string UnfinishedNote(decimal amount) => T(
+        $"Прошлый перевод на {MoneyText.Amount(amount)} сом не подтверждён сервером. Повторите его — второго перевода не будет.",
+        $"Мурунку {MoneyText.Amount(amount)} сом которуу сервер тарабынан ырасталган жок. Аны кайталаңыз — экинчи которуу болбойт.",
+        $"The previous transfer of {MoneyText.Amount(amount)} som was not confirmed by the server. Repeat it — there will be no second transfer.",
+        $"Önceki {MoneyText.Amount(amount)} som transferi sunucu tarafından onaylanmadı. Tekrarlayın — ikinci transfer olmaz.",
+        $"Oldingi {MoneyText.Amount(amount)} so'mlik o'tkazma server tomonidan tasdiqlanmadi. Uni takrorlang — ikkinchi o'tkazma bo'lmaydi.");
+    public static string CloseWhileSending => T(
+        "Перевод ещё отправляется. Закрыть окно? Он не потеряется: при следующем открытии его можно повторить, второго перевода не будет.",
+        "Которуу дагы эле жөнөтүлүүдө. Терезени жабасызбы? Ал жоголбойт: кийинки ачканда аны кайталоого болот, экинчи которуу болбойт.",
+        "The transfer is still being sent. Close the window? It will not be lost: next time you can repeat it, there will be no second transfer.",
+        "Transfer hâlâ gönderiliyor. Pencere kapatılsın mı? Kaybolmaz: bir dahaki açılışta tekrarlayabilirsiniz, ikinci transfer olmaz.",
+        "O'tkazma hali yuborilmoqda. Oynani yopasizmi? U yo'qolmaydi: keyingi ochilishda uni takrorlash mumkin, ikkinchi o'tkazma bo'lmaydi.");
     public static string Cancel => T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish");
     public static string Close => T("Закрыть", "Жабуу", "Close", "Kapat", "Yopish");
     public static string NewTransfer => T("Новый перевод", "Жаңы которуу", "New transfer", "Yeni transfer", "Yangi o'tkazma");

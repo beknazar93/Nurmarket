@@ -138,6 +138,66 @@ public sealed class CashTransfersUiTests
         }
     }
 
+    /// <summary>2026-12-26 (аудит кассы, п.3): ответа не было, окно закрыли — новое окно предлагает «Повторить тот же перевод» тем же ключом и тем же запросом.</summary>
+    [AvaloniaFact]
+    public void Unfinished_transfer_after_reopen_repeats_with_same_key()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new StubApi();
+        api.Answers.Enqueue(() => throw new System.Net.Http.HttpRequestException("обрыв"));
+        api.Answers.Enqueue(() => new CashTransferResult(null, true));
+        var ctx = new CashTransferContext(false, "sh-1", "cb-1", "Касса филиала номер 1");
+        var first = new CashTransferWindow(api, ctx, () => "key-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (UiShot.Render(first)) { }
+            UiShot.Settle(10);
+            Named<TextBox>(first, "TransferAmount").Text = "5000";
+            UiShot.Settle(4);
+            UiDrive.Click(first, Named<Button>(first, "TransferSend"));
+            UiShot.Settle(8);
+        }
+        finally
+        {
+            first.Close();
+            UiShot.Pump();
+        }
+
+        var second = new CashTransferWindow(api, ctx, () => "key-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (UiShot.Render(second)) { }
+            UiShot.Settle(10);
+            var send = Named<Button>(second, "TransferSend");
+            send.Content.Should().Be(CashTransferText.RepeatSame);
+            Named<TextBox>(second, "TransferAmount").IsEnabled.Should().BeFalse("тот же перевод — поля не меняются");
+            Fits(second, "повтор");
+            UiDrive.Click(second, send);
+            UiShot.Settle(8);
+            api.Sent.Should().HaveCount(2);
+            api.Sent[1].Key.Should().Be(api.Sent[0].Key, "новое окно — тот же ключ, второго перевода не будет");
+            api.Sent[1].Req.Amount.Should().Be(5000m);
+        }
+        finally
+        {
+            second.Close();
+            UiShot.Pump();
+        }
+
+        var third = new CashTransferWindow(api, ctx);
+        try
+        {
+            using (UiShot.Render(third)) { }
+            UiShot.Settle(6);
+            Named<Button>(third, "TransferSend").Content.Should().Be(CashTransferText.Send, "после успеха незавершённого перевода нет");
+        }
+        finally
+        {
+            third.Close();
+            UiShot.Pump();
+        }
+    }
+
     [AvaloniaTheory]
     [MemberData(nameof(Langs))]
     public void History_fits_and_void_only_for_owner(AppLanguage lang)
