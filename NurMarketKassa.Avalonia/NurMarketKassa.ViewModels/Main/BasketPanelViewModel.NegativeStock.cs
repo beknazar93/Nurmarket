@@ -10,6 +10,10 @@ public sealed partial class BasketPanelViewModel
     /// PIN нигде не хранится). null — PIN спросить нельзя, кассир продать в минус не может. 2026-12-23 (аудит №4, У-1): аргумент — пояснение «зачем PIN» в том же окне.</summary>
     public Func<string?, Task<bool>>? AskOwnerPin { get; set; }
 
+    /// <summary>2026-12-26 (логи сервера: 400 pin_not_set): задан ли PIN владельца/админа (GET users/auth/pin/settings/ → has_pin). false — окно PIN не показываем;
+    /// null или не подключено — окно как раньше.</summary>
+    public Func<Task<bool?>>? OwnerPinIsSet { get; set; }
+
     /// <summary>2026-12-23: вопрос после 400 insufficient_stock. Владелец/админ — только подтверждение «Продать в минус»; кассир — «Продать по PIN владельца» и PIN.
     /// Возвращает, кто подтвердил (для журнала), или null — не подтверждено.</summary>
     private Task<string?> ConfirmSaleIntoMinusAsync(string? refusal) => ConfirmSaleIntoMinusCoreAsync(refusal, false);
@@ -41,6 +45,24 @@ public sealed partial class BasketPanelViewModel
         }
         // 2026-12-23 (аудит №4 кассы, п. 10, У-1): кассиру — вопрос и PIN в ОДНОМ окне (текст отказа и «нужен PIN владельца» — пояснением в окне PIN; «Отмена» там же).
         // Раньше было два окна подряд: «Продать по PIN владельца?» и затем окно PIN.
+        // 2026-12-26 (логи сервера: 4 попытки PIN — 4 ответа 400 pin_not_set): PIN задан не у всех компаний — сначала спрашиваем сервер (has_pin).
+        // false — окно PIN не показываем (любой код получит отказ), кассиру — что делать владельцу. null (не узнали) — окно как раньше.
+        bool? pinIsSet = null;
+        try
+        {
+            if (OwnerPinIsSet is { } check)
+                pinIsSet = await check().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"PAY: настройки PIN владельца не прочитаны ({ex.GetType().Name}) — окно PIN как раньше.", "WARNING");
+        }
+        if (pinIsSet == false)
+        {
+            PosLogger.Log("PAY: продажа в минус — PIN владельца/админа не задан (has_pin=false), окно PIN не показано.", "WARNING");
+            _prompts.ShowWarning((string.IsNullOrWhiteSpace(refusal) ? "" : refusal.Trim() + "\n\n") + ServerErrorCodes.OwnerPinNotSetForMinusText());
+            return null;
+        }
         var pinOk = false;
         try
         {

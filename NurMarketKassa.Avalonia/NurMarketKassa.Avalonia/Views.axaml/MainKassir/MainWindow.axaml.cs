@@ -198,10 +198,13 @@ public partial class MainWindow : Window
         // 2026-12-23 (ответ бэкенда #0019a): токен принятого PIN — для X-Confirm-Token повтора этого чека (OwnerPinConfirm; корзина забывает его сразу после повтора).
         _viewModel.Basket.AskOwnerPin = reason => Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            var ok = await ExpiredSaleGuard.AskOwnerPinAsync(reason: reason);
+            // 2026-12-26 (логи сервера): 400 pin_not_set в окне — текст для продажи в минус, ввод выключается.
+            var ok = await ExpiredSaleGuard.AskOwnerPinAsync(reason: reason, notSetText: ServerErrorCodes.OwnerPinNotSetForMinusText());
             OwnerPinConfirm.Set(ok ? ExpiredSaleGuard.LastPinToken : null);
             return ok;
         }); // 2026-12-23 (аудит №4, У-1): вопрос — в окне PIN
+        // 2026-12-26 (логи сервера: 400 pin_not_set): перед окном PIN — has_pin из users/auth/pin/settings/; PIN не задан — окно не показываем.
+        _viewModel.Basket.OwnerPinIsSet = () => App.GetRequiredService<SyncService>().OwnerPinIsSetAsync();
         // 2026-10-04: скан QR клиента NurCRM, а клиента нет в базе — окно «Новый клиент» с телефоном.
         _viewModel.Basket.OfferNewClientFromQr = OfferNewClientFromQrAsync;
         _viewModel.Basket.CheckoutSucceeded += OnCheckoutSucceeded;

@@ -58,8 +58,9 @@ public interface IUserPrompts
     }
 }
 
-/// <summary>2026-12-23: ответ проверки кода на сервере для окна кода. <paramref name="Wrong"/> — код неверный (повтор в окне), иначе причина (нет связи, блокировка) — текстом в окне.</summary>
-public readonly record struct CodeCheckReply(bool Ok, string? Error, bool Wrong)
+/// <summary>2026-12-23: ответ проверки кода на сервере для окна кода. <paramref name="Wrong"/> — код неверный (повтор в окне), иначе причина (нет связи, блокировка) — текстом в окне.
+/// 2026-12-26 (логи сервера: 400 pin_not_set): <paramref name="Final"/> — повтор бесполезен при любом коде (PIN не задан): ввод выключается, остаётся «Отмена».</summary>
+public readonly record struct CodeCheckReply(bool Ok, string? Error, bool Wrong, bool Final = false)
 {
     public static CodeCheckReply Accepted => new(true, null, false);
 }

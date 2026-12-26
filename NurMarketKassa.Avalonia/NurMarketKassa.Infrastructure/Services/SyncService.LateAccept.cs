@@ -26,7 +26,8 @@ public enum LatePinStatus { Ok, Wrong, Locked, Error, Unavailable }
 
 // 2026-11-19: ExpiresInSeconds — срок токена (expires_in, сервер даёт 300 с); TokenRejected — сервер не принял подтверждение (токен просрочен/нет прав): нужно ввести PIN заново;
 // SentWithWarnings — чек принят, но сервер предупредил (ниже закупки / ушло в минус) — текст в OutboxSentNotes.
-public sealed record LatePinResult(LatePinStatus Status, string? Token, string Message, int? ExpiresInSeconds = null);
+// 2026-12-26 (логи сервера: 400 pin_not_set): PinNotSet — у владельца/админа PIN не задан; повтор с любым кодом бесполезен.
+public sealed record LatePinResult(LatePinStatus Status, string? Token, string Message, int? ExpiresInSeconds = null, bool PinNotSet = false);
 
 public sealed record LateAcceptResult(bool Ok, string Message, bool TokenRejected = false, bool SentWithWarnings = false);
 
@@ -106,6 +107,28 @@ public sealed partial class SyncService
         _ => ex.InnerException is not null && IsConnectivityFailure(ex.InnerException),
     };
 
+    /// <summary>2026-12-26 (логи сервера: касса 4 раза слала PIN на продажу в минус и получала 400 pin_not_set — PIN задан только в двух тестовых компаниях): задан ли PIN
+    /// владельца/админа (GET users/auth/pin/settings/ → has_pin). false — окно PIN не показываем; null — не узнали (нет связи, старый сервер) — окно как раньше.</summary>
+    public async Task<bool?> OwnerPinIsSetAsync(CancellationToken ct = default)
+    {
+        if (_sales is not IPosLateAcceptApi api)
+            return null;
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(5));
+            var hasPin = await api.OwnerPinIsSetAsync(cts.Token).ConfigureAwait(false);
+            if (hasPin == false)
+                PosLogger.Log("PIN: сервер ответил has_pin=false — PIN владельца/админа не задан, окно PIN не показываем.", "WARNING");
+            return hasPin;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            PosLogger.Log($"PIN: настройки PIN не прочитаны ({ex.GetType().Name}) — окно PIN как раньше.", "WARNING");
+            return null;
+        }
+    }
+
     /// <summary>Проверка PIN владельца на сервере. 3 неверных подряд — пауза 30 с. PIN нигде не пишется (ни в журнал, ни на диск).</summary>
     public async Task<LatePinResult> VerifyOwnerPinForLateAsync(string pin, CancellationToken ct = default)
     {
@@ -168,7 +191,7 @@ public sealed partial class SyncService
 
         // 2026-11-19 (ответ Умара 19.11): pin_not_set — PIN владельца/админа не задан. Отказ (обхода нет), попытка не тратится.
         if (result.NotSet)
-            return new LatePinResult(LatePinStatus.Error, null, ServerErrorCodes.PinNotSetText());
+            return new LatePinResult(LatePinStatus.Error, null, ServerErrorCodes.PinNotSetText(), PinNotSet: true);
 
         if (result.Accepted && !string.IsNullOrWhiteSpace(result.Token))
         {
