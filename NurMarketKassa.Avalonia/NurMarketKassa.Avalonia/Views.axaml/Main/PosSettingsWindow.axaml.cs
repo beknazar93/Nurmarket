@@ -209,6 +209,35 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private CheckBox ResetManualAddQtyCheck => _screenView.ResetManualAddQtyCheck;
         private CheckBox DebtPrepayChoiceCheck => _operationsView.DebtPrepayChoiceCheck;
         private CheckBox SellWithoutStockCheck => _operationsView.SellWithoutStockCheck; // 2026-11-21
+        private bool _syncingSellIntoMinus;
+
+        /// <summary>2026-12-26 (аудит кассы, п.6): переключатель «в минус» доступен владельцу/админу и только когда общие настройки магазина получены и их можно менять.</summary>
+        private void UpdateSellIntoMinusAccess()
+        {
+            var writable = SettingsCloudSync.CompanySettingsLoaded && SettingsCloudSync.CompanySettingsWritable
+                           && (AppMode.IsOwner || NurMarketKassa.AvaloniaHost.Services.QuickReceiptAccess.IsOwnerOrAdmin);
+            SellWithoutStockCheck.IsEnabled = writable;
+            ToolTip.SetTip(SellWithoutStockCheck, writable ? null : Tr.T(
+                "Меняет владелец или администратор, когда настройки магазина получены с сервера.",
+                "Дүкөндүн жөндөөлөрү серверден алынганда ээси же администратор өзгөртөт.",
+                "The owner or an administrator can change this once the shop settings are received from the server.",
+                "Mağaza ayarları sunucudan alınınca sahip veya yönetici değiştirebilir.",
+                "Do'kon sozlamalari serverdan olinganda egasi yoki administrator o'zgartiradi."));
+        }
+
+        private void OnCloudAppliedSellIntoMinus() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _syncingSellIntoMinus = true;
+            try
+            {
+                SellWithoutStockCheck.IsChecked = UserPreferences.Instance.SellWithoutStock;
+            }
+            finally
+            {
+                _syncingSellIntoMinus = false;
+            }
+            UpdateSellIntoMinusAccess();
+        });
         private TextBox DebtPenaltyBox => _printView.DebtPenaltyBox;
         private TextBox RentalPenaltyBox => _printView.RentalPenaltyBox;
         private TextBox OfflineDebtMaxBox => _operationsView.OfflineDebtMaxBox;
@@ -646,9 +675,17 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 "Yoqilgan — kassir omborda yo'q yoki yetmaydigan mahsulotni chekka qo'shib sota oladi: kassa to'smaydi, so'ramaydi, faqat «qoldiq minusda bo'ladi» deb belgilaydi. Serverda qoldiq minusga ketadi; bunday sotuvlar «Yuborilmaganlar»da belgi bilan ko'rinadi. O'chirilgan — kassa qoldiqdan ortiq sotishga yo'l qo'ymaydi (omborni to'ldirishni taklif qiladi).");
             SellWithoutStockCheck.IsCheckedChanged += (_, _) =>
             {
+                if (_syncingSellIntoMinus)
+                    return;
                 UserPreferences.Instance.SellWithoutStock = SellWithoutStockCheck.IsChecked == true;
                 UserPreferences.Instance.SaveToDisk();
             };
+            // 2026-12-26 (аудит кассы, п.6): «в минус» — общее правило магазина (CompanyKeys). Кассир мог включить его у себя: на сервер не уходило (403),
+            // но на этой кассе действовало до следующего изменения в облаке. Менять — только владелец/администратор, когда общие настройки получены (как в «Купонах»).
+            // Облако применило новое значение — галочка показывает его.
+            UpdateSellIntoMinusAccess();
+            SettingsCloudSync.Applied += OnCloudAppliedSellIntoMinus;
+            Closed += (_, _) => SettingsCloudSync.Applied -= OnCloudAppliedSellIntoMinus;
             WireNegativeSalePin(); // 2026-12-25 (аудит владельца №16, п. 3): PIN владельца на продажу в минус (PosSettingsWindow.NegativeSalePin.cs)
             // 2026-10-03: выбор способа предоплаты долга — сохраняется сразу.
             DebtPrepayChoiceCheck.IsCheckedChanged += (_, _) =>
