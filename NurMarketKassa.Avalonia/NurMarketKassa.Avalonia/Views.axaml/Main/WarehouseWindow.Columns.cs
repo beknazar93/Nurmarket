@@ -30,9 +30,8 @@ public partial class WarehouseWindow
                 FitProductsGrid(ProductsGrid.Bounds.Width); // 2026-12-26: узость пересчитывается по видимым колонкам
             },
             // 2026-12-26: галочка = колонка видна на самом деле
-            key => ProductsGrid.Columns.FirstOrDefault(c => c.SortMemberPath == key)?.IsVisible ?? true,
-            // 2026-12-26 (аудит владельца): в узкой таблице «Код / штрихкод» прячется сам — его галочка недоступна, с причиной.
-            key => key == "CodeDisplay" && ProductsGrid.Classes.Contains("row-compact") ? OwnerColumnsMenu.NoRoomText : null);
+            // 2026-12-26: «Код» в узкой таблице НЕ блокируем (владелец: «Показать все не работает») — явное включение показывает его с прокруткой вбок.
+            key => ProductsGrid.Columns.FirstOrDefault(c => c.SortMemberPath == key)?.IsVisible ?? true);
         button.Margin = new Thickness(0, 0, 0, 6);
         button.IsVisible = ViewTilesRadio.IsChecked != true;
         ViewListRadio.IsCheckedChanged += (_, _) => button.IsVisible = ViewTilesRadio.IsChecked != true;

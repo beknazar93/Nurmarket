@@ -72,18 +72,11 @@ public sealed class OwnerUx2ColumnsPeriodsUiTests
                 (b.Content?.ToString() ?? "").Should().NotBe(b.Tag?.ToString(), tag + " надпись галочки не должна быть ключом колонки");
             foreach (var b in boxes) // 2026-12-26: галочка = колонка видна на самом деле (в узкой таблице «Код» спрятан — галочка снята)
                 b.IsChecked.Should().Be(grid.Columns.Single(c => Equals(c.SortMemberPath, b.Tag)).IsVisible, tag + " галочка " + b.Tag);
-            // 2026-12-26 (аудит владельца): в узкой таблице «Код / штрихкод» не помещается — его пункт недоступен, причина в надписи.
+            // 2026-12-26: в узкой таблице «Код» спрятан окном, но пункт доступен — его можно включить (и «Показать все» включает).
             var code = boxes.Single(b => Equals(b.Tag, "CodeDisplay"));
+            code.IsEnabled.Should().BeTrue(tag);
             if (grid.Classes.Contains("row-compact"))
-            {
-                code.IsEnabled.Should().BeFalse(tag + " «Код» не помещается");
-                ((string)code.Content!).Should().Contain(OwnerColumnsMenu.NoRoomText, tag);
-                grid.Columns.Single(c => c.SortMemberPath == "CodeDisplay").IsVisible.Should().BeFalse(tag);
-            }
-            else
-            {
-                code.IsEnabled.Should().BeTrue(tag);
-            }
+                code.IsChecked.Should().BeFalse(tag + " «Код» в узкой таблице спрятан — галочка снята");
             if (w <= 1024)
                 grid.Classes.Contains("row-compact").Should().BeTrue("на 1024 таблица узкая " + tag);
             var box = boxes.Single(b => Equals(b.Tag, "PriceValue"));
@@ -99,8 +92,8 @@ public sealed class OwnerUx2ColumnsPeriodsUiTests
             UiShot.Settle(6);
             price.IsVisible.Should().BeTrue("«Показать все» возвращает колонку");
             // 2026-12-26 (владелец: «Показать все не работает»): узкая таблица прятала «Код» сама — теперь «все» значит все, и галочка это показывает
-            var code = grid.Columns.Single(c => c.SortMemberPath == "CodeDisplay");
-            code.IsVisible.Should().BeTrue(tag + " «Показать все» показывает и «Код», который окно прятало в узкой таблице");
+            var codeCol = grid.Columns.Single(c => c.SortMemberPath == "CodeDisplay");
+            codeCol.IsVisible.Should().BeTrue(tag + " «Показать все» показывает и «Код», который окно прятало в узкой таблице");
             boxes.Single(b => Equals(b.Tag, "CodeDisplay")).IsChecked.Should().BeTrue(tag);
             flyout.Hide();
             flyout.ShowAt(button);

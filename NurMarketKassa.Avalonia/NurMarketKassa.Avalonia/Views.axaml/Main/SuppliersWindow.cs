@@ -92,7 +92,7 @@ public sealed class SuppliersWindow : Window, IOwnerSection
                 ApplyColumns(_listHead);
                 Render();
             },
-            key => _narrow && key is "phone" or "last" ? OwnerColumnsMenu.NoRoomText : null);
+            unavailable: key => _narrow && key is "phone" or "last" ? OwnerColumnsMenu.NoRoomText : null);
         columns.VerticalAlignment = VerticalAlignment.Center;
         columns.Margin = new Thickness(0, 0, 8, 0);
         Grid.SetColumn(columns, 1);
