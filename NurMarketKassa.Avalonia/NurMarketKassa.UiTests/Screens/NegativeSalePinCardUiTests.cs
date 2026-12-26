@@ -21,6 +21,7 @@ public sealed class NegativeSalePinCardUiTests : IDisposable
     private static readonly PropertyInfo IsOwnerProp = typeof(AppMode).GetProperty(nameof(AppMode.IsOwner))!;
     private readonly bool _savedIsOwner = AppMode.IsOwner;
     private readonly bool _savedSell = UserPreferences.Instance.SellWithoutStock;
+    private readonly Func<NurMarketApiClient?>? _savedApi = ServerLoyalty.ApiProvider;
 
     public NegativeSalePinCardUiTests() => TestHost.Ensure();
 
@@ -29,6 +30,7 @@ public sealed class NegativeSalePinCardUiTests : IDisposable
         IsOwnerProp.SetValue(null, _savedIsOwner);
         UserPreferences.Instance.SellWithoutStock = _savedSell;
         ServerCapabilities.SetFeaturesForTests();
+        ServerLoyalty.ApiProvider = _savedApi;
     }
 
     private static async Task<(CheckBox Pin, TextBlock Status, PosSettingsWindow Window)> OpenAsync(bool sellMinus, int stockStatus, string stockBody)
@@ -37,7 +39,9 @@ public sealed class NegativeSalePinCardUiTests : IDisposable
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         var s = UiFake.Reset();
         s.Json("GET", "/api/main/settings/stock/", stockStatus, stockBody);
-        await Task.Run(() => TestHost.Services.GetRequiredService<NurMarketApiClient>().LoginAsync("cashier@test.kg", "12345678"));
+        var api = TestHost.Services.GetRequiredService<NurMarketApiClient>();
+        await Task.Run(() => api.LoginAsync("cashier@test.kg", "12345678"));
+        ServerLoyalty.ApiProvider = () => api; // StockServerApi читает settings/stock/ через этот клиент
         IsOwnerProp.SetValue(null, true);
         ServerCapabilities.SetFeaturesForTests(ServerCapabilities.NegativeSalePin);
         UserPreferences.Instance.SellWithoutStock = sellMinus;
@@ -47,8 +51,10 @@ public sealed class NegativeSalePinCardUiTests : IDisposable
         window.Show();
         UiShot.Settle(6);
         window.SelectNavTab("operations").Should().BeTrue();
-        var pin = window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "NegativeSalePinCheck");
-        var status = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "NegativeSalePinStatus");
+        // вкладка «Операции» может быть ещё не в дереве — берём сам вид настроек
+        var view = (NurMarketKassa.AvaloniaHost.Views.Settings.OperationsSettingsView)typeof(PosSettingsWindow).GetField("_operationsView", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
+        var pin = view.NegativeSalePinCheck;
+        var status = view.NegativeSalePinStatus;
         // ждём ответа заглушки (чтение идёт в фоне)
         var until = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < until && !status.IsVisible && !pin.IsEnabled)
@@ -67,7 +73,8 @@ public sealed class NegativeSalePinCardUiTests : IDisposable
         var (pin, status, window) = await OpenAsync(false, 200, "{\"negative_sale_pin\":false}");
         try
         {
-            window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "NegativeSalePinCard").IsVisible.Should().BeTrue();
+            ((NurMarketKassa.AvaloniaHost.Views.Settings.OperationsSettingsView)typeof(PosSettingsWindow).GetField("_operationsView", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!)
+                .NegativeSalePinCard.IsVisible.Should().BeTrue();
             pin.IsEnabled.Should().BeFalse("«Продажа в минус» выключена — PIN не нужен");
             status.IsVisible.Should().BeTrue();
             status.Text.Should().Be(PosSettingsWindow.NegativeSalePinNeedsMinusText());
