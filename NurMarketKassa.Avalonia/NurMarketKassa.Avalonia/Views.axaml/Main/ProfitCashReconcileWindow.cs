@@ -850,16 +850,22 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
     }
 
     /// <summary>2026-11-05 (Н-10, приёмка 1.17.75): названия проверок сервер присылает только по-русски — известные переводим на язык программы, незнакомые показываем как есть.</summary>
+    // 2026-12-26 (живая проверка: «Возвраты: документы = позиции» — непонятно владельцу): известные проверки сервера — простыми словами на всех языках.
     private static string LocalizeCheckName(string name) => name.Trim() switch
     {
-        "Продажи = аналитика продаж" => Tr.T(name, "Сатуулар = сатуулар аналитикасы", "Sales = sales analytics", "Satışlar = satış analitiği", "Sotuvlar = sotuv analitikasi"),
-        "Выручка = оплаты по способам + непогашенный долг" => Tr.T(name, "Түшүм = төлөм түрлөрү боюнча төлөмдөр + төлөнбөгөн карыз", "Revenue = payments by method + unpaid debt",
-            "Ciro = yönteme göre ödemeler + ödenmemiş borç", "Tushum = usullar bo'yicha to'lovlar + to'lanmagan qarz"),
-        "Возвраты: документы = позиции" => Tr.T(name, "Кайтаруулар: документтер = позициялар", "Returns: documents = items", "İadeler: belgeler = kalemler", "Qaytarishlar: hujjatlar = pozitsiyalar"),
-        "Остаток = начальный + движения" => Tr.T(name, "Калдык = баштапкы + кыймылдар", "Stock = opening + movements", "Stok = açılış + hareketler", "Qoldiq = boshlang'ich + harakatlar"),
-        "Продажи товара = сумма строк" => Tr.T(name, "Товар сатуулары = саптардын суммасы", "Product sales = sum of lines", "Ürün satışları = satırların toplamı", "Mahsulot sotuvlari = qatorlar yig'indisi"),
-        "Финансовый доход = уникальные платежи" => Tr.T(name, "Каржылык киреше = уникалдуу төлөмдөр", "Financial income = unique payments", "Finansal gelir = benzersiz ödemeler", "Moliyaviy daromad = noyob to'lovlar"),
-        "Финансовый расход = уникальные выплаты" => Tr.T(name, "Каржылык чыгым = уникалдуу төлөнүүчүлөр", "Financial expense = unique payouts", "Finansal gider = benzersiz ödemeler", "Moliyaviy xarajat = noyob to'lovlar"),
+        "Продажи = аналитика продаж" => Tr.T("Продажи совпадают с «Аналитикой»", "Сатуулар «Аналитика» менен дал келет", "Sales match “Analytics”", "Satışlar «Analitik» ile aynı", "Sotuvlar «Analitika» bilan mos"),
+        "Выручка = оплаты по способам + непогашенный долг" => Tr.T("Выручка = оплаты наличными, безналом и в долг", "Түшүм = накталай, накталайсыз жана карызга төлөмдөр",
+            "Revenue = cash, cashless and on-credit payments", "Ciro = nakit, nakitsiz ve veresiye ödemeler", "Tushum = naqd, naqdsiz va qarzga to'lovlar"),
+        "Возвраты: документы = позиции" => Tr.T("Сумма возвратов по чекам совпадает с суммой по товарам", "Чектер боюнча кайтаруулардын суммасы товарлар боюнча суммага дал келет",
+            "The returns total by receipts matches the total by products", "Fişlere göre iade toplamı ürünlere göre toplamla aynı", "Cheklar bo'yicha qaytarishlar summasi tovarlar bo'yicha summaga mos"),
+        "Остаток = начальный + движения" => Tr.T("Остатки товаров сходятся с приходами и продажами", "Товар калдыктары кирүүлөр жана сатуулар менен дал келет",
+            "Stock levels match deliveries and sales", "Stok, girişler ve satışlarla tutuyor", "Tovar qoldiqlari kirim va sotuvlar bilan mos"),
+        "Продажи товара = сумма строк" => Tr.T("Продажи по товарам совпадают с суммой чеков", "Товарлар боюнча сатуулар чектердин суммасына дал келет",
+            "Sales by product match the receipts total", "Ürüne göre satışlar fiş toplamıyla aynı", "Tovarlar bo'yicha sotuvlar cheklar summasiga mos"),
+        "Финансовый доход = уникальные платежи" => Tr.T("Прочие приходы денег посчитаны без повторов", "Акчанын башка кирешелери кайталанбай эсептелди",
+            "Other money income is counted without duplicates", "Diğer para girişleri tekrarsız sayıldı", "Boshqa pul kirimlari takrorlarsiz hisoblandi"),
+        "Финансовый расход = уникальные выплаты" => Tr.T("Прочие расходы денег посчитаны без повторов", "Акчанын башка чыгымдары кайталанбай эсептелди",
+            "Other money expenses are counted without duplicates", "Diğer para çıkışları tekrarsız sayıldı", "Boshqa pul xarajatlari takrorlarsiz hisoblandi"),
         _ => name,
     };
 

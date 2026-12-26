@@ -143,8 +143,9 @@ public static class OwnerReportRules
             : null;
         return diff is { } x
             ? Tr.T("разница ", "айырма ", "diff ", "fark ", "farq ") + MoneyText.Amount(x)
-            : Tr.T("разница неизвестна (сервер не прислал сумму)", "айырма белгисиз (сервер сумманы жөнөткөн жок)", "difference unknown (the server sent no amount)",
-                "fark bilinmiyor (sunucu tutarı göndermedi)", "farq noma'lum (server summani yubormadi)");
+            // 2026-12-26 (живая проверка): «разница неизвестна (сервер не прислал сумму)» — техническая фраза; пишем по-простому.
+            : Tr.T("не сходится, сумма расхождения неизвестна", "дал келбейт, айырманын суммасы белгисиз", "does not match, the amount of the difference is unknown",
+                "tutmuyor, farkın tutarı bilinmiyor", "mos kelmaydi, farq summasi noma'lum");
     }
 
     /// <summary>2026-12-23 (аудит владельца №6, п. 8): ранг пункта меню для Enter в поиске (меньше — лучше): название начинается с запроса — 0,
