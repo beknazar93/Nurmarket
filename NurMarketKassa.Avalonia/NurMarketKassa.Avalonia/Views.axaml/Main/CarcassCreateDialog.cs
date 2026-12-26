@@ -118,7 +118,8 @@ public sealed class CarcassCreateDialog : Window
         _catalog = catalog ?? CatalogCacheService.Products;
         Title = T("Новая туша", "Жаңы союш", "New carcass", "Yeni karkas", "Yangi tusha");
         SectionCards.AsModal(this, 700);
-        var panel = new StackPanel { Spacing = 8 };
+        // 2026-12-26 (живая проверка: кнопка «+» нового поставщика обрезана справа и упирается в полосу прокрутки): правый отступ под полосу прокрутки.
+        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 18, 0) };
 
         _pendingBox.Bind(Border.CornerRadiusProperty, _pendingBox.GetResourceObservable("NurRadiusControl")); // 2026-12-23 (аудит №3, Д-1)
         _pendingBox.Bind(Border.BackgroundProperty, _pendingBox.GetResourceObservable("BrushWarningSoft"));
@@ -251,8 +252,10 @@ public sealed class CarcassCreateDialog : Window
         panel.Children.Add(_results);
         AutomationProperties.SetAutomationId(_error, "carcass-create-error");
         var errorBox = SectionCards.ErrorBox(this, _error);
-        errorBox.Margin = new Thickness(0, 4, 0, 0);
-        panel.Children.Add(errorBox);
+        // 2026-12-26 (живая проверка: «Выберите вид животного.» выводилось в самом низу прокрутки — человек жал «Создать», и «ничего не происходило»):
+        //   плашка ошибки — в подвале над кнопками, всегда на экране.
+        errorBox.MaxWidth = 560;
+        errorBox.HorizontalAlignment = HorizontalAlignment.Right;
 
         _cancel = SectionCards.Cancel(T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish"));
         AutomationProperties.SetAutomationId(_cancel, "carcass-create-cancel");
@@ -275,7 +278,7 @@ public sealed class CarcassCreateDialog : Window
                 "The carcass is created on the server: the server itself records the delivery and the expense or the supplier debt — no separate delivery is needed. The batch number is assigned automatically.",
                 "Karkas sunucuda oluşturulur: giriş, gider veya tedarikçi borcunu sunucu kendisi yazar — ayrıca giriş yapmanız gerekmez. Parti numarası otomatik verilir.",
                 "Tusha serverda yaratiladi: kirim, xarajat yoki yetkazib beruvchi qarzini server o'zi yozadi — alohida kirim o'tkazish shart emas. Partiya raqami avtomatik beriladi."),
-            scroll, SectionCards.Buttons(_cancel, _ok), _summary);
+            scroll, new StackPanel { Spacing = 8, Children = { errorBox, SectionCards.Buttons(_cancel, _ok) } }, _summary);
         _shell.ContentScroll = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
         BuildKinds();
         BuildTerm();
