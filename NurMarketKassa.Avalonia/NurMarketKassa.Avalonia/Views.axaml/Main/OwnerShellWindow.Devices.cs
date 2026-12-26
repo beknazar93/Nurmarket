@@ -12,7 +12,7 @@ using NurMarketKassa.Services.Devices;
 namespace NurMarketKassa.AvaloniaHost.Views;
 
 /// <summary>2026-12-25 (сравнение с UMAG, волна 2, п. 1: «состояние касс на главной»): плитка «Кассы» в «Сводке» — сколько касс на связи из всех
-/// и у скольких версия ниже этой программы. Данные — те же, что в разделе «Кассы магазина» (<see cref="ShopDevicesApi"/>, GET company/devices/);
+/// и у скольких версия ниже самой новой среди касс того же типа (2026-12-26, аудит владельца: раньше — ниже версии программы владельца). Данные — те же, что в разделе «Кассы магазина» (<see cref="ShopDevicesApi"/>, GET company/devices/);
 /// обновляется вместе со «Сводкой», но не чаще раза в минуту. 404 (сервер не умеет) и 403 (нет прав) — плитки нет до перезапуска;
 /// сбой связи — плитка с прежними цифрами остаётся, а если цифр ещё не было — не показывается. Нажатие на плитку — раздел «Кассы магазина».</summary>
 public partial class OwnerShellWindow
@@ -21,6 +21,11 @@ public partial class OwnerShellWindow
     private bool _devicesCardLoading;
     private bool _devicesCardOff;
     private bool _devicesCardHooked;
+    // 2026-12-26 (аудит владельца, п. 9): цифры плитки для строки в «Требует внимания» на узкой «Сводке» (плитка там уходит вниз).
+    private int _devicesTotal;
+    private int _devicesOnline;
+    private int _devicesOutdated;
+    private bool _devicesNarrow;
 
     private async Task RefreshDevicesCardAsync(bool force = false)
     {
@@ -40,7 +45,7 @@ public partial class OwnerShellWindow
             var result = await ShopDevicesApi.LoadAsync(api, _cts.Token).ConfigureAwait(true);
             if (result.Status == ShopDevicesStatus.Ok)
                 _devicesCardAt = DateTime.UtcNow;
-            RenderDevicesCard(result, AppVersionInfo.CurrentVersionLabel);
+            RenderDevicesCard(result);
         }
         catch (OperationCanceledException)
         {
@@ -66,6 +71,38 @@ public partial class OwnerShellWindow
             e.Handled = true;
             OpenDevicesSection();
         };
+        // 2026-12-26 (аудит владельца, п. 9): «Сводка» сложилась в столбик или развернулась — строка касс в «Требует внимания» появляется/исчезает.
+        // NarrowStack подписан раньше (конструктор), поэтому число колонок здесь уже новое.
+        OverviewScroll.SizeChanged += (_, _) =>
+        {
+            var narrow = DevicesCardStacked;
+            if (narrow == _devicesNarrow)
+                return;
+            _devicesNarrow = narrow;
+            if (_devicesTotal > 0)
+                RenderAttention();
+        };
+        _devicesNarrow = DevicesCardStacked;
+    }
+
+    /// <summary>2026-12-26: плитка «Кассы» под графиком (узкая «Сводка», NarrowStack сложил второй ряд в одну колонку).</summary>
+    private bool DevicesCardStacked => OverviewRow2.ColumnDefinitions.Count <= 1;
+
+    /// <summary>2026-12-26 (аудит владельца, п. 9): строка «Требует внимания» о кассах — только на узкой «Сводке», где плитку не видно без прокрутки,
+    /// и только при проблеме (старые версии или ни одной на связи). На широкой плитка видна сама — не дублируем.</summary>
+    private Control? DevicesAttentionRow()
+    {
+        if (_devicesTotal == 0 || !DevicesCard.IsVisible || !DevicesCardStacked || (_devicesOutdated == 0 && _devicesOnline > 0))
+            return null;
+        var title = _devicesOnline == 0
+            ? T5("Ни одна касса не на связи", "Бир да касса байланышта эмес", "No till is online", "Hiçbir kasa bağlı değil", "Birorta kassa aloqada emas")
+            : T5($"Кассы со старой версией: {MoneyText.Count(_devicesOutdated)}", $"Эски версиядагы кассалар: {MoneyText.Count(_devicesOutdated)}",
+                $"Tills on an old version: {MoneyText.Count(_devicesOutdated)}", $"Eski sürümdeki kasalar: {MoneyText.Count(_devicesOutdated)}",
+                $"Eski versiyadagi kassalar: {MoneyText.Count(_devicesOutdated)}");
+        var on = MoneyText.Count(_devicesOnline);
+        var all = MoneyText.Count(_devicesTotal);
+        var sub = T5($"На связи: {on} из {all}", $"Байланышта: {all} ичинен {on}", $"Online: {on} of {all}", $"Bağlı: {all} kasadan {on}", $"Aloqada: {all} tadan {on}");
+        return AttentionRow(_devicesOnline == 0, title, sub, T5("Кассы", "Кассалар", "Tills", "Kasalar", "Kassalar"), "devices", OpenDevicesSection);
     }
 
     private void OpenDevicesSection()
@@ -75,12 +112,18 @@ public partial class OwnerShellWindow
     }
 
     /// <summary>Нарисовать плитку по ответу сервера. Публичный — для проверок.</summary>
-    public void RenderDevicesCard(ShopDevicesResult result, string currentVersion)
+    /// <param name="serverNow">2026-12-26: «сейчас» по часам сервера (для проверок); по умолчанию — ServerClock.</param>
+    public void RenderDevicesCard(ShopDevicesResult result, DateTimeOffset? serverNow = null)
     {
         if (result.Status is ShopDevicesStatus.Unsupported or ShopDevicesStatus.Forbidden)
         {
             _devicesCardOff = true;
             DevicesCard.IsVisible = false;
+            if (_devicesTotal > 0)
+            {
+                _devicesTotal = 0; // 2026-12-26: плитки нет — и строки касс в «Требует внимания» тоже
+                RenderAttention();
+            }
             return;
         }
         if (result.Status != ShopDevicesStatus.Ok)
@@ -93,7 +136,11 @@ public partial class OwnerShellWindow
 
         var devices = result.Devices;
         var online = devices.Count(d => d.Online);
-        var outdated = devices.Count(d => ShopDevicesApi.IsOutdated(d.AppVersion, currentVersion));
+        // 2026-12-26 (аудит владельца, п. 1): «старая версия» — ниже самой новой среди касс того же типа, бывших на связи за 7 дней
+        // (по часам сервера), а не ниже версии программы владельца (на тестовом канале владельца все кассы клиента выглядели устаревшими).
+        var outdated = ShopDevicesApi.OutdatedKeys(devices, serverNow ?? ServerClock.Correct(DateTimeOffset.UtcNow)).Count;
+        var attentionChanged = devices.Count != _devicesTotal || online != _devicesOnline || outdated != _devicesOutdated;
+        (_devicesTotal, _devicesOnline, _devicesOutdated) = (devices.Count, online, outdated);
         DevicesHost.Children.Clear();
 
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 2) };
@@ -150,7 +197,10 @@ public partial class OwnerShellWindow
                     "Hepsi son sürümde", "Hammasi oxirgi versiyada"), good: true));
             }
         }
+        var wasVisible = DevicesCard.IsVisible;
         DevicesCard.IsVisible = true;
+        if (attentionChanged || !wasVisible)
+            RenderAttention();
     }
 
     private Control ChevronIcon()

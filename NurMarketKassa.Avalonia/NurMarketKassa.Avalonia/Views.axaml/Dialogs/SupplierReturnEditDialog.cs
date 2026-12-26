@@ -353,9 +353,9 @@ public sealed class SupplierReturnEditDialog : Window
             if (l.Qty > 0 && l.Price <= 0 && Math.Abs(_original[i].Price - l.Price) > 0.00005)
                 parts.Add(T($"В строке «{l.Name}» цена закупки 0.", $"«{l.Name}» сабында сатып алуу баасы 0.", $"The purchase price of “{l.Name}” is 0.", $"«{l.Name}» satırında alış fiyatı 0.", $"«{l.Name}» qatorida xarid narxi 0."));
         }
-        var oldTotal = SupplierReturnEdit.Total(_original);
-        var newTotal = SupplierReturnEdit.Total(lines);
-        if (oldTotal > 0.004 && newTotal > oldTotal * 3)
+        var oldTotal = SupplierReturnEdit.TotalMoney(_original); // 2026-12-26 (аудит владельца): деньги — decimal
+        var newTotal = SupplierReturnEdit.TotalMoney(lines);
+        if (oldTotal > 0m && newTotal > oldTotal * 3)
             parts.Add(T($"Сумма возврата вырастет с {MoneyText.Som(oldTotal)} до {MoneyText.Som(newTotal)} (больше чем в 3 раза).", $"Кайтаруу суммасы {MoneyText.Som(oldTotal)} ден {MoneyText.Som(newTotal)} га чейин өсөт (3 эседен көп).",
                 $"The return total will grow from {MoneyText.Som(oldTotal)} to {MoneyText.Som(newTotal)} (more than 3 times).", $"İade toplamı {MoneyText.Som(oldTotal)} değerinden {MoneyText.Som(newTotal)} değerine çıkacak (3 kattan fazla).",
                 $"Qaytarish summasi {MoneyText.Som(oldTotal)} dan {MoneyText.Som(newTotal)} gacha oshadi (3 baravardan ko'p)."));
@@ -719,7 +719,7 @@ public sealed class SupplierReturnEditDialog : Window
                 continue;
             var q = SupplierReturnEdit.ParseNumber(r.QtyText) ?? 0;
             var p = SupplierReturnEdit.ParseNumber(r.PriceText) ?? 0;
-            r.Sum.Text = MoneyText.Som(ReturnLineMath.LineTotal(q, p, 0));
+            r.Sum.Text = MoneyText.Som(ReturnLineMath.LineTotalMoney(q, p, 0)); // 2026-12-26 (аудит владельца): сумма строки — decimal
             // 2026-11-12 (UX): убранная строка (кол-во 0) — название зачёркнуто и бледнее, кнопка «✕» становится «↩ вернуть строку»
             var removed = SupplierReturnEdit.ParseNumber(r.QtyText) is { } rq && rq == 0;
             if (r.Name is { } nameText)
@@ -743,13 +743,14 @@ public sealed class SupplierReturnEditDialog : Window
         _preview.Text = string.Join("\n", previewLines);
         if (_previewBox is not null) // RenderRows() в конструкторе вызывает UpdateTotal раньше, чем создан блок
             _previewBox.IsVisible = previewLines.Count > 0;
-        var newTotal = lines is null ? (double?)null : SupplierReturnEdit.Total(lines);
-        var oldTotal = SupplierReturnEdit.Total(_original);
+        // 2026-12-26 (аудит владельца): итоги — decimal, «было/стало» сравнивается точно (раньше double с допуском 0,004)
+        var newTotal = lines is null ? (decimal?)null : SupplierReturnEdit.TotalMoney(lines);
+        var oldTotal = SupplierReturnEdit.TotalMoney(_original);
         _totalText = T("Сумма: ", "Суммасы: ", "Total: ", "Toplam: ", "Jami: ") + (newTotal is { } nt ? MoneyText.Som(nt) : "—")
-                      + (newTotal is { } n && Math.Abs(n - oldTotal) > 0.004 ? T($" (было {MoneyText.Som(oldTotal)})", $" ({MoneyText.Som(oldTotal)} болчу)", $" (was {MoneyText.Som(oldTotal)})", $" (önce {MoneyText.Som(oldTotal)})", $" (edi {MoneyText.Som(oldTotal)})") : "");
+                      + (newTotal is { } n && n != oldTotal ? T($" (было {MoneyText.Som(oldTotal)})", $" ({MoneyText.Som(oldTotal)} болчу)", $" (was {MoneyText.Som(oldTotal)})", $" (önce {MoneyText.Som(oldTotal)})", $" (edi {MoneyText.Som(oldTotal)})") : "");
         // 2026-11-12 (UX правки накладной): в подвале — крупная новая сумма и строкой ниже, насколько она меньше/больше прежней (сколько поставщик вернёт или зачтёт в долг иначе)
         _total.Text = newTotal is { } shown ? MoneyText.Som(shown) : "—";
-        if (newTotal is not { } now || Math.Abs(now - oldTotal) <= 0.004)
+        if (newTotal is not { } now || now == oldTotal)
             _delta.Text = newTotal is null ? "" : T("без изменений", "өзгөрүүсүз", "no changes", "değişiklik yok", "o'zgarishsiz");
         else
         {

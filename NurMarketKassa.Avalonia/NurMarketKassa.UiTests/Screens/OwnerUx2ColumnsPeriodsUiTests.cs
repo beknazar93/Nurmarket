@@ -72,6 +72,20 @@ public sealed class OwnerUx2ColumnsPeriodsUiTests
                 (b.Content?.ToString() ?? "").Should().NotBe(b.Tag?.ToString(), tag + " надпись галочки не должна быть ключом колонки");
             foreach (var b in boxes) // 2026-12-26: галочка = колонка видна на самом деле (в узкой таблице «Код» спрятан — галочка снята)
                 b.IsChecked.Should().Be(grid.Columns.Single(c => Equals(c.SortMemberPath, b.Tag)).IsVisible, tag + " галочка " + b.Tag);
+            // 2026-12-26 (аудит владельца): в узкой таблице «Код / штрихкод» не помещается — его пункт недоступен, причина в надписи.
+            var code = boxes.Single(b => Equals(b.Tag, "CodeDisplay"));
+            if (grid.Classes.Contains("row-compact"))
+            {
+                code.IsEnabled.Should().BeFalse(tag + " «Код» не помещается");
+                ((string)code.Content!).Should().Contain(OwnerColumnsMenu.NoRoomText, tag);
+                grid.Columns.Single(c => c.SortMemberPath == "CodeDisplay").IsVisible.Should().BeFalse(tag);
+            }
+            else
+            {
+                code.IsEnabled.Should().BeTrue(tag);
+            }
+            if (w <= 1024)
+                grid.Classes.Contains("row-compact").Should().BeTrue("на 1024 таблица узкая " + tag);
             var box = boxes.Single(b => Equals(b.Tag, "PriceValue"));
             box.IsChecked = false;
             UiShot.Settle(6);

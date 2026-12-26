@@ -82,6 +82,7 @@ public partial class ClientsWindow : Window, INotifyPropertyChanged, IOwnerSecti
         InitDebtButton();
         // 2026-10-21: вкладка «Документы» (КП, счета, накладные) — только у владельца, см. ClientsWindow.Docs.cs.
         InitDocs();
+        InitClientsColumns(); // 2026-12-26 (аудит владельца, п. 8): «Колонки ▾» у списка клиентов (только программа владельца), ClientsWindow.Columns.cs
         // 2026-11-08: блок «Согласия на сообщения» и «Каналы» в карточке клиента (п. 31, 35).
         CardMessagingHost.Content = _messaging = new ClientMessagingBlock();
         CardForemanHost.Content = _foreman = new ClientForemanBlock(); // 2026-11-12: ХМ8, цена прораба

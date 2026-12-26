@@ -197,6 +197,36 @@ public sealed class DeviceHeartbeatTests : IDisposable
         ShopDevicesApi.IsOutdated("kassa/1.17.0", "1.18.15").Should().BeFalse();
     }
 
+    private static ShopDevice Dev(string key, string kind, string version, DateTimeOffset? seen, bool online = false) =>
+        new(key, kind, key, version, null, "", "", seen, online);
+
+    [Fact]
+    public void Outdated_is_against_newest_till_of_same_kind_seen_within_7_days()
+    {
+        // 2026-12-26 (аудит владельца, п. 1): мерило — самая новая версия среди касс того же типа, бывших на связи за 7 дней (часы сервера),
+        // а не версия программы владельца.
+        var now = DateTimeOffset.Parse("2026-12-25T10:00:00Z");
+        var devices = new[]
+        {
+            Dev("a", "kassa", "1.18.15", now.AddMinutes(-1), online: true),
+            Dev("b", "kassa", "1.18.10", now.AddDays(-2)),
+            Dev("c", "kassa", "1.17.0", now.AddDays(-8)),        // давно не на связи — не считается и не задаёт мерило
+            Dev("d", "kassa", "1.19.0", now.AddDays(-30)),       // давно не на связи — новая версия не делает остальных «старыми»
+            Dev("e", "mobile", "1.18.36", now.AddHours(-3)),     // другой тип — своё мерило
+            Dev("f", "mobile", "1.18.30", now.AddDays(-6.9)),
+            Dev("g", "kassa", "", now.AddMinutes(-5)),           // непонятная версия — не «устарела»
+            Dev("h", "kassa", "1.18.9", null),                   // связи не было — не считается
+        };
+        ShopDevicesApi.OutdatedKeys(devices, now).Should().BeEquivalentTo(new[] { "b", "f" });
+
+        // Все кассы на одной версии — ни одна не «устарела», даже если программа владельца новее.
+        ShopDevicesApi.OutdatedKeys(new[] { Dev("x", "kassa", "1.18.10", now, true), Dev("y", "kassa", "1.18.10", now.AddDays(-1)) }, now)
+            .Should().BeEmpty();
+        // Граница 7 суток включительно.
+        ShopDevicesApi.OutdatedKeys(new[] { Dev("x", "kassa", "1.18.15", now, true), Dev("y", "kassa", "1.18.1", now.AddDays(-7)) }, now)
+            .Should().Equal("y");
+    }
+
     [Fact]
     public void Status_text_uses_server_time()
     {

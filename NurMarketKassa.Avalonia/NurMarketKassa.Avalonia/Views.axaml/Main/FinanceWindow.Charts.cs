@@ -1448,12 +1448,13 @@ namespace NurMarketKassa.AvaloniaHost.Views
             DateTime today = ServerClock.Today;
             switch (tag)
             {
-                case "Yesterday": from = to = today.AddDays(-1); break;
+                // 2026-12-26 (аудит владельца, единый ряд периодов): «Вчера» и «3 месяца» — общие границы OwnerPeriodPresets, как в «Переводах между кассами» и отчётах
+                case "Yesterday": (from, to) = OwnerPeriodPresets.Bounds(OwnerPeriodPresets.Yesterday, today); break;
                 // 2026-10-20, проверка фильтров: одно правило во всех окнах (PeriodRange) — «Неделя» = последние 7 дней
                 // включая сегодня (было — с понедельника), «Месяц» — с 1-го числа.
                 case "Week": from = PeriodRange.WeekFrom(today); to = today; break;
                 case "Month": from = PeriodRange.MonthFrom(today); to = today; break;
-                case "Quarter": from = today.AddDays(-89); to = today; break; // 2026-12-25: «3 месяца» — 90 дней включая сегодня, как в «Приходах»
+                case "Quarter": (from, to) = OwnerPeriodPresets.Bounds(OwnerPeriodPresets.Quarter, today); break; // 2026-12-25: «3 месяца» — 90 дней включая сегодня, как в «Приходах»
                 default: from = to = today; break;
             }
 

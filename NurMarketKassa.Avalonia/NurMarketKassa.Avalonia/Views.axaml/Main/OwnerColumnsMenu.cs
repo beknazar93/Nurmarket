@@ -20,8 +20,10 @@ public static class OwnerColumnsMenu
     /// <param name="columns">Колонки, которые можно прятать: постоянный ключ и надпись.</param>
     /// <param name="apply">Перестроить таблицу после изменения выбора.</param>
     /// <param name="isShown">Видна ли колонка на самом деле (окно может прятать её само, например узкая таблица) — так галочка не врёт.</param>
+    /// <param name="unavailable">2026-12-26 (аудит владельца, «Колонки ▾» на «Складе»): почему колонку сейчас нельзя показать (не помещается в узком окне) —
+    /// пункт недоступен, причина в надписи и подсказке; null — доступна.</param>
     public static Button Create(Control host, string name, string automationName, Func<string> tableKey,
-        Func<IEnumerable<(string Key, string Title)>> columns, Action apply, Func<string, bool>? isShown = null)
+        Func<IEnumerable<(string Key, string Title)>> columns, Action apply, Func<string, bool>? isShown = null, Func<string, string?>? unavailable = null)
     {
         var button = UiKit.Ghost(host, Text);
         button.Name = name;
@@ -40,6 +42,14 @@ public static class OwnerColumnsMenu
                 keys.Add(key);
                 var shown = isShown?.Invoke(key) ?? !OwnerColumnPrefs.IsHidden(table, key);
                 var box = new CheckBox { Content = title, Tag = key, IsChecked = shown, MinHeight = 40 }; // галочка в списке — плотнее кнопки
+                if (unavailable?.Invoke(key) is { Length: > 0 } reason)
+                {
+                    // 2026-12-26: галочка стоит, а колонки нет — непонятно; пункт серый, причина рядом и в подсказке.
+                    box.Content = title + " — " + reason;
+                    box.IsEnabled = false;
+                    ToolTip.SetTip(box, reason);
+                    ToolTip.SetShowOnDisabled(box, true);
+                }
                 box.IsCheckedChanged += (_, _) =>
                 {
                     // 2026-12-26: явное включение главнее автоскрытия окна (раньше «Код» в узком «Складе» не включался ничем)
@@ -66,6 +76,10 @@ public static class OwnerColumnsMenu
         button.Flyout = flyout;
         return button;
     }
+
+    /// <summary>2026-12-26 (аудит владельца): причина «колонка не помещается» для пункта «Колонки ▾».</summary>
+    public static string NoRoomText => Tr.T("не помещается в узком окне", "тар терезеге батпайт", "doesn't fit in a narrow window",
+        "dar pencereye sığmıyor", "tor oynaga sig'maydi");
 
     /// <summary>Колонку таблицы (DataGrid) владелец спрятал в «Колонки ▾». Ключ колонки — её SortMemberPath (постоянный, не надпись).</summary>
     public static bool IsHidden(string table, DataGridColumn column) =>

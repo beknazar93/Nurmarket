@@ -570,11 +570,18 @@ public sealed record ReturnHistoryEntry(int Version, string Action, DateTimeOffs
 /// <summary>2026-11-10: сумма строки возврата со скидкой: (кол-во × цена − скидка), до копейки от нуля, не меньше 0 (как SupplierReturnMath).</summary>
 public static class ReturnLineMath
 {
-    public static double LineTotal(double qty, double price, double discount) =>
-        (double)Math.Max(0m, Math.Round((decimal)Math.Max(0, qty) * (decimal)Math.Max(0, price) - (decimal)Math.Max(0, discount), 2, MidpointRounding.AwayFromZero));
+    public static double LineTotal(double qty, double price, double discount) => (double)LineTotalMoney(qty, price, discount);
 
-    public static double Total(IEnumerable<(double Qty, double Price, double Discount)> lines) =>
-        (double)lines.Sum(l => (decimal)LineTotal(l.Qty, l.Price, l.Discount));
+    public static double Total(IEnumerable<(double Qty, double Price, double Discount)> lines) => (double)TotalMoney(lines);
+
+    /// <summary>2026-12-26 (аудит владельца: итоги возврата поставщику считались в double и сравнивались «было/стало» с допуском 0,004): сумма строки в decimal —
+    /// тот же расчёт до копейки от нуля, что и <see cref="LineTotal"/> (double-версия — её же значение).</summary>
+    public static decimal LineTotalMoney(double qty, double price, double discount) =>
+        Math.Max(0m, Math.Round((decimal)Math.Max(0, qty) * (decimal)Math.Max(0, price) - (decimal)Math.Max(0, discount), 2, MidpointRounding.AwayFromZero));
+
+    /// <summary>2026-12-26: итог строк в decimal (сумма уже округлённых до копейки строк — без ошибок double при сложении).</summary>
+    public static decimal TotalMoney(IEnumerable<(double Qty, double Price, double Discount)> lines) =>
+        lines.Sum(l => LineTotalMoney(l.Qty, l.Price, l.Discount));
 }
 
 /// <summary>Запросы правки/аннулирования возвратов (оба типа). Контракт — наше ТЗ серверу; 2026-11-11 сверен с реализацией Умара (боевой сервер).</summary>

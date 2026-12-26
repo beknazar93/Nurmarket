@@ -305,6 +305,10 @@ public partial class OwnerShellWindow
             PosLogger.Log($"Сводка: «Требует внимания» — очередь/некорректные чеки не прочитаны ({ex.Message}).", "WARNING");
         }
 
+        // 2026-12-26 (аудит владельца, п. 9): на узкой «Сводке» плитка «Кассы» уходит под график — проблему касс пишем здесь (OwnerShellWindow.Devices.cs).
+        if (DevicesAttentionRow() is { } devicesRow)
+            (_devicesOnline == 0 ? urgent : waiting).Add(devicesRow);
+
         // 2026-12-16 (аудит 16.12, дыра 5): «Товары ниже закупки: N» — частая причина отказа «Цена ниже закупки» на кассе (закупку записали за упаковку). Только тем, кто видит закупку;
         // нажатие открывает Нур Советника с готовым списком (AdvisorStockQuery, Kind.BelowCost: без ИИ, с выгрузкой в Excel).
         if (_attnBelowCost > 0 && _navButtons.ContainsKey("aiadvisor") && WarehouseWindow.RevisionShowPurchase)
@@ -492,6 +496,8 @@ public partial class OwnerShellWindow
             segment = 340;
         // «Обновить» 36 + промежуток 10 + период + 10 + кнопка (значок 18, промежуток 8, подпись, поля 28) + правое поле 18.
         var tools = 36 + 10 + segment + 10 + 18 + 8 + TextWidth(AskAiText.Text, 14) + 28 + 18;
+        if (_sectionHelpButton is { IsVisible: true } help && ReferenceEquals(help.Parent, OverviewTools))
+            tools += 10 + Math.Max(36, help.DesiredSize.Width); // 2026-12-26: «?» «Сводки» на узком окне — в этом же ряду (OwnerShellWindow.Help.cs)
         // 2026-10-19: у «Вкладок» кнопки окна — в полосе вкладок, не в шапке сводки.
         // 2026-12-03: рядом с кнопками окна — колокольчик уведомлений.
         var captions = TabsMenu ? 0 : 140 + BellRoom;

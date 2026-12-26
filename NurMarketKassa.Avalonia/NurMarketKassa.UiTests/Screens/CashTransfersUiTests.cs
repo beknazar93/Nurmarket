@@ -218,6 +218,17 @@ public sealed class CashTransfersUiTests
                     var voids = w.GetVisualDescendants().OfType<Button>().Where(b => Equals(b.Tag, "transfer-void")).ToList();
                     voids.Should().HaveCount(owner ? 1 : 0, "«Отменить» — владельцу/админу и только у неотменённого");
                     Fits(w, tag);
+                    // 2026-12-26 (аудит владельца, пп. 4–5): единый ряд периодов, итог за период (decimal), Excel через общую кнопку оболочки.
+                    foreach (var key in new[] { "today", OwnerPeriodPresets.Yesterday, "week", "month", OwnerPeriodPresets.Quarter })
+                        Named<Button>(w, "TransfersPeriod_" + key).IsEffectivelyVisible.Should().BeTrue(tag + " " + key);
+                    var total = Named<TextBlock>(w, "TransfersTotal");
+                    total.IsEffectivelyVisible.Should().BeTrue(tag);
+                    total.Text.Should().Contain(MoneyText.Amount(5000m)).And.Contain(MoneyText.Amount(1000m), "проведённые и отменённые — отдельно " + tag);
+                    var table = w.BuildExportTable()!;
+                    table.Rows.Should().HaveCount(2);
+                    table.Rows[0][3].Should().Be(5000m);
+                    table.Rows[1][3].Should().BeNull("отменённый — не в «Переведено»");
+                    table.Rows[1][4].Should().Be(1000m);
                     if (owner)
                     {
                         UiDrive.Click(w, voids[0]);

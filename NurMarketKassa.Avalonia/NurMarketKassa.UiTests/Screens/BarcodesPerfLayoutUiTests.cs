@@ -58,6 +58,11 @@ public sealed class BarcodesPerfLayoutUiTests : IDisposable
                 Category = "Категория " + i % 40,
             });
         CatalogCacheService.Products.AddRange(list);
+        // 2026-12-26 (аудит владельца, падения 1043–1321 мс только в отдельных прогонах): мусор прошлого случая (15 000 карточек и VM закрытого окна)
+        // собирался сборщиком прямо под секундомером «первого показа». Собираем его до замера: меряется показ раздела, а не уборка за прошлым тестом; порог тот же.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
     }
 
     public static IEnumerable<object[]> Sizes() => new[] { new object[] { 1024, 600 }, new object[] { 1366, 768 }, new object[] { 1440, 750 }, new object[] { 1900, 1060 } };

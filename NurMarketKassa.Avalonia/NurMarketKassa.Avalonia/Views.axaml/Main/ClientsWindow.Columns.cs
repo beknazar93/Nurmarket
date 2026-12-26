@@ -1,0 +1,75 @@
+﻿using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.VisualTree;
+using NurMarketKassa.Services;
+
+namespace NurMarketKassa.AvaloniaHost.Views;
+
+/// <summary>2026-12-26 (аудит владельца, п. 8): «Колонки ▾» у списка клиентов — тот же общий механизм, что у «Склада» и «Закупок» (<see cref="OwnerColumnsMenu"/>,
+/// owner-columns.json). Прятать можно «Телефон», «Бонусы» и «Добавлен»; имя клиента и долг — всегда. Только в программе владельца (касса — без изменений).
+/// Шапка и строки — одни колонки: спрятанная колонка получает нулевую ширину, её ячейки скрываются.</summary>
+public partial class ClientsWindow
+{
+    public const string ClientsColumnsKey = "clients.list";
+    private static readonly string[] ClientColumnKeys = ["name", "phone", "debt", "bonus", "added"];
+    private static readonly string[] ClientColumnWidths = ["2.3*", "1.4*", "1.1*", "0.9*", "0.9*"];
+    private Button? _clientsColumnsButton;
+
+    /// <summary>Кнопка «Колонки ▾» (для проверок).</summary>
+    public Button? ClientsColumnsButton => _clientsColumnsButton;
+
+    private void InitClientsColumns()
+    {
+        if (!AppMode.IsOwner || _clientsColumnsButton is not null)
+            return;
+        var button = OwnerColumnsMenu.Create(this, "ClientsColumns",
+            Tr.T("Выбрать колонки списка клиентов", "Кардарлар тизмесинин мамычаларын тандоо", "Choose the client list columns",
+                "Müşteri listesinin sütunlarını seç", "Mijozlar ro'yxati ustunlarini tanlash"),
+            () => ClientsColumnsKey,
+            HideableClientColumns,
+            ApplyClientColumns);
+        button.VerticalAlignment = VerticalAlignment.Center;
+        // на вкладке «Документы» списка клиентов нет — и кнопки тоже (вместе с поиском и фильтрами)
+        button.Bind(IsVisibleProperty, ClientsFilterRow.GetObservable(IsVisibleProperty));
+        ClientsActions.Children.Insert(0, button);
+        _clientsColumnsButton = button;
+        ApplyClientColumns();
+    }
+
+    private IEnumerable<(string Key, string Title)> HideableClientColumns()
+    {
+        foreach (var col in new[] { 1, 3, 4 })
+            yield return (ClientColumnKeys[col], ClientsHeadGrid.Children.OfType<TextBlock>().FirstOrDefault(t => Grid.GetColumn(t) == col)?.Text ?? ClientColumnKeys[col]);
+    }
+
+    private bool ClientColumnShown(int col) =>
+        _clientsColumnsButton is null || col is 0 or 2 || !OwnerColumnPrefs.IsHidden(ClientsColumnsKey, ClientColumnKeys[col]);
+
+    private void ApplyClientGrid(Grid grid)
+    {
+        if (grid.ColumnDefinitions.Count != ClientColumnWidths.Length)
+            return;
+        var widths = string.Join(",", Enumerable.Range(0, ClientColumnWidths.Length).Select(i => ClientColumnShown(i) ? ClientColumnWidths[i] : "0"));
+        grid.ColumnDefinitions = new ColumnDefinitions(widths);
+        foreach (var child in grid.Children)
+            child.IsVisible = ClientColumnShown(Grid.GetColumn(child));
+    }
+
+    /// <summary>Шапка и уже созданные строки (строки, созданные позже, — в <see cref="ClientRowGrid_Loaded"/>).</summary>
+    private void ApplyClientColumns()
+    {
+        ApplyClientGrid(ClientsHeadGrid);
+        foreach (var grid in ClientsList.GetVisualDescendants().OfType<Grid>().Where(g => g.Parent is Button b && b.Classes.Contains("client-row")).ToList())
+            ApplyClientGrid(grid);
+    }
+
+    private void ClientRowGrid_Loaded(object? sender, RoutedEventArgs e)
+    {
+        if (_clientsColumnsButton is not null && sender is Grid grid)
+            ApplyClientGrid(grid);
+    }
+}
