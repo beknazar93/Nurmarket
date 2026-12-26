@@ -146,7 +146,7 @@ public static class ServerAddons
             var code = CodePrefix + slug;
             foreach (var item in snap.Items)
                 if (string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase))
-                    return IsActive(item);
+                    return IsActive(item) && !StartPlanPolicy.IgnoresAddonSource(item.Source); // 2026-12-26 (Б4): на «Старте» «входит в тариф» (source tariff/default/legacy) не открывает
             return false;
         }
         catch

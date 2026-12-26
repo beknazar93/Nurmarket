@@ -75,6 +75,10 @@ public static class FuncModuleAccess
             return false;
         if (company is null || !company.IsEnabled(moduleId))
             return false;
+        // 2026-12-26 (аудит «Старта», Б4): модуля нет в users/func-modules/, а в users/company/modules/ он «по умолчанию» (default) или «по старым условиям» (legacy) — на «Старте» это не покупка.
+        if (item is null && own is not null && ((ignoreServerFree && !StartPlanPolicy.AcceptedOnStart(own.Source))
+                                                || (ignoreLegacy && string.Equals(own.Source, "legacy", StringComparison.OrdinalIgnoreCase))))
+            return false;
         if (ignored)
             return own is { Source: "added" or "trial" or "purchased" } && NotExpired(own.TrialUntil, today); // льготу не принимаем, а то, что владелец подключил сам, остаётся
         if (explicitOnly)
