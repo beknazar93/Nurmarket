@@ -203,6 +203,8 @@ public partial class App : Application
         ServerLoyalty.ApiProvider = () => AppHost?.Services.GetService<NurMarketApiClient>();
         // 2026-10-05: настройки аккаунта — на сервере, подтягиваются на любом устройстве (SettingsCloudSync).
         SettingsCloudSync.ApiProvider = () => AppHost?.Services.GetService<NurMarketApiClient>();
+        // 2026-12-26 (логи сервера: PATCH app-settings/nurmarket-kassa/ — 413, 31 раз за день): настройка больше предела сервера — один раз плашкой, какая именно.
+        SettingsCloudSync.PushProblem += text => Avalonia.Threading.Dispatcher.UIThread.Post(() => AppHost?.Services.GetService<IUserPrompts>()?.ShowNotice(text, keep: true));
         // 2026-10-29: окно настроек с несохранёнными правками — настройки компании с сервера ждут (SettingsCloudSync.RefreshCompanyAsync).
         SettingsCloudSync.EditingProbe = () => Avalonia.Threading.Dispatcher.UIThread.CheckAccess()
             ? PosSettingsWindow.HasUnsavedEdits()
