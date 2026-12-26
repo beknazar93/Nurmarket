@@ -225,6 +225,9 @@
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
       <Setter Property="BorderThickness" Value="0"/>
+      <!-- 2026-12-26 (живая проверка: в «Аналитике», ABC и «Отчёте по ТМЗ» дата прижата к левой рамке поля): отступ текста слева, как у обычных полей ввода -->
+      <Setter Property="Padding" Value="10,0,2,0"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <!-- 2026-10-20 (живой аудит кассы, К18): значок календаря Fluent в полях дат рисовался без рамки — оставались точка и
          число «•20» (Прокат, долг, Табель). Вместо него — обычный значок календаря в цветах темы; кнопка та же (PART_Button). -->

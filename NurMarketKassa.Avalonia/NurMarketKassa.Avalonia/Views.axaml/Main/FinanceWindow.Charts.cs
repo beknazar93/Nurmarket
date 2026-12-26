@@ -1114,7 +1114,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
             if (BarChartRenderer.SeriesLegend(this, bestDays.Count > 0, worstDays.Count > 0, hasToday,
                     Tr.T("Лучший день", "Эң мыкты күн", "Best day", "En iyi gün", "Eng yaxshi kun"),
-                    Tr.T("Самый слабый день", "Эң начар күн", "Weakest day", "En zayıf gün", "Eng sust kun"),
+                    Tr.T("Самый слабый день с продажами", "Сатуусу бар эң начар күн", "Weakest day with sales", "Satış olan en zayıf gün", "Sotuvli eng sust kun") /* 2026-12-26: дни без продаж в сравнение не входят (ChartPalette.SeriesMarks) — подпись это говорит */,
                     Tr.T("Сегодня", "Бүгүн", "Today", "Bugün", "Bugun")) is { } dayLegend)
                 DailyRevenueLegend.Children.Add(dayLegend);
         }
