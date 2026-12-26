@@ -208,10 +208,12 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
         _limitBox.LostFocus += (_, _) => ApplySettings();
         _gapBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) ApplySettings(); };
         _limitBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) ApplySettings(); };
-        AutomationProperties.SetName(_gapBox, T("Одному клиенту не чаще раза в, дней", "Бир кардарга эң көп, күндө бир жолу", "Per customer at most once in, days", "Bir müşteriye en fazla, günde bir", "Bir mijozga ko'pi bilan, kunda bir marta"));
+        // 2026-12-26 (живая проверка: подпись «не чаще раза в, дней» разорвана запятой): понятная подпись без разрыва.
+        var gapLabel = T("Пауза между сообщениями одному клиенту, дней", "Бир кардарга билдирүүлөрдүн ортосундагы тыныгуу, күн", "Pause between messages to one customer, days", "Bir müşteriye mesajlar arası ara, gün", "Bir mijozga xabarlar orasidagi tanaffus, kun");
+        AutomationProperties.SetName(_gapBox, gapLabel);
         AutomationProperties.SetName(_limitBox, T("Не больше чатов за день", "Күнүнө чат саны", "Chats per day at most", "Günde en fazla sohbet", "Kuniga ko'pi bilan chat"));
         var limits = new WrapPanel { Orientation = Orientation.Horizontal };
-        limits.Children.Add(Field(T("Одному клиенту не чаще раза в, дней", "Бир кардарга эң көп, күндө бир жолу", "Per customer at most once in, days", "Bir müşteriye en fazla, günde bir", "Bir mijozga ko'pi bilan, kunda bir marta"), _gapBox));
+        limits.Children.Add(Field(gapLabel, _gapBox));
         limits.Children.Add(Field(T("Не больше чатов за день", "Күнүнө эң көп чат", "Chats per day at most", "Günde en fazla sohbet", "Kuniga ko'pi bilan chat"), _limitBox));
         Use(_settingsNote, TextBlock.ForegroundProperty, "BrushTextSoft");
 
@@ -701,7 +703,7 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
 
     /// <summary>Текст, который уйдёт этому клиенту: шаблон выбранного сегмента и языка с данными только этого клиента.</summary>
     private string TextFor(ClientMailing.Contact c) =>
-        ClientMailing.Render(_templateBox.Text ?? "", c, UserPreferences.Instance.StoreName);
+        ClientMailing.Render(_templateBox.Text ?? "", c, CompanyInfoService.ShopDisplayName()); // 2026-12-26: название компании NurCRM, а не названия из настроек чека
 
     private void ShowPreview()
     {

@@ -75,7 +75,8 @@
                  раньше статус и легенда занимали две строки и отнимали высоту у таблицы сотрудников. -->
             <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,4,0,0"> <!-- 2026-11-21: легенда занимает остаток и переносится, статус — не шире 280 (раньше Auto,* выталкивало «?» за край на 800 px, ky) -->
                 <WrapPanel x:Name="LegendPanel" Grid.Column="0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="StatusText" Grid.Column="1" MaxWidth="280" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                <!-- 2026-12-26 (живая проверка: «…загружены. Сотруд…» обрезано внизу справа): статус до двух строк, полный текст — в подсказке -->
+                <TextBlock x:Name="StatusText" Grid.Column="1" MaxWidth="340" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
             </Grid>
 
             <!-- Вкладка «Отметки» -->

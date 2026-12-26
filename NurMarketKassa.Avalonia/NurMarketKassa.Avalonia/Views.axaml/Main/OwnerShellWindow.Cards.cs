@@ -132,7 +132,7 @@ public partial class OwnerShellWindow
                 UseBrush(bar, Border.BackgroundProperty, "BrushBorder");
             ToolTip.SetTip(bar, $"{day.ToString("ddd, d MMMM", culture)} — {Amount(moneyValues[i])} {Som()}"
                 + (bestDays.Contains(i) ? " · " + Tr.T("лучший день", "эң мыкты күн", "best day", "en iyi gün", "eng yaxshi kun")
-                    : worstDays.Contains(i) ? " · " + Tr.T("самый слабый день", "эң начар күн", "weakest day", "en zayıf gün", "eng sust kun") : ""));
+                    : worstDays.Contains(i) ? " · " + Tr.T("самый слабый день с продажами", "сатуусу бар эң начар күн", "weakest day with sales", "satış olan en zayıf gün", "sotuvli eng sust kun") : ""));
             NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.TapShowsTip(bar); // 2026-12-24 (аудит владельца №11, п. 5): сумма дня — и касанием (сенсор: при >10 днях подписей над столбцами нет)
             Control barView = value > 0 ? BarChartRenderer.StyleSeriesBar(bar, this, bestDays.Contains(i), worstDays.Contains(i), isToday) : bar;
             if (isOutlier)
@@ -172,7 +172,7 @@ public partial class OwnerShellWindow
 
         if (BarChartRenderer.SeriesLegend(this, bestDays.Count > 0, worstDays.Count > 0, days.Contains(ServerClock.Today),
                 Tr.T("Лучший день", "Эң мыкты күн", "Best day", "En iyi gün", "Eng yaxshi kun"),
-                Tr.T("Самый слабый день", "Эң начар күн", "Weakest day", "En zayıf gün", "Eng sust kun"),
+                Tr.T("Самый слабый день с продажами", "Сатуусу бар эң начар күн", "Weakest day with sales", "Satış olan en zayıf gün", "Sotuvli eng sust kun") /* 2026-12-26: дни без продаж в сравнение не входят (ChartPalette.SeriesMarks) — подпись это говорит */,
                 Tr.T("Сегодня", "Бүгүн", "Today", "Bugün", "Bugun")) is { } legend)
             ChartLegend.Children.Add(legend);
     }

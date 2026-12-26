@@ -41,6 +41,7 @@
               <DataTemplate x:DataType="local:HotkeyRow">
                 <!-- 2026-11-21 (обход кассы, № 17): строки отделены тонкой линией и выше — название следующей строки не липнет к описанию предыдущей. -->
                 <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,0,0,1">
+                <!-- 2026-12-26 (К4): поле клавиши по центру строки, а не на всю её высоту (длинное описание делало поле выше остальных). -->
                 <Grid ColumnDefinitions="*,220" Margin="12,10">
                   <StackPanel Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
                     <TextBlock Text="{Binding Title}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -48,7 +49,7 @@
                                Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                   </StackPanel>
                   <TextBox Grid.Column="1" Classes="modal-field" Text="{Binding Display, Mode=OneWay}" Tag="{Binding Action}"
-                           IsReadOnly="True" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                           IsReadOnly="True" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Center"
                            FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Watermark="{DynamicResource hotkeys.pressKeysWatermark}"/>
                 </Grid>
                 </Border>

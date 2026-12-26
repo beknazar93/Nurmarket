@@ -570,7 +570,7 @@ public static class DebtReminderPlanner
             _ => s.TemplateRu,
         };
         var amount = Math.Abs(c.Amount - Math.Round(c.Amount)) < 0.005 ? Math.Round(c.Amount).ToString("N0", Ru) : c.Amount.ToString("N2", Ru);
-        var shop = (UserPreferences.Instance.StoreName ?? "").Trim();
+        var shop = CompanyInfoService.ShopDisplayName(); // 2026-12-26: название компании NurCRM, а не названия из настроек чека
         return template
             .Replace("{name}", (c.Name ?? "").Trim(), StringComparison.OrdinalIgnoreCase)
             .Replace("{amount}", amount, StringComparison.OrdinalIgnoreCase)

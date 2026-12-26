@@ -98,9 +98,24 @@ public static class StockAvailabilityService
         // 2026-11-21: «Продавать товар без остатка (в минус)» включено (по умолчанию) — остаток не блокирует; мягкая отметка — WouldGoNegative.
         if (qtyToAdd <= 0 || IsService(productId) || NegativeStockPolicy.Enabled)
             return true;
+        // 2026-12-26 (живая проверка 1.18.15: продажа в минус выключена по умолчанию): товар — часть ОТКРЫТОЙ туши, остаток ведётся у туши, а не у карточки —
+        //   нулевой остаток карточки не блокирует, пока у открытых туш хватает веса (вес неизвестен — решает сервер, как и при проведении чека: NegativeStockPolicy «туша»).
+        if (CarcassCovers(productId, qtyToAdd + GetCurrentCartQuantity(productId, cart)))
+            return true;
 
         var available = GetAvailableToAdd(productId, cart, excludeDeferredEntryId, additionalReserved);
         return NegativeStockPolicy.HasStock(available, qtyToAdd, isService: false, PieceOptionOf(productId)); // 2026-12-22 (В-1): допуск полштуки у товара из пачки
+    }
+
+    /// <summary>2026-12-26: у открытых туш этого товара хватает веса на <paramref name="neededKg"/> (или вес туши сервер не прислал). Открытых туш нет — false (проверяется остаток карточки).</summary>
+    public static bool CarcassCovers(string productId, double neededKg)
+    {
+        var carcasses = ServerCarcasses.ForProduct(productId);
+        if (carcasses.Count == 0)
+            return false;
+        if (carcasses.Any(c => c.RemainingKg is null))
+            return true;
+        return carcasses.Sum(c => c.RemainingKg ?? 0m) + 0.0005m >= (decimal)neededKg;
     }
 
     /// <summary>2026-12-22 (приёмка Fable В-1): упаковка товара «поштучно из упаковки» — для допуска хвоста округления сервера (<see cref="NegativeStockPolicy.Tolerance"/>).</summary>

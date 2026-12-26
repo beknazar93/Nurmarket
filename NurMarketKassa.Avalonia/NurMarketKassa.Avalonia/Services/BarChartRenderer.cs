@@ -54,7 +54,8 @@ public static class BarChartRenderer
         for (var i = 0; i < items.Count; i++)
         {
             var (label, value, valueText) = items[i];
-            var fraction = Math.Clamp(value / max, 0.03, 1.0);
+            // 2026-12-26 (живая проверка «Бонусов»: дни с 0 сом рисовались той же полоской, что 130–439 сом): ноль — без полосы; минимум 3 % — только у ненулевых.
+            var fraction = value > 0 ? Math.Clamp(value / max, 0.03, 1.0) : 0;
             var color = barBrush ?? Brush.Parse(colors[i]);
 
             // 2026-10-19, этап О10: подпись 150 → 220 — названия товаров («Сыр «Российский» весовой») целиком.
@@ -119,7 +120,8 @@ public static class BarChartRenderer
         for (var i = 0; i < items.Count; i++)
         {
             var (label, value, valueText) = items[i];
-            var fraction = Math.Clamp(value / max, 0.03, 1.0);
+            // 2026-12-26 (живая проверка «Бонусов»: дни с 0 сом рисовались той же полоской, что 130–439 сом): ноль — без полосы; минимум 3 % — только у ненулевых.
+            var fraction = value > 0 ? Math.Clamp(value / max, 0.03, 1.0) : 0;
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("220,*,Auto") };
             var labelText = new TextBlock
             {
@@ -420,7 +422,7 @@ public static class BarChartRenderer
                 dot.Fill = Brushes.Transparent;
                 dot.Stroke = Brush.Parse(SeriesBlue);
                 dot.StrokeThickness = 2;
-                ToolTip.SetTip(dot, Tr.T("Самый слабый день", "Эң начар күн", "Weakest day", "En zayıf gün", "Eng sust kun"));
+                ToolTip.SetTip(dot, Tr.T("Самый слабый день с продажами", "Сатуусу бар эң начар күн", "Weakest day with sales", "Satış olan en zayıf gün", "Sotuvli eng sust kun") /* 2026-12-26: дни без продаж в сравнение не входят (ChartPalette.SeriesMarks) — подпись это говорит */);
             }
             Canvas.SetLeft(dot, p.X - size / 2.0);
             Canvas.SetTop(dot, p.Y - size / 2.0);

@@ -423,7 +423,16 @@ internal sealed class PurchasesRegistryView : UserControl
             };
             return (n.MoneyProblem ? "⚠ " + text : text, kind);
         }
-        return debts.Contains(SupplierDebtRecorder.MarkerForReceipt(r.Id)) ? (T("В долг", "Карызга", "On credit", "Veresiye", "Qarzga"), "debt") : ("—", "");
+        if (debts.Contains(SupplierDebtRecorder.MarkerForReceipt(r.Id)))
+            return (T("В долг", "Карызга", "On credit", "Veresiye", "Qarzga"), "debt");
+        // 2026-12-26 (живая проверка): вид оплаты по paid_amount / debt_amount сервера — как значок «Оплата» в истории закупок.
+        return ReceiptPaymentColumns.ServerPayKind(r) switch
+        {
+            "cash" => (T("Оплачено", "Төлөндү", "Paid", "Ödendi", "To'landi"), "cash"),
+            "partial" => (T("Частично", "Жарым-жартылай", "Partly", "Kısmen", "Qisman"), "partial"),
+            "debt" => (T("В долг", "Карызга", "On credit", "Veresiye", "Qarzga"), "debt"),
+            _ => ("—", ""),
+        };
     }
 
     // ------------------------------------------------------------------ загрузка

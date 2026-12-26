@@ -244,9 +244,22 @@
         </Style>
         <Style Selector="TextBlock.tile-mono">
             <Setter Property="FontSize" Value="{DynamicResource NurFontTitle}"/>
+            <!-- 2026-12-26 (К2): выравнивание — стилем, а не в разметке плитки: иначе стиль «plu-on» ниже не может поднять буквы над бейджем. -->
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style Selector=".compact TextBlock.tile-mono, .shortscreen TextBlock.tile-mono">
             <Setter Property="FontSize" Value="{DynamicResource NurFontSubtitle}"/>
+        </Style>
+        <!-- 2026-12-26 (живая проверка кассы, К2): бейдж «PLU 20» слева внизу налезал на буквы-заглушку («БК») по центру обложки без фото.
+             Пока бейдж виден (класс plu-on ставит PluBadge), буквы сдвинуты вправо от бейджа — до лупы и звезды справа сверху ещё есть место. -->
+        <Style Selector="Panel.tile-media.plu-on > TextBlock.tile-mono">
+            <Setter Property="Margin" Value="60,0,0,0"/>
+        </Style>
+        <!-- С «i» сверху слева бейдж сам сдвинут вправо (отступ 46) — буквы остаются по центру, но встают к верху обложки, над бейджем. -->
+        <Style Selector="Panel.tile-media.plu-on.info-on > TextBlock.tile-mono, Panel.tile-media.plu-on.info-all > TextBlock.tile-mono">
+            <Setter Property="Margin" Value="0,4,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
         </Style>
         <!-- 2026-11-06 (В7, Д4-08): значок типа («Весовой», «Комплект») — только во вкладке «Все товары» и при поиске; на вкладке «Весовые» он повторял фильтр на каждой плитке.
              Скрывает класс hide-type-badge у корня (ставит CatalogPanelView.UpdateTypeBadgeVisibility); сам значок привязан к ShowTypeBadge, поэтому прячем его обёртку. -->
@@ -819,9 +832,7 @@
                                                         <TextBlock Classes="tile-mono"
                                                                    Text="{Binding Title, Converter={x:Static conv:MonogramConverter.Instance}}"
                                                                    Foreground="{DynamicResource BrushText}" Opacity="0.78"
-                                                                   FontWeight="Bold"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center"/>
+                                                                   FontWeight="Bold"/>
                                                         <!-- 2026-11-06 (В7): слот занят по ImageUrl (адрес картинки известен сразу), а не по ProductImagePath (путь появляется после загрузки). -->
                                                         <Border Classes="tile-photo"
                                                                 dlg:ProductPhotoZoom.LongPress="True"

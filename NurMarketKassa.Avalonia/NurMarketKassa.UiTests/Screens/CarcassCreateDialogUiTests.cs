@@ -24,6 +24,7 @@ namespace NurMarketKassa.UiTests.Screens;
 public sealed class CarcassCreateDialogUiTests : IDisposable
 {
     private readonly Func<bool>? _canCreate = CarcassCreateDialog.CanCreateProbe;
+    private readonly Func<bool>? _shared = CarcassCreateDialog.SharedModeProbe;
     private readonly Func<MeatCarcassCreateRequest, string, Task<MeatCarcassCreateOutcome>>? _post = CarcassCreateDialog.PostOverrideForTests;
     private readonly Func<bool>? _ownerProbe = QuickReceiptAccess.OwnerProbe;
     private readonly string? _shift = PosApp.ActiveShiftId;
@@ -34,6 +35,8 @@ public sealed class CarcassCreateDialogUiTests : IDisposable
     {
         TestHost.Ensure();
         CarcassCreateDialog.CanCreateProbe = () => true;
+        // 2026-12-26 (Т1): прежние проверки — про режим «общий вес» (части без кг); обычный режим с кг частей — отдельные тесты ниже и раскладка
+        CarcassCreateDialog.SharedModeProbe = () => true;
         CarcassCreateDialog.PostOverrideForTests = null;
         CarcassCreateDialog.ConfirmCloseForTests = null;
         MeatCarcassCreate.PendingFileOverride = _pendingFile; // 2026-12-21: попытки без ответа — на диске; тесты пишут в свой временный файл
@@ -47,6 +50,7 @@ public sealed class CarcassCreateDialogUiTests : IDisposable
     public void Dispose()
     {
         CarcassCreateDialog.CanCreateProbe = _canCreate;
+        CarcassCreateDialog.SharedModeProbe = _shared;
         CarcassCreateDialog.PostOverrideForTests = _post;
         CarcassCreateDialog.ConfirmCloseForTests = null;
         MeatCarcassCreate.ResetPendingForTests();
@@ -91,6 +95,7 @@ public sealed class CarcassCreateDialogUiTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiShot.Setup(theme, lang);
+        CarcassCreateDialog.SharedModeProbe = () => false; // 2026-12-26 (Т1): самая тесная раскладка — у каждой из 12 частей поле «кг»
         await NewWindowCheck.Check(() => Dialog(), "carcass-create", theme, lang, new UiSize(w, h), after: window =>
         {
             var d = (CarcassCreateDialog)window;
@@ -209,6 +214,7 @@ public sealed class CarcassCreateDialogUiTests : IDisposable
             seen.PaymentType.Should().Be("transfer");
             seen.CashboxId.Should().NotBeNullOrEmpty();
             seen.Parts.Should().HaveCount(3).And.OnlyContain(p => p.Qty == null, "у частей количества нет");
+            seen.Mode.Should().Be(ServerCarcasses.SharedMode, "режим «общий вес»");
             d.TotalText.Should().Contain("200");
             d.ResultText.Should().Contain("Туша №12 создана");
             d.Outcome!.Ok.Should().BeTrue();
@@ -821,5 +827,85 @@ public sealed class CarcassCreateDialogUiTests : IDisposable
             window.Close();
             UiShot.Pump();
         }
+    }
+
+    // ------------------------------------------------------------------ 2026-12-26 (Т1): обычный режим — вес каждой части
+
+    /// <summary>Живая проверка 26.12: без «общего веса» сервер отвечал 400 parts[0].qty «Обязательно», а окно вес частей не спрашивало. Теперь у каждой части поле «кг»:
+    /// без него и при сумме частей больше веса туши — ошибка до отправки (ничего не уходит), с весами — qty в запросе и без mode=shared.</summary>
+    [AvaloniaFact]
+    public async Task Without_shared_mode_each_part_needs_kg_and_the_request_carries_qty()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        CarcassCreateDialog.SharedModeProbe = () => false;
+        MeatCarcassCreateRequest? seen = null;
+        var posts = 0;
+        CarcassCreateDialog.PostOverrideForTests = (r, _) =>
+        {
+            posts++;
+            seen = r;
+            return Task.FromResult(new MeatCarcassCreateOutcome(MeatCarcassCreateResult.Created, "", "13", "c-13"));
+        };
+        var d = Dialog();
+        d.Show();
+        try
+        {
+            d.FillForTests("ram", "Проверка 26.12", "10", "100");
+            d.SetPartsForTests([("p1", "Вырезка"), ("p2", "Рёбра")]);
+            d.ChoosePayForTests("debt");
+            UiShot.Settle(2);
+            d.PartKgVisibleForTests("p1").Should().BeTrue("у части — поле «кг»");
+
+            await d.SubmitForTestsAsync();
+            posts.Should().Be(0, "без веса части запрос не уходит");
+            d.ErrorText.Should().Contain("Вырезка").And.Contain("кг");
+
+            d.TypePartKgForTests("p1", "6");
+            d.TypePartKgForTests("p2", "5");
+            await d.SubmitForTestsAsync();
+            posts.Should().Be(0, "части тяжелее туши");
+            d.ErrorText.Should().Contain("тяжелее туши");
+
+            d.TypePartKgForTests("p2", "3,5");
+            await d.SubmitForTestsAsync();
+            posts.Should().Be(1);
+            seen!.Parts.Select(p => p.Qty).Should().Equal(6m, 3.5m);
+            seen.Mode.Should().BeNull("общего веса нет — mode не шлём");
+            var body = System.Text.Json.JsonSerializer.Serialize(MeatCarcassCreate.Body(seen));
+            body.Should().Contain("\"qty\":\"6.000\"").And.Contain("\"qty\":\"3.500\"").And.NotContain("\"mode\"");
+        }
+        finally
+        {
+            d.Close();
+            UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Shared_mode_has_no_kg_fields()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var d = Dialog();
+        d.Show();
+        try
+        {
+            d.SetPartsForTests([("p1", "Вырезка")]);
+            UiShot.Settle(2);
+            d.PartKgVisibleForTests("p1").Should().BeFalse("«общий вес»: продажа списывается с веса туши, кг частей не нужны");
+        }
+        finally
+        {
+            d.Close();
+            UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Open_over_a_hidden_owner_does_not_throw()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var owner = new Window();
+        var outcome = await CarcassCreateDialog.OpenAsync(owner);
+        outcome.Should().BeNull("владелец скрыт — окно не открывается и не падает");
     }
 }

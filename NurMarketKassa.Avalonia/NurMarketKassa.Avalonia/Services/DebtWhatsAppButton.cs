@@ -142,7 +142,7 @@ internal sealed class DebtWhatsAppButton : Button
                     return;
             }
 
-            var text = DebtWhatsAppLink.BuildText(new DebtWhatsAppLink.Info(_name, _amount, UserPreferences.Instance.StoreName, _since), lang);
+            var text = DebtWhatsAppLink.BuildText(new DebtWhatsAppLink.Info(_name, _amount, CompanyInfoService.ShopDisplayName(), _since), lang);
             var url = DebtWhatsAppLink.BuildUrl(_phone, text);
             if (url is not null && PlatformLauncher.OpenUrl(url))
             {

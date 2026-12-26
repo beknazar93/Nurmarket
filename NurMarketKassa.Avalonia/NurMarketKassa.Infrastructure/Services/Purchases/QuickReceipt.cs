@@ -251,4 +251,16 @@ public sealed record ReceiptPaymentColumns(double? Paid, double? Rest, string So
             return new ReceiptPaymentColumns(null, Math.Round(recordedDebt.Value, 2), "journal", true);
         return new ReceiptPaymentColumns(null, null, "none");
     }
+
+    /// <summary>2026-12-26 (живая проверка: колонка «Оплата» у всех приходов «—» при «Оплачено 0 · Остаток 195 000»): вид оплаты по полям сервера paid_amount / debt_amount —
+    /// cash (оплачено полностью), partial (часть оплачена, есть остаток), debt (ничего не оплачено, есть остаток); пусто — сервер не прислал сумм.</summary>
+    public static string ServerPayKind(SupplierReceipt r)
+    {
+        var c = Resolve(r, null, null);
+        if (c.Source != "server" || c.Paid is not { } paid || c.Rest is not { } rest)
+            return "";
+        if (rest > 0.004)
+            return paid > 0.004 ? "partial" : "debt";
+        return paid > 0.004 ? "cash" : "";
+    }
 }

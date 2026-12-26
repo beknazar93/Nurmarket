@@ -83,7 +83,7 @@ public static class CouponPrint
 
     /// <summary>Карточка купона из записи реестра. <paramref name="usesLeft"/> — сколько применений осталось (на выдаче — все).</summary>
     public static CouponCard CardOf(CouponRecord record, string code, int usesLeft, CouponTemplate template, string? statusName) => new(
-        code, UserPreferences.Instance.StoreName ?? "", template.Title, CouponRegistry.ValueText(record), record.ClientName, template.ShowStatus ? statusName : null,
+        code, CompanyInfoService.ShopDisplayName(), template.Title, CouponRegistry.ValueText(record), record.ClientName, template.ShowStatus ? statusName : null,
         record.MaxUses, usesLeft, record.ExpiresAt is { } exp ? DateTimeOffset.FromUnixTimeMilliseconds(exp).ToLocalTime() : null, record.MinReceipt,
         template.Text, template.Terms, template.ShowLogo ? template.LogoPath : null);
 

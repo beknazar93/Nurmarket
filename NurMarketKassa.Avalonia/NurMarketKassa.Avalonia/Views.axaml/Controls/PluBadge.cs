@@ -106,6 +106,9 @@ public sealed class PluBadge : Border
                     break;
                 }
         if (!string.IsNullOrEmpty(ReplacesSiblingClass) && Parent is Panel panel)
+        {
+            // 2026-12-26 (К2): обложка знает, что бейдж виден, — стиль сдвигает буквы-заглушку, чтобы бейдж на них не налезал.
+            panel.Classes.Set(PluOnClass, IsVisible);
             foreach (var sibling in panel.Children)
                 if (!ReferenceEquals(sibling, this) && sibling.Classes.Contains(ReplacesSiblingClass))
                 {
@@ -114,5 +117,9 @@ public sealed class PluBadge : Border
                     else
                         sibling.ClearValue(IsVisibleProperty);
                 }
+        }
     }
+
+    /// <summary>2026-12-26 (К2): класс панели-обложки, пока бейдж виден (см. стиль tile-mono в CatalogPanelView).</summary>
+    public const string PluOnClass = "plu-on";
 }

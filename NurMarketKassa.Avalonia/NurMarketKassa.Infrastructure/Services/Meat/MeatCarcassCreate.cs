@@ -411,7 +411,8 @@ public static class MeatCarcassCreate
             var outcome = Classify(ex);
             if (outcome.Result == MeatCarcassCreateResult.NoAnswer)
                 ServerCarcasses.Invalidate(); // туша могла создаться — список перечитается, и она появится
-            PosLogger.Log($"Туша не создана — {outcome.Result} ({(ex is ApiException a ? "HTTP " + a.StatusCode : ex.GetType().Name)}).", "WARNING");
+            // 2026-12-26 (живая проверка: в журнале было только «Failed (HTTP 400)»): код отказа и поля, которые отклонил сервер, — в журнал (без тела запроса, токенов и персональных данных).
+            PosLogger.Log($"Туша не создана — {outcome.Result} ({(ex is ApiException a ? "HTTP " + a.StatusCode : ex.GetType().Name)}){RejectLogTail(ex)}.", "WARNING");
             return outcome;
         }
     }
@@ -440,6 +441,12 @@ public static class MeatCarcassCreate
         if (api.StatusCode == 401)
             return new MeatCarcassCreateOutcome(MeatCarcassCreateResult.NotAccepted, SessionText());
         var text = string.IsNullOrWhiteSpace(api.Message) ? FailedText() : api.Message;
+        // 2026-12-26 (живая проверка: HTTP 400 и только «Проверьте данные туши.»): поля, отклонённые сервером (fields / errors / поля тела) — по-человечески, с названием поля формы.
+        //   Заменяем, только когда текст сервера — общая фраза (рядом есть detail) или сырой список «поле: …» из ApiErrorParser; свой понятный текст сервера оставляем как есть.
+        if (api.Payload is { ValueKind: JsonValueKind.Object } payload && FieldErrorsText(payload) is { Length: > 0 } fieldsText
+            && (payload.TryGetProperty("detail", out var summary) && summary.ValueKind == JsonValueKind.String || string.IsNullOrWhiteSpace(api.Message)
+                || FieldErrors(payload).Any(e => e.Field.Length > 0 && api.Message.StartsWith(e.Field.Split('.')[0] + ":", StringComparison.Ordinal))))
+            text = fieldsText;
         // 2026-12-21: отказ по существу — только 400/422 и деловой 409 (сюда 409 попадает уже без «ещё выполняется»); любой другой код (404, 410…) — запрос не принят, ключ остаётся
         if (api.StatusCode is 400 or 422 or 409)
             return new MeatCarcassCreateOutcome(MeatCarcassCreateResult.Failed, text); // текст сервера как есть: так владелец видит причину
@@ -606,6 +613,106 @@ public static class MeatCarcassCreate
         "The login has expired — sign in again and press “Retry” (no second carcass will be created).",
         "Oturum süresi doldu — yeniden giriş yapıp «Tekrar dene»ye basın (ikinci karkas oluşmaz).",
         "Kirish muddati tugagan — qayta kiring va «Qayta urinish»ni bosing (ikkinchi tusha yaratilmaydi).");
+
+    /// <summary>2026-12-26: ошибки по полям из ответа сервера: <c>fields</c>/<c>errors</c>/<c>detail</c> объектом или поля прямо в корне тела (DRF: <c>{"first_due_date": ["…"]}</c>);
+    /// вложенные (части: <c>parts: [{"product": ["…"]}]</c>) — «parts.product». Возвращает пары «поле сервера — текст сервера».</summary>
+    public static IReadOnlyList<(string Field, string Message)> FieldErrors(JsonElement payload)
+    {
+        var list = new List<(string, string)>();
+        if (payload.ValueKind != JsonValueKind.Object)
+            return list;
+        static string Msg(JsonElement v) => v.ValueKind switch
+        {
+            JsonValueKind.String => v.GetString() ?? "",
+            JsonValueKind.Array => string.Join("; ", v.EnumerateArray().Where(e => e.ValueKind is JsonValueKind.String or JsonValueKind.Number).Select(e => e.ToString())),
+            JsonValueKind.Object when v.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String => m.GetString() ?? "",
+            _ => "",
+        };
+        void Walk(string prefix, JsonElement obj, int depth) => WalkProps(prefix, obj.EnumerateObject(), depth);
+        void WalkProps(string prefix, IEnumerable<JsonProperty> props, int depth)
+        {
+            foreach (var prop in props)
+            {
+                var name = prefix.Length > 0 ? prefix + "." + prop.Name : prop.Name;
+                var v = prop.Value;
+                if (v.ValueKind == JsonValueKind.Object && depth < 3 && Msg(v).Length == 0)
+                    Walk(name, v, depth + 1);
+                else if (v.ValueKind == JsonValueKind.Array && v.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Object) && depth < 3)
+                {
+                    foreach (var item in v.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object))
+                        Walk(name, item, depth + 1);
+                }
+                else if (Msg(v) is { Length: > 0 } text)
+                    list.Add((name, text.Trim()));
+            }
+        }
+        foreach (var key in new[] { "fields", "errors", "field_errors" })
+            if (payload.TryGetProperty(key, out var f) && f.ValueKind == JsonValueKind.Object)
+                Walk("", f, 0);
+        if (payload.TryGetProperty("detail", out var d) && d.ValueKind == JsonValueKind.Object)
+            Walk("", d, 0);
+        if (list.Count == 0)
+        {
+            // DRF: ошибки полей прямо в корне; служебные ключи пропускаем
+            var service = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "detail", "code", "message", "status", "status_code", "error", "fields", "errors", "field_errors", "non_field_errors" };
+            WalkProps("", payload.EnumerateObject().Where(p => !service.Contains(p.Name) && p.Value.ValueKind is JsonValueKind.Array or JsonValueKind.Object), 0);
+        }
+        if (payload.TryGetProperty("non_field_errors", out var nfe) && Msg(nfe) is { Length: > 0 } general)
+            list.Add(("", general));
+        return list;
+    }
+
+    /// <summary>2026-12-26: название поля формы «Новая туша» для поля сервера (5 языков); незнакомое — как прислал сервер.</summary>
+    public static string FieldLabel(string field)
+    {
+        var root = field.Split('.')[0];
+        var leaf = field.Contains('.') ? field[(field.LastIndexOf('.') + 1)..] : "";
+        return root switch
+        {
+            "supplier" => Tr.T("Поставщик", "Жеткирүүчү", "Supplier", "Tedarikçi", "Yetkazib beruvchi"),
+            "weight" => Tr.T("Вес туши", "Союштун салмагы", "Carcass weight", "Karkas ağırlığı", "Tusha vazni"),
+            "price_per_kg" => Tr.T("Цена за 1 кг", "1 кг баасы", "Price per 1 kg", "1 kg fiyatı", "1 kg narxi"),
+            "total" => Tr.T("Сумма закупки", "Сатып алуу суммасы", "Purchase total", "Alış tutarı", "Xarid summasi"),
+            "parts" => leaf == "qty" ? Tr.T("Вес части туши", "Союш бөлүгүнүн салмагы", "Carcass part weight", "Karkas parçası ağırlığı", "Tusha qismi vazni")
+                : Tr.T("Части туши", "Союштун бөлүктөрү", "Carcass parts", "Karkas parçaları", "Tusha qismlari"),
+            "payment_type" => Tr.T("Оплата поставщику", "Жеткирүүчүгө төлөм", "Payment to the supplier", "Tedarikçiye ödeme", "Yetkazib beruvchiga to'lov"),
+            "paid_amount" => Tr.T("Сколько заплатили сейчас", "Азыр канча төлөндү", "Paid now", "Şimdi ödenen", "Hozir to'langan"),
+            "first_due_date" => Tr.T("Срок оплаты долга", "Карызды төлөө мөөнөтү", "Debt due date", "Borç vadesi", "Qarz to'lov muddati"),
+            "date" => Tr.T("Дата поступления", "Келген күнү", "Arrival date", "Geliş tarihi", "Kelgan sana"),
+            "title" => Tr.T("Название", "Аталышы", "Name", "Ad", "Nomi"),
+            "kind" => Tr.T("Вид животного", "Жаныбардын түрү", "Animal kind", "Hayvan türü", "Hayvon turi"),
+            "mode" => Tr.T("Общий вес туш", "Союштардын жалпы салмагы", "Shared carcass weight", "Ortak karkas ağırlığı", "Tushalarning umumiy vazni"),
+            "comment" => Tr.T("Комментарий", "Комментарий", "Comment", "Yorum", "Izoh"),
+            "cashbox" => Tr.T("Касса", "Касса", "Till", "Kasa", "Kassa"),
+            "shift" => Tr.T("Смена", "Смена", "Shift", "Vardiya", "Smena"),
+            "products" => Tr.T("Товары туши", "Союштун товарлары", "Carcass products", "Karkas ürünleri", "Tusha tovarlari"),
+            _ => field,
+        };
+    }
+
+    /// <summary>2026-12-26: «Сервер не создал тушу: Срок оплаты долга — Обязательное поле.» по полям ответа; полей нет — пусто (остаётся текст сервера).</summary>
+    public static string FieldErrorsText(JsonElement payload)
+    {
+        var errors = FieldErrors(payload);
+        if (errors.Count == 0)
+            return "";
+        var lines = errors.Take(5).Select(f => f.Field.Length == 0 ? f.Message : FieldLabel(f.Field) + " — " + f.Message); // 2026-12-26: f — ошибка поля сервера (не исключение)
+        return Tr.T("Сервер не создал тушу: ", "Сервер союшту түзгөн жок: ", "The server did not create the carcass: ", "Sunucu karkası oluşturmadı: ", "Server tushani yaratmadi: ")
+            + string.Join("; ", lines);
+    }
+
+    /// <summary>2026-12-26: хвост строки журнала об отказе — код ошибки и имена отклонённых полей с текстом сервера (обрезано до 300 знаков).</summary>
+    internal static string RejectLogTail(Exception ex)
+    {
+        if (ex is not ApiException { Payload: { } payload } api)
+            return "";
+        var code = ServerErrorCodes.Code(api);
+        var fields = FieldErrors(payload).Select(f => (f.Field.Length > 0 ? f.Field : "general") + ": " + f.Message);
+        var tail = (code is { Length: > 0 } ? ", код " + code : "") + (FieldErrors(payload).Count > 0 ? ", поля: " + string.Join("; ", fields) : "");
+        if (tail.Length == 0 && payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("detail", out var d) && d.ValueKind == JsonValueKind.String)
+            tail = ", detail: " + d.GetString();
+        return tail.Length > 300 ? tail[..300] + "…" : tail;
+    }
 
     public static string FailedText() => Tr.T("Сервер не создал тушу. Проверьте поля и повторите.", "Сервер союшту түзгөн жок. Талааларды текшерип, кайра аракет кылыңыз.",
         "The server did not create the carcass. Check the fields and try again.", "Sunucu karkası oluşturmadı. Alanları kontrol edip tekrar deneyin.", "Server tushani yaratmadi. Maydonlarni tekshirib, qayta urining.");

@@ -430,10 +430,19 @@ public sealed partial class MeatCounterWindow
         }
         if (block.Rows.Count == 0)
         {
+            // 2026-12-26 (живая проверка): «Туш за этот период нет» читалось как «туш нет вовсе» — пишем, что открытых туш нет, и сколько закрытых туш поступило раньше периода.
+            var total = block.TotalOnServer;
             _carcassHost.Children.Add(Soft(new ThemedText("NurFontBody")
             {
                 TextWrapping = TextWrapping.Wrap,
-                Text = Tr.T("Туш за этот период нет.", "Бул мезгилде союштар жок.", "No carcasses in this period.", "Bu dönemde karkas yok.", "Bu davrda tushalar yo'q."),
+                Text = total > 0
+                    ? Tr.T($"Открытых туш нет, за этот период туши не поступали. Закрытых туш, поступивших раньше: {total} — их цифры в «По тушам» за их период.",
+                        $"Ачык союштар жок, бул мезгилде союш келген жок. Мурун келген жабык союштар: {total} — алардын сандары «Союштар боюнча» бөлүмүндө өз мезгили үчүн.",
+                        $"No open carcasses, and none arrived in this period. Closed carcasses that arrived earlier: {total} — see their figures in “By carcass” for their period.",
+                        $"Açık karkas yok, bu dönemde karkas gelmedi. Daha önce gelen kapalı karkaslar: {total} — rakamları kendi dönemleri için «Karkaslara göre» bölümünde.",
+                        $"Ochiq tushalar yo'q, bu davrda tusha kelmagan. Avval kelgan yopiq tushalar: {total} — ularning raqamlari o'z davri uchun «Tushalar bo'yicha» bo'limida.")
+                    : Tr.T("Туш пока нет: ни открытых, ни поступивших за этот период.", "Азырынча союш жок: ачык да, бул мезгилде келген да жок.", "No carcasses yet: none open and none arrived in this period.",
+                        "Henüz karkas yok: ne açık ne de bu dönemde gelen var.", "Hozircha tusha yo'q: ochiq ham, bu davrda kelgan ham yo'q."),
             }));
             _schemeHost.IsVisible = false;
             return;

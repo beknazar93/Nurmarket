@@ -144,6 +144,7 @@ public sealed class StockTurnoverWindow : Window
         _show.Click += async (_, _) => await LoadAsync().ConfigureAwait(true);
         _export.Click += async (_, _) => await ExportAsync().ConfigureAwait(true);
         _category.SelectionChanged += (_, _) => { if (!_updating) OnFilterChanged(); };
+        RefreshCategories(); // 2026-12-26 (живая проверка: до первой загрузки список «Категория» был пустым) — сразу «Все категории»
         _onlyMoved.Content = Tr.T("Только с движением", "Кыймылы барлар гана", "Only with movement", "Yalnızca hareketli", "Faqat harakatlilar");
         _onlyMoved.IsCheckedChanged += (_, _) => { if (!_updating) OnFilterChanged(); };
         _search.TextChanged += (_, _) => { if (!ServerFilters) { OnFilterChanged(); return; } _searchTimer.Stop(); _searchTimer.Start(); }; // 2026-12-17: задержка только когда ходим на сервер; местный отбор — сразу
@@ -278,6 +279,8 @@ public sealed class StockTurnoverWindow : Window
             PosLogger.Log($"«Отчёт по ТМЗ»: категории не загрузились: {ex.Message}", "WARNING");
             _serverCategories = [];
         }
+        if (!_closing.IsCancellationRequested)
+            RefreshCategories(); // 2026-12-26: категории видны сразу, не дожидаясь отчёта (15 тыс. товаров грузятся долго)
     }
 
     /// <summary>Изменили категорию, поиск или «только с движением»: серверные фильтры — новый запрос (итог тоже по фильтру), иначе — отбор по уже загруженным строкам.</summary>

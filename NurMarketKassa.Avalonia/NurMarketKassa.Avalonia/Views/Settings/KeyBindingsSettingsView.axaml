@@ -11,6 +11,8 @@
     <Style Selector="TextBox.KeyCaptureBox">
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="MinHeight" Value="40"/>
+      <!-- 2026-12-26 (живая проверка кассы, К4): поле растягивалось на высоту строки — у «Num −» (описание в 2 строки) кнопка была выше остальных. -->
+      <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="FontSize" Value="15"/>
       <Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
