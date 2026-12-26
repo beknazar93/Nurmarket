@@ -138,8 +138,12 @@ public sealed partial class SyncService : IDisposable
             // Ручная отправка («Неотправленное») паузу не ждёт.
             if (onlyShiftIds is null && ShiftCloseBackoff.IsWaiting(entry.ShiftId, DateTime.UtcNow))
                 continue;
+            // 2026-12-26 (логи сервера: close/ смены, закрытой в ноябре, — 401 раз за день): после постоянного отказа (4xx) — пауза до часов, хранится в файле очереди
+            // (перезапуск кассы и «Обновить» её не сбрасывают). Ручная отправка («Неотправленное») паузу не ждёт.
+            if (onlyShiftIds is null && PendingShiftCloseStore.IsPaused(entry, DateTime.UtcNow))
+                continue;
 
-            var (outcome, error) = await ShiftCloseRetry.CloseAsync(_shiftApi, entry.ShiftId, entry.ClosingCash, ct).ConfigureAwait(false);
+            var (outcome, error, status) = await ShiftCloseRetry.CloseDetailedAsync(_shiftApi, entry.ShiftId, entry.ClosingCash, ct).ConfigureAwait(false);
             if (outcome is ShiftCloseOutcome.Closed or ShiftCloseOutcome.AlreadyClosed)
             {
                 // AlreadyClosed: смену закрыли где-то ещё (например, в веб-панели) — очередь об этом не знает.
@@ -157,8 +161,15 @@ public sealed partial class SyncService : IDisposable
             {
                 // Сервер всё ещё не принимает — пробуем в следующий раз, в журнал пишем
                 // только смену попыток, чтобы не засорять его одной и той же строкой.
-                PendingShiftCloseStore.RecordFailure(entry.ShiftId, error);
+                // 2026-12-26 (логи сервера): постоянный отказ 4xx — растущая пауза до 6 ч (запись видна в «Неотправленном»); сеть/5xx — прежняя пауза до 10 мин.
+                var permanent = ShiftCloseRetry.IsPermanentRefusal(status);
+                if (permanent)
+                    PendingShiftCloseStore.RecordRefusal(entry.ShiftId, error, DateTime.UtcNow);
+                else
+                    PendingShiftCloseStore.RecordFailure(entry.ShiftId, error);
                 var pause = ShiftCloseBackoff.RecordFailure(entry.ShiftId, DateTime.UtcNow);
+                if (permanent)
+                    pause = PendingShiftCloseStore.TryGet(entry.ShiftId) is { NextTryUtc: { } next } ? next - DateTime.UtcNow : pause;
                 PosLogger.Log($"Очередь закрытий: смена {entry.ShiftId} не закрыта ({error}) — следующая попытка не раньше чем через {pause.TotalSeconds:0} с.", "SHIFT");
             }
         }

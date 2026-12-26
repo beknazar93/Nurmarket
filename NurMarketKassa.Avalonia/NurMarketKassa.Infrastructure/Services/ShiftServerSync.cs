@@ -50,7 +50,9 @@ public static class ShiftCloseRetry
         // 2026-12-10 (ответ Умара, уже в бою): закрытие закрытой смены — 400 code "shift_already_closed"; нет открытой смены — code "shift_closed".
         // Есть code — решаем только по нему: текст другой ошибки («неверная сумма закрытия») не должен выкинуть закрытие из очереди.
         if (ServerCode(ex) is { } code)
-            return code is "shift_already_closed" or "shift_closed" or "shift_not_open" or "no_open_shift";
+            // 2026-12-26 (логи сервера: close/ смены, закрытой в ноябре, — 401 раз за день, ответ 400): и короткие коды already_closed / shift_is_closed / closed —
+            // раньше любой другой код ответа решал «не закрыта», и запись очереди жила, пока список открытых смен не ответит.
+            return code is "shift_already_closed" or "shift_closed" or "shift_not_open" or "no_open_shift" or "already_closed" or "shift_is_closed" or "closed";
         if (SaysShiftClosed(ex.Message))
             return true;
         try
@@ -99,6 +101,9 @@ public static class ShiftCloseRetry
             var open = await api.ConstructionShiftsListAsync(true, ct).ConfigureAwait(false);
             if (CashShiftService.FindShiftById(open, shiftId) is not null)
             {
+                // 2026-12-26 (логи сервера): список мог прийти без фильтра status=open — карточка смены решает точнее.
+                if (await CardSaysClosedAsync(api, shiftId, ct).ConfigureAwait(false) == true)
+                    return ShiftCloseOutcome.AlreadyClosed;
                 PosLogger.Log($"Закрытие смены {shiftId} из очереди: ответ «{message}», но смена в списке открытых — закрытие не принято, повторю позже.", "SHIFT");
                 return ShiftCloseOutcome.Failed;
             }
@@ -107,13 +112,70 @@ public static class ShiftCloseRetry
         }
         catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
         {
+            // 2026-12-26 (логи сервера): список открытых смен не получен (например, у кассира нет права смотреть смены) — спрашиваем карточку смены.
+            if (await CardSaysClosedAsync(api, shiftId, ct).ConfigureAwait(false) == true)
+                return ShiftCloseOutcome.AlreadyClosed;
             PosLogger.Log($"Закрытие смены {shiftId} из очереди: список открытых смен не получен ({ex.Message}) — запись остаётся.", "SHIFT");
             return ShiftCloseOutcome.Failed;
         }
     }
 
-    public static async Task<(ShiftCloseOutcome Outcome, string? Error)> CloseAsync(
+    /// <summary>2026-12-26 (логи сервера: close/ для смены, закрытой ещё в ноябре, 401 раз за день): карточка смены (GET construction/shifts/{id}/) — закрыта ли она.
+    /// null — карточку не получили или по ней не понять.</summary>
+    private static async Task<bool?> CardSaysClosedAsync(IShiftApiService api, string shiftId, CancellationToken ct)
+    {
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(6));
+            var card = await api.ConstructionShiftGetAsync(shiftId, cts.Token).ConfigureAwait(false);
+            var closed = CardSaysClosed(card);
+            if (closed == true)
+                PosLogger.Log($"Закрытие смены {shiftId} из очереди: по карточке сервера смена уже закрыта.", "SHIFT");
+            return closed;
+        }
+        catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>2026-12-26: карточка смены говорит «закрыта» — status closed или заполнено closed_at; «открыта» — status open; иначе null.</summary>
+    internal static bool? CardSaysClosed(JsonElement card)
+    {
+        if (card.ValueKind != JsonValueKind.Object)
+            return null;
+        if (card.TryGetProperty("status", out var st) && st.ValueKind == JsonValueKind.String)
+        {
+            var s = (st.GetString() ?? "").Trim().ToLowerInvariant();
+            if (s is "closed" or "auto_closed")
+                return true;
+            if (s == "open")
+                return false;
+        }
+        if (card.TryGetProperty("closed_at", out var ca) && ca.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(ca.GetString()))
+            return true;
+        return null;
+    }
+
+    /// <summary>2026-12-26 (логи сервера): постоянный отказ закрытия (4xx, не 408/429) — повторять его каждые 10 минут бессмысленно, пауза растёт до часов.</summary>
+    internal static bool IsPermanentRefusal(int? status) => status is >= 400 and < 500 and not 401 and not 408 and not 429;
+
+    /// <summary>2026-12-26 (логи сервера): то же, что <see cref="CloseAsync"/>, и код ответа сервера последнего отказа (null — сеть/таймаут/успех).</summary>
+    public static async Task<(ShiftCloseOutcome Outcome, string? Error, int? Status)> CloseDetailedAsync(
         IShiftApiService api, string shiftId, string? closingCash, CancellationToken ct)
+    {
+        int? status = null;
+        var (outcome, error) = await CloseCoreAsync(api, shiftId, closingCash, ct, s => status = s).ConfigureAwait(false);
+        return (outcome, error, outcome == ShiftCloseOutcome.Failed ? status : null);
+    }
+
+    public static Task<(ShiftCloseOutcome Outcome, string? Error)> CloseAsync(
+        IShiftApiService api, string shiftId, string? closingCash, CancellationToken ct) =>
+        CloseCoreAsync(api, shiftId, closingCash, ct, null);
+
+    private static async Task<(ShiftCloseOutcome Outcome, string? Error)> CloseCoreAsync(
+        IShiftApiService api, string shiftId, string? closingCash, CancellationToken ct, Action<int?>? reportStatus)
     {
         try
         {
@@ -122,6 +184,7 @@ public static class ShiftCloseRetry
         }
         catch (ApiException ex) when (CashShiftService.LooksLikeDecimalPlacesError(ex.Message))
         {
+            reportStatus?.Invoke(ex.StatusCode); // 2026-12-26
             // Тот же повтор с округлением, что и при живом закрытии (CashShiftService.CloseShiftAsync).
             PosLogger.Log($"Закрытие смены {shiftId} из очереди отклонено из-за лишних знаков в суммах сервера — повтор с округлением.", "SHIFT");
             var rounded = await CashShiftService.BuildRoundedTotalsAsync(api, shiftId, ct).ConfigureAwait(false);
@@ -134,10 +197,12 @@ public static class ShiftCloseRetry
             }
             catch (ApiException retry) when (IsCloseRefusalOfMissingShift(retry)) // 2026-12-10: любой 400/404 без «не принято по суммам» — сверка со списком открытых смен
             {
+                reportStatus?.Invoke(retry.StatusCode); // 2026-12-26
                 return (await ClassifyAlreadyClosedAsync(api, shiftId, ServerCode(retry) is null ? retry.Message : null, ct, HasClosedMarker(retry)).ConfigureAwait(false), retry.Message);
             }
             catch (Exception retry) when (!(retry is OperationCanceledException && ct.IsCancellationRequested))
             {
+                reportStatus?.Invoke((retry as ApiException)?.StatusCode); // 2026-12-26
                 return (ShiftCloseOutcome.Failed, retry.Message);
             }
         }
@@ -146,10 +211,12 @@ public static class ShiftCloseRetry
             // Смену закрыли где-то ещё (например, в веб-панели) — очередь об этом не знает.
             // 2026-12-10: раньше 400/404 с неузнанным текстом возвращал «не принято» и закрытие повторялось бесконечно. Теперь: известный признак «закрыта» (текст/код) — закрыта;
             // иначе сверяем со списком открытых смен: смены там нет — сервер её уже закрыл; есть (или список не получили) — закрытие не принято, повторим с паузой.
+            reportStatus?.Invoke(ex.StatusCode); // 2026-12-26
             return (await ClassifyAlreadyClosedAsync(api, shiftId, ServerCode(ex) is null ? ex.Message : null, ct, HasClosedMarker(ex)).ConfigureAwait(false), ex.Message);
         }
         catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested)) // 2026-10-27: таймаут HttpClient без отмены вызывающего — обычный сбой
         {
+            reportStatus?.Invoke((ex as ApiException)?.StatusCode); // 2026-12-26
             return (ShiftCloseOutcome.Failed, ex.Message);
         }
     }
