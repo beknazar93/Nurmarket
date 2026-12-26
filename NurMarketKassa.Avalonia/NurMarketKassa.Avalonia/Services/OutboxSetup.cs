@@ -116,6 +116,7 @@ public sealed class CashOperationsOutboxSource : IOutboxSource
                     : null,
                 Owner = o.UserId,
                 CanSend = Guid.TryParse(o.ShiftId, out _),
+                CanRetry = refusalReason is not null && Guid.TryParse(o.ShiftId, out _), // 2026-12-26: у записи с ошибкой кнопка «Повторить» (не «Отправить»)
             };
         }).ToList();
     }
@@ -128,7 +129,8 @@ public sealed class CashOperationsOutboxSource : IOutboxSource
         await ShiftCashFlowSync.PushPendingAsync(op.ShiftId, null, ct, manual: true).ConfigureAwait(false); // 2026-12-26: ручная отправка паузу после отказа не ждёт
     }
 
-    public bool Retry(string id) => false;
+    // 2026-12-26 (логи сервера, п. 2): «Повторить» у операции с отказом сервера — операция остаётся, затем SendAsync с manual: true (мимо паузы).
+    public bool Retry(string id) => ShiftCashOperationsStore.PendingAll().Any(o => string.Equals(o.Id, id, StringComparison.OrdinalIgnoreCase));
 
     public bool Remove(string id, string who) => false;
 

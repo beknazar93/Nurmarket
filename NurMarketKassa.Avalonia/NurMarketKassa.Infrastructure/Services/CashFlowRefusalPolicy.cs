@@ -16,7 +16,7 @@ public enum CashFlowRefusal
 /// <summary>2026-12-26 (логи сервера, жалоба бэкенда п. 2): у кассира выключено право «Менять: кассы», POST construction/cashflows/ отвечает 403, а касса повторяла его
 /// раз в минуту — в одном магазине около 30 операций висели с 12.12. Правила: операцию НЕ удаляем; после 403 и других постоянных 4xx повторяем всё реже
 /// (15 мин, 1 ч, 3 ч, потом не чаще раза в 6 ч) или сразу, если вошёл другой сотрудник; «смена уже закрыта» (shift_closed) сама не повторяется вовсе — ждёт владельца
-/// (ручная отправка из «Неотправленного»). Сеть/5xx — как раньше. Состояние отказа хранится у операции (cash_history.json), поэтому перезапуск кассы паузу не сбрасывает.</summary>
+/// («Повторить» в «Неотправленном»). Сеть/5xx — как раньше. Состояние отказа хранится у операции (cash_history.json), поэтому перезапуск кассы паузу не сбрасывает.</summary>
 public static class CashFlowRefusalPolicy
 {
     public const string ForbiddenCode = "forbidden";
@@ -80,11 +80,11 @@ public static class CashFlowRefusalPolicy
     };
 
     public static string ForbiddenText() => Tr.T(
-        "Внесение/изъятие НЕ записано на сервер: у кассира нет права «Менять: кассы». Операция сохранена на кассе. Владелец: включите это право сотруднику (Сотрудники → права), затем «Неотправленное» → «Отправить».",
-        "Акча салуу/алуу серверге ЖАЗЫЛГАН ЖОК: кассирде «Өзгөртүү: кассалар» укугу жок. Операция кассада сакталды. Ээси: кызматкерге бул укукту күйгүзүңүз (Кызматкерлер → укуктар), андан кийин «Жөнөтүлбөгөндөр» → «Жөнөтүү».",
-        "The cash in/out was NOT recorded on the server: the cashier lacks the “Edit: cash registers” right. The operation is kept in the till. Owner: turn this right on for the employee (Employees → rights), then “Unsent” → “Send”.",
-        "Para giriş/çıkışı sunucuya KAYDEDİLMEDİ: kasiyerin «Düzenle: kasalar» yetkisi yok. İşlem kasada saklandı. Sahip: çalışana bu yetkiyi açın (Çalışanlar → yetkiler), sonra «Gönderilmeyenler» → «Gönder».",
-        "Kirim/chiqim serverga YOZILMADI: kassirda «O'zgartirish: kassalar» huquqi yo'q. Amal kassada saqlandi. Egasi: xodimga bu huquqni yoqing (Xodimlar → huquqlar), so'ng «Yuborilmaganlar» → «Yuborish».");
+        "Внесение/изъятие НЕ записано на сервер: у кассира нет права «Менять: кассы». Операция сохранена на кассе. Владелец: включите это право сотруднику (Сотрудники → права), затем «Неотправленное» → «Повторить».",
+        "Акча салуу/алуу серверге ЖАЗЫЛГАН ЖОК: кассирде «Өзгөртүү: кассалар» укугу жок. Операция кассада сакталды. Ээси: кызматкерге бул укукту күйгүзүңүз (Кызматкерлер → укуктар), андан кийин «Жөнөтүлбөгөндөр» → «Кайра аракет».",
+        "The cash in/out was NOT recorded on the server: the cashier lacks the “Edit: cash registers” right. The operation is kept in the till. Owner: turn this right on for the employee (Employees → rights), then “Unsent” → “Retry”.",
+        "Para giriş/çıkışı sunucuya KAYDEDİLMEDİ: kasiyerin «Düzenle: kasalar» yetkisi yok. İşlem kasada saklandı. Sahip: çalışana bu yetkiyi açın (Çalışanlar → yetkiler), sonra «Gönderilmeyenler» → «Tekrar dene».",
+        "Kirim/chiqim serverga YOZILMADI: kassirda «O'zgartirish: kassalar» huquqi yo'q. Amal kassada saqlandi. Egasi: xodimga bu huquqni yoqing (Xodimlar → huquqlar), so'ng «Yuborilmaganlar» → «Qayta urinish».");
 
     public static string ShiftClosedText() => Tr.T(
         "Сервер не принял операцию: её смена уже закрыта. Операция сохранена на кассе, сама больше не отправляется — нужно решение владельца (внести её вручную на сайте).",
