@@ -545,19 +545,23 @@ public partial class ClientsWindow : Window, INotifyPropertyChanged, IOwnerSecti
     {
         if (_allClients.Count == 0)
             return null;
+        var debts = TariffGate.CanUseDebts; // 2026-12-26 (Б8): без пакета долгов — без пустой колонки «Долг»
         var rows = _allClients.OrderBy(c => c.FullName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(c => new object?[] { c.FullName, c.Phone, c.Email, c.Address, c.DebtUnknown ? null : c.Debt, c.LoyaltyBalance,
-                c.CreatedAt == default ? null : c.CreatedAt.LocalDateTime.Date }).ToList();
-        return new SectionTable(Tr.T("Клиенты", "Кардарлар", "Customers", "Müşteriler", "Mijozlar"), DateTime.Today.ToString("dd.MM.yyyy"),
-        [
+            .Select(c => debts
+                ? new object?[] { c.FullName, c.Phone, c.Email, c.Address, c.DebtUnknown ? null : c.Debt, c.LoyaltyBalance, c.CreatedAt == default ? null : c.CreatedAt.LocalDateTime.Date }
+                : new object?[] { c.FullName, c.Phone, c.Email, c.Address, c.LoyaltyBalance, c.CreatedAt == default ? null : c.CreatedAt.LocalDateTime.Date }).ToList();
+        var columns = new List<XlColumn>
+        {
             new XlColumn(Tr.T("Клиент", "Кардар", "Customer", "Müşteri", "Mijoz")),
             new XlColumn(Tr.T("Телефон", "Телефон", "Phone", "Telefon", "Telefon"), XlKind.Code),
             new XlColumn("Email"),
             new XlColumn(Tr.T("Адрес", "Дарек", "Address", "Adres", "Manzil")),
-            new XlColumn(Tr.T("Долг, сом", "Карыз, сом", "Debt, som", "Borç, som", "Qarz, so'm"), XlKind.Money, XlTotal.Sum),
-            new XlColumn(Tr.T("Бонусы, сом", "Бонус, сом", "Bonuses, som", "Bonus, som", "Bonus, so'm"), XlKind.Money, XlTotal.Sum),
-            new XlColumn(Tr.T("Создан", "Түзүлгөн", "Created", "Oluşturuldu", "Yaratilgan"), XlKind.Date),
-        ], rows);
+        };
+        if (debts)
+            columns.Add(new XlColumn(Tr.T("Долг, сом", "Карыз, сом", "Debt, som", "Borç, som", "Qarz, so'm"), XlKind.Money, XlTotal.Sum));
+        columns.Add(new XlColumn(Tr.T("Бонусы, сом", "Бонус, сом", "Bonuses, som", "Bonus, som", "Bonus, so'm"), XlKind.Money, XlTotal.Sum));
+        columns.Add(new XlColumn(Tr.T("Создан", "Түзүлгөн", "Created", "Oluşturuldu", "Yaratilgan"), XlKind.Date));
+        return new SectionTable(Tr.T("Клиенты", "Кардарлар", "Customers", "Müşteriler", "Mijozlar"), DateTime.Today.ToString("dd.MM.yyyy"), columns, rows);
     }
 
     private bool CanSaveClient() =>
@@ -840,6 +844,17 @@ public partial class ClientsWindow : Window, INotifyPropertyChanged, IOwnerSecti
         var debts = TariffGate.CanUseDebts;
         KpiDebtorsTile.IsVisible = debts;
         KpiDebtTile.IsVisible = debts;
+        // 2026-12-26 (живая проверка «Старта», Б8): без пакета долгов колонка «Долг, сом» была пустой у всех (даже у клиента с чеком «В долг») и выглядела как ошибка.
+        // Теперь её нет (телефон занимает её место), подсказка — без «долг». Облегчённый долг (оплата долга, должники) — в своих окнах, как раньше.
+        HeadDebt.IsVisible = debts;
+        Grid.SetColumnSpan(HeadPhone, debts ? 1 : 2);
+        ClientsHint.Text = debts
+            ? Tr.T("Нажмите на клиента — откроется карточка: данные, покупки, долг и бонусы.", "Карточканы ачуу үчүн кардарды басыңыз: маалыматтар, сатып алуулар, карыз жана бонустар.",
+                "Click a client to open the card: details, purchases, debt and bonuses.", "Kartı açmak için müşteriye tıklayın: bilgiler, alışverişler, borç ve bonuslar.",
+                "Kartani ochish uchun mijozni bosing: ma'lumotlar, xaridlar, qarz va bonuslar.")
+            : Tr.T("Нажмите на клиента — откроется карточка: данные, покупки и бонусы.", "Карточканы ачуу үчүн кардарды басыңыз: маалыматтар, сатып алуулар жана бонустар.",
+                "Click a client to open the card: details, purchases and bonuses.", "Kartı açmak için müşteriye tıklayın: bilgiler, alışverişler ve bonuslar.",
+                "Kartani ochish uchun mijozni bosing: ma'lumotlar, xaridlar va bonuslar.");
         // 2026-10-20: проверка фильтров — на тарифе без долгов долги не загружаются (Debt = 0 у всех): «Только должники» давал
         // пустой список с «Все клиенты рассчитались», «По долгу» сортировал как «По имени». Без долгов этих кнопок нет.
         OnlyDebtorsButton.IsVisible = debts;
@@ -939,6 +954,9 @@ public sealed class ClientRow : INotifyPropertyChanged
     public bool IsNew { get; set; }
 
     public bool HasDebt => Debt > 0.005;
+    /// <summary>2026-12-26 (Б8): колонка «Долг» видна только с пакетом долгов; без него телефон занимает две колонки.</summary>
+    public bool ShowDebt => TariffGate.CanUseDebts;
+    public int PhoneSpan => ShowDebt ? 1 : 2;
     public string DebtText => DebtUnknown ? "" : HasDebt ? Debt.ToString("N2", CultureInfo.GetCultureInfo("ru-RU")) : "—";
     public string BonusText => LoyaltyBalance > 0.005 ? LoyaltyBalance.ToString("#,0.##", CultureInfo.GetCultureInfo("ru-RU")) : "—";
     public string BonusCardText => LoyaltyBalance.ToString("#,0.##", CultureInfo.GetCultureInfo("ru-RU")) + " " + Tr.T("сом", "сом", "som", "som", "so'm");

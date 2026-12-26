@@ -33,12 +33,46 @@ public static class StartSchemeGrandfather
         public string? LastSeen { get; set; }
         /// <summary>Какие плашки «функции ещё работают до …» уже показаны: start / d7 / d1.</summary>
         public List<string> NoticeShown { get; set; } = new();
+        /// <summary>2026-12-26 (аудит «Старта», Б5): компания («c:&lt;id&gt;», как UserPreferences.LastDataAccountKey), чей это снимок. Раньше снимок был на весь ПК, и новая компания
+        /// на этом ПК получала чужую льготу (30 дней, «Выгрузка в 1С», скрытые разделы). Пусто — старый снимок: привязывается к текущей компании ПК при первом запуске новой версии.</summary>
+        public string? Company { get; set; }
     }
 
     private const string FileName = "start-scheme-before.json";
 
     private static readonly object Sync = new();
     private static Snapshot? _snap;
+
+    /// <summary>2026-12-26 (Б5): снимок, который видит компания, не владеющая снимком этого ПК: как новая установка — ничего «до схемы» не было, весов одни, льготы нет.</summary>
+    private static readonly Snapshot ForeignSnap = new() { FreshInstall = true, ScalesCount = TariffGateScalesFree };
+
+    /// <summary>2026-12-26 (Б5): ключ компании, чьи данные сейчас на этом ПК.</summary>
+    private static string AccountKeyNow => UserPreferences.Instance.LastDataAccountKey ?? "";
+
+    /// <summary>2026-12-26 (Б5): привязать снимок без компании к текущей компании ПК (миграция: у действующего клиента всё «как было» остаётся за ним) и записать. Вызывать под <see cref="Sync"/>.</summary>
+    private static void BindToCurrentCompany(Snapshot s)
+    {
+        var key = AccountKeyNow;
+        if (!string.IsNullOrWhiteSpace(s.Company) || key.Length == 0)
+            return;
+        s.Company = key;
+        TryWrite(FilePath(), s);
+        PosLogger.Log("Схема «Старт»: снимок «как было до обновления» привязан к компании этого ПК — другая компания его не наследует.", "TARIFF");
+    }
+
+    /// <summary>2026-12-26 (Б5): снимок для текущей компании — свой, или «как новая установка», если снимок принадлежит другой компании. Вызывать под <see cref="Sync"/>.</summary>
+    private static Snapshot? EffectiveLocked()
+    {
+        if (_snap is not { } s)
+            return null;
+        if (string.IsNullOrWhiteSpace(s.Company))
+        {
+            BindToCurrentCompany(s); // компании ещё не было при запуске (первый вход на ПК) — снимок достаётся первой вошедшей
+            return s;
+        }
+        var key = AccountKeyNow;
+        return key.Length == 0 || string.Equals(s.Company, key, StringComparison.OrdinalIgnoreCase) ? s : ForeignSnap;
+    }
 
     /// <summary>2026-12-13 (п. 2, 3): снимка в этом запуске нет, потому что файл снимка или файл настроек не прочитан (а не потому что «не брали»). Тогда ничего не закрываем:
     /// признаки «было до схемы» отвечают «да» (в том числе «Выгрузка в 1С» и скрытые разделы). Следующий запуск попробует снова.</summary>
@@ -118,6 +152,7 @@ public static class StartSchemeGrandfather
             if (own == ReadState.Ok)
             {
                 _snap = saved;
+                BindToCurrentCompany(saved!); // 2026-12-26 (Б5): миграция — старый снимок принадлежит компании, чьи данные на ПК при обновлении
                 if (TouchGrace(saved!))
                     TryWrite(path, saved!);
                 if (!settingsUnread)
@@ -136,6 +171,8 @@ public static class StartSchemeGrandfather
                 if (old == ReadState.Ok)
                 {
                     _snap = moved;
+                    if (string.IsNullOrWhiteSpace(moved!.Company) && AccountKeyNow.Length > 0)
+                        moved.Company = AccountKeyNow; // 2026-12-26 (Б5): записывается ниже вместе с переносом
                     TouchGrace(moved!);
                     if (TryWrite(path, moved!))
                     {
@@ -163,6 +200,7 @@ public static class StartSchemeGrandfather
             {
                 TakenAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
                 FreshInstall = freshInstall,
+                Company = AccountKeyNow.Length > 0 ? AccountKeyNow : null, // 2026-12-26 (Б5)
             };
             // 2026-12-13 (п. 1): у владельца своего снимка нет, а в папке кассы он есть (кассу запустили первой / тестовая сборка) — отметка «снимок брался» в настройках могла прийти оттуда
             // (владелец читает настройки кассы), файл владельца не потерян: берём свой снимок с его настроек, не строгий.
@@ -263,7 +301,7 @@ public static class StartSchemeGrandfather
     {
         lock (Sync)
         {
-            if (_snap is not { ScalesCount: null } snap || ScalesCountProbe is not { } probe)
+            if (EffectiveLocked() is not { ScalesCount: null } snap || ReferenceEquals(snap, ForeignSnap) || ScalesCountProbe is not { } probe) // 2026-12-26 (Б5): только свой снимок
                 return;
             try
             {
@@ -291,7 +329,7 @@ public static class StartSchemeGrandfather
 
     private static Snapshot? Current
     {
-        get { lock (Sync) return _snap; }
+        get { lock (Sync) return EffectiveLocked(); } // 2026-12-26 (Б5): снимок другой компании этого ПК не действует
     }
 
     // ------------------------------------------------------------------ 2026-12-13 (решение владельца 13.12): 30 дней льготы действующим клиентам «Старта»
@@ -350,13 +388,13 @@ public static class StartSchemeGrandfather
     /// <summary>Льгота действует сейчас.</summary>
     public static bool GraceActive
     {
-        get { lock (Sync) return GraceActiveOf(_snap); }
+        get { lock (Sync) return GraceActiveOf(EffectiveLocked()); }
     }
 
     /// <summary>Последний день льготы (включительно); null — льготы нет.</summary>
     public static DateTime? GraceUntil
     {
-        get { lock (Sync) return GraceUntilOf(_snap); }
+        get { lock (Sync) return GraceUntilOf(EffectiveLocked()); }
     }
 
     /// <summary>Сколько дней осталось после сегодняшнего (0 — сегодня последний день); null — льготы нет или она закончилась.</summary>
@@ -365,7 +403,10 @@ public static class StartSchemeGrandfather
         get
         {
             lock (Sync)
-                return GraceActiveOf(_snap) ? (int)(GraceUntilOf(_snap)!.Value - EffectiveToday(_snap!)).TotalDays : null;
+            {
+                var s = EffectiveLocked();
+                return GraceActiveOf(s) ? (int)(GraceUntilOf(s)!.Value - EffectiveToday(s!)).TotalDays : null;
+            }
         }
     }
 
@@ -381,7 +422,7 @@ public static class StartSchemeGrandfather
     {
         lock (Sync)
         {
-            if (_snap is not { } s || !GraceActiveOf(s) || GraceKeptTools().Count == 0)
+            if (EffectiveLocked() is not { } s || !GraceActiveOf(s) || GraceKeptTools().Count == 0)
                 return null;
             var left = GraceDaysLeft ?? 0;
             var stage = left <= 1 ? "d1" : left <= 7 ? "d7" : "start";
@@ -397,7 +438,7 @@ public static class StartSchemeGrandfather
     {
         lock (Sync)
         {
-            if (_snap is not { } s || s.NoticeShown.Contains(stage))
+            if (EffectiveLocked() is not { } s || ReferenceEquals(s, ForeignSnap) || s.NoticeShown.Contains(stage))
                 return;
             s.NoticeShown.Add(stage);
             TryWrite(FilePath(), s);

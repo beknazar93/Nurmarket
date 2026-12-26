@@ -18,8 +18,9 @@ public static class StartStaffLimit
         RoleTaken,
     }
 
-    /// <summary>Лимит действует: «Старт», «Мини» или «Своё» (схема включена), а на «Стандарте», в автономной кассе и в программе владельца — нет.</summary>
-    public static bool Applies => PaidTools.StartSchemeEnabled && !AppMode.IsOwner && !AppMode.OwnerSectionsInKassa && TariffGate.IsKassaSectionsPlan;
+    /// <summary>Лимит действует: «Старт», «Мини» или «Своё» (схема включена), а на «Стандарте» и в автономной кассе — нет.
+    /// 2026-12-26 (аудит «Старта», Б2): и в программе владельца тоже (раньше там лимит не действовал — через неё можно было добавить сколько угодно сотрудников).</summary>
+    public static bool Applies => PaidTools.StartSchemeEnabled && !AppMode.OwnerSectionsInKassa && TariffGate.IsKassaSectionsPlan;
 
     /// <summary>Минимальный режим добавления сотрудника: лимит действует, а модуль «Сотрудники и доступы» не подключён.</summary>
     public static bool MinimalMode => Applies && PaidTools.IsLocked(PaidTool.Employees);

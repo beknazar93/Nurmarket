@@ -48,7 +48,8 @@ public partial class WarehouseWindow
     {
         if (_minOrderButton is not { } button)
             return;
-        var count = TariffGate.PaidOnlyIfBought ? 0 : CatalogCacheService.Products.Count(t => !t.IsService && MinStockOrder.IsBelow(t.Quantity, t.MinQuantity ?? 0));
+        var count = !TariffGate.CanUsePurchasing ? 0 : // 2026-12-26 (Б3): и купленный модуль «Закупки»
+            CatalogCacheService.Products.Count(t => !t.IsService && MinStockOrder.IsBelow(t.Quantity, t.MinQuantity ?? 0));
         button.IsVisible = count > 0;
         var text = T($"Ниже минимума ({count})", $"Минимумдан төмөн ({count})", $"Below minimum ({count})", $"Minimum altı ({count})", $"Minimumdan past ({count})");
         button.Content = text;

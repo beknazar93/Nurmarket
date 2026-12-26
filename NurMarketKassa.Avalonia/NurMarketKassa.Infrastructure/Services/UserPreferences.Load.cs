@@ -633,6 +633,13 @@ public sealed partial class UserPreferences
                 p.LastKnownFeatures = fromFile.LastKnownFeatures;
             if (fromFile.LastKnownFeaturesCompanyKey is not null)
                 p.LastKnownFeaturesCompanyKey = fromFile.LastKnownFeaturesCompanyKey;
+            // 2026-12-26 (Б1): тариф прошлого входа (имя, код, компания) — раньше в файл не писался, и после перезапуска без сети «Старт» открывал всё платное.
+            if (fromFile.LastKnownPlanName is not null)
+                p.LastKnownPlanName = fromFile.LastKnownPlanName;
+            if (fromFile.LastKnownPlanCode is not null)
+                p.LastKnownPlanCode = fromFile.LastKnownPlanCode;
+            if (fromFile.LastKnownPlanCompanyKey is not null)
+                p.LastKnownPlanCompanyKey = fromFile.LastKnownPlanCompanyKey;
             if (fromFile.LastKnownOfflineMaxDays is not null)
                 p.LastKnownOfflineMaxDays = fromFile.LastKnownOfflineMaxDays;
             if (fromFile.LastServerTimeUtc is not null)

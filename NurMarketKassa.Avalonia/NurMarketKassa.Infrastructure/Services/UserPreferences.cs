@@ -1275,6 +1275,13 @@ public sealed partial class UserPreferences
     /// бесплатно — см. TariffGate.IsStartTariff.</summary>
     public string? LastKnownPlanName { get; set; }
 
+    /// <summary>2026-12-26 (аудит «Старта», Б1): код тарифа (capabilities.plan.code) с прошлого ответа сервера — для той же компании, что <see cref="LastKnownPlanCompanyKey"/>.</summary>
+    public string? LastKnownPlanCode { get; set; }
+
+    /// <summary>2026-12-26 (Б1): ключ данных («c:&lt;id&gt;») компании, для которой записаны <see cref="LastKnownPlanName"/> и <see cref="LastKnownPlanCode"/>.
+    /// Раньше имя тарифа в файл не писалось вовсе — после перезапуска без сети «Старт» открывал всё платное. Чужая компания на этом ПК сохранённый тариф не наследует. В облако не уходит.</summary>
+    public string? LastKnownPlanCompanyKey { get; set; }
+
     /// <summary>2026-12-03: компания («c:&lt;id&gt;»), у которой при прошлом входе был тариф «Стандарт» (<see cref="TariffGate.AllIncludedInPlan"/>) — чтобы до ответа сервера открытое тарифом не закрывалось. Поле необязательное, в облако не уходит.</summary>
     public string? StandardPlanCompanyKey { get; set; }
 

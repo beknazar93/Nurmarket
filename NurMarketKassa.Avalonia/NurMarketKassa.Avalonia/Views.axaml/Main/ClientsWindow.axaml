@@ -233,7 +233,7 @@
                         BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="2.3*,1.4*,1.1*,0.9*,0.9*">
                         <TextBlock Grid.Column="0" Text="{DynamicResource clients.colFullName}" Classes="th"/>
-                        <TextBlock Grid.Column="1" Text="{DynamicResource common.phone}" Classes="th"/>
+                        <TextBlock Grid.Column="1" x:Name="HeadPhone" Text="{DynamicResource common.phone}" Classes="th"/>
                         <TextBlock Grid.Column="2" x:Name="HeadDebt" Classes="th" TextAlignment="Right"/>
                         <TextBlock Grid.Column="3" x:Name="HeadBonus" Classes="th" TextAlignment="Right"/>
                         <TextBlock Grid.Column="4" Text="{DynamicResource clients.colAdded}" Classes="th"/>
@@ -275,9 +275,10 @@
                                                            MaxLines="1" TextTrimming="CharacterEllipsis"/>
                                             </DockPanel>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1" Text="{Binding PhoneDisplay}" Classes="td"/>
+                                        <!-- 2026-12-26 (Б8): без пакета долгов колонки «Долг» нет — телефон занимает и её место -->
+                                        <TextBlock Grid.Column="1" Grid.ColumnSpan="{Binding PhoneSpan}" Text="{Binding PhoneDisplay}" Classes="td"/>
                                         <!-- Долг: красным только если он есть, иначе «—» серым -->
-                                        <TextBlock Grid.Column="2" Text="{Binding DebtText}" Classes="td" Classes.debt="{Binding HasDebt}"
+                                        <TextBlock Grid.Column="2" IsVisible="{Binding ShowDebt}" Text="{Binding DebtText}" Classes="td" Classes.debt="{Binding HasDebt}"
                                                    Classes.muted="{Binding !HasDebt}" TextAlignment="Right"/>
                                         <TextBlock Grid.Column="3" Text="{Binding BonusText}" Classes="td" TextAlignment="Right"/>
                                         <TextBlock Grid.Column="4" Text="{Binding CreatedAtDisplay}" Classes="td muted"/>

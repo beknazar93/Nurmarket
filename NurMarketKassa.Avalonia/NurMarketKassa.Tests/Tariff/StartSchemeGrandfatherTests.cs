@@ -939,4 +939,40 @@ public sealed class StartSchemeGrandfatherTests : IDisposable
         StartStaffLimit.LimitText(StartStaffLimit.Verdict.RoleTaken).Should().NotContain("«Старт»");
         StartStaffLimit.ServerLimitText().Should().NotContain("«Старт»").And.Contain("1 администратора").And.Contain("Стандарт");
     }
+
+    // ------------------------------------------------------------------ 2026-12-26 (аудит «Старта», Б5): снимок — по компании
+
+    [Fact]
+    public void B5_Snapshot_BelongsToCompany_OtherCompanyOnThisPc_GetsNothing()
+    {
+        ConfigureEverything();
+        StartSchemeGrandfather.Capture(freshInstall: false);
+        StartSchemeGrandfather.Legacy.Should().BeTrue();
+        StartSchemeGrandfather.GraceActive.Should().BeTrue();
+
+        var prefs = UserPreferences.Instance;
+        prefs.LastDataAccountKey = AppPaths.CompanyKey("other-company-b5");
+        StartSchemeGrandfather.Legacy.Should().BeFalse("новая компания на этом ПК — как новая установка");
+        StartSchemeGrandfather.GraceActive.Should().BeFalse("30-дневная льгота чужой компании не переходит");
+        StartSchemeGrandfather.LabelPrinter.Should().BeFalse();
+        StartSchemeGrandfather.HiddenKept("kassa.restock").Should().BeFalse();
+        StartSchemeGrandfather.ScalesCount.Should().Be(1);
+
+        prefs.LastDataAccountKey = AppPaths.CompanyKey(CompanyId);
+        StartSchemeGrandfather.Legacy.Should().BeTrue("вернулись в свою компанию — всё как было");
+    }
+
+    [Fact]
+    public void B5_OldSnapshotWithoutCompany_IsBoundToCurrentCompany_NothingLost()
+    {
+        File.WriteAllText(Path.Combine(_dir, "start-scheme-before.json"),
+            "{\"V\":1,\"TakenAt\":\"2026-12-14 10:00\",\"FreshInstall\":false,\"LabelPrinter\":true,\"GraceFrom\":\"2026-12-13\",\"LastSeen\":\"2026-12-13\"}");
+        StartSchemeGrandfather.Capture(freshInstall: false);
+        StartSchemeGrandfather.LabelPrinter.Should().BeTrue("у действующего клиента обновление ничего не отнимает");
+        StartSchemeGrandfather.Legacy.Should().BeTrue();
+        File.ReadAllText(Path.Combine(_dir, "start-scheme-before.json")).Should().Contain(AppPaths.CompanyKey(CompanyId), "снимок привязан к компании этого ПК");
+
+        UserPreferences.Instance.LastDataAccountKey = AppPaths.CompanyKey("other-company-b5");
+        StartSchemeGrandfather.LabelPrinter.Should().BeFalse();
+    }
 }

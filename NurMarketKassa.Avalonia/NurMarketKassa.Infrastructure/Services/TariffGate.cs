@@ -24,8 +24,38 @@ public static class TariffGate
     /// <summary>Имя тарифа, известное по прошлому успешному входу. Нужно на случай, когда
     /// компания ещё не загружена (старт без сети, протухший токен, 5xx): без него касса всю
     /// сессию работала бы как «Стандарт».</summary>
+    // 2026-12-26 (аудит «Старта», Б1): сохранённый тариф действует только для компании, чьи данные лежат на этом ПК (ключ LastDataAccountKey), — чужая компания его не наследует.
+    // Раньше имя в файл не писалось совсем: после перезапуска (без сети или до ответа сервера) «Старт» считался «Стандартом» и всё платное было открыто.
     private static string? CachedPlanName =>
-        UserPreferences.Instance.LastKnownPlanName is { Length: > 0 } name ? name.Trim() : null;
+        CachedPlanIsThisCompany(UserPreferences.Instance) && UserPreferences.Instance.LastKnownPlanName is { Length: > 0 } name ? name.Trim() : null;
+
+    private static bool CachedPlanIsThisCompany(UserPreferences prefs) =>
+        prefs.LastKnownPlanCompanyKey is { Length: > 0 } key && string.Equals(key, prefs.LastDataAccountKey, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>2026-12-26 (Б1): запомнить тариф загруженной компании (имя и код) вместе с её ключом. Пишем только при изменении (свойства читают часто); на диск — со следующим SaveToDisk
+    /// (CompanyInfoService сохраняет настройки после каждой загрузки компании).</summary>
+    internal static void RememberPlan()
+    {
+        if (CompanyInfoService.LastCompany is not { Id.Length: > 0 } company)
+            return;
+        var prefs = UserPreferences.Instance;
+        var key = AppPaths.CompanyKey(company.Id);
+        var live = company.SubscriptionPlanName?.Trim();
+        var code = Api.ServerCapabilities.Plan?.Code is { Length: > 0 } c ? c.Trim().ToLowerInvariant() : null;
+        if (string.IsNullOrEmpty(live) && code is null)
+            return;
+        if (!string.Equals(prefs.LastKnownPlanCompanyKey, key, StringComparison.Ordinal))
+        {
+            // другая компания — прежние имя и код к ней не относятся
+            prefs.LastKnownPlanCompanyKey = key;
+            prefs.LastKnownPlanName = null;
+            prefs.LastKnownPlanCode = null;
+        }
+        if (!string.IsNullOrEmpty(live) && !string.Equals(prefs.LastKnownPlanName, live, StringComparison.Ordinal))
+            prefs.LastKnownPlanName = live;
+        if (code is not null && !string.Equals(prefs.LastKnownPlanCode, code, StringComparison.Ordinal))
+            prefs.LastKnownPlanCode = code;
+    }
 
     /// <summary>Редактор этикеток (макета ценника). 2026-11-28 (решение владельца): на «Стандарте» и выше — бесплатно, на «Старте» — платный (замок).
     /// Открыт, если: тариф не «Старт»; ИЛИ addon «kassa-labeleditor» активен (любой source: tariff/addon/trial/key/…) либо куплен ключом (LabelEditorUnlocked);
@@ -50,8 +80,7 @@ public static class TariffGate
             // приводим тариф к тому же поведению.
             if (CurrentPlanName is { Length: > 0 } live)
             {
-                if (!string.Equals(UserPreferences.Instance.LastKnownPlanName, live, StringComparison.Ordinal)) // 2026-12-19: пишем только при изменении (свойство читают часто)
-                    UserPreferences.Instance.LastKnownPlanName = live;
+                RememberPlan(); // 2026-12-26 (Б1): имя тарифа — вместе с ключом компании (раньше без ключа и без записи в файл)
                 return string.Equals(live, StartPlanName, StringComparison.OrdinalIgnoreCase);
             }
 
@@ -220,6 +249,14 @@ public static class TariffGate
 
     public static bool CanUseRestock => HasPack(Packs.Restock);
 
+    // 2026-12-26 (аудит «Старта», Б3; владелец: «делай как рекомендуешь»): купленный модуль «Закупки» (purchasing) открывает в программе владельца «Закупки», «Поставщики»,
+    // «Возвраты поставщикам» и «ИИ-закупщик», модуль «Филиалы» (branches) — «Филиалы». Раньше там было только «не Старт/Мини/Своё», и купленный модуль ничего не открывал.
+    /// <summary>«Закупки», «Поставщики», «Возвраты поставщикам», «ИИ-закупщик»: тариф, где платное входит, или купленный модуль «Закупки».</summary>
+    public static bool CanUsePurchasing => !PaidOnlyIfBought || FuncModuleAccess.IsOn(FuncModuleIds.Purchasing);
+
+    /// <summary>«Филиалы»: тариф, где платное входит, или купленный модуль «Филиалы».</summary>
+    public static bool CanUseBranches => !PaidOnlyIfBought || FuncModuleAccess.IsOn(FuncModuleIds.Branches);
+
     public static bool CanUseSalary => HasPack(Packs.Salary);
 
     // 2026-12-03 (задача владельца «Добавь долг в тарифе старт облегченную»): долг делится на две части одним правилом здесь.
@@ -264,7 +301,13 @@ public static class TariffGate
         {
             if (Api.ServerCapabilities.Plan?.Code is { Length: > 0 } code)
                 return code.Trim().ToLowerInvariant();
-            return PlanCodeByName(CurrentPlanName is { Length: > 0 } live ? live : CachedPlanName);
+            if (CurrentPlanName is { Length: > 0 } live)
+                return PlanCodeByName(live);
+            // 2026-12-26 (Б1): без ответа сервера — сохранённый код этой компании, иначе по сохранённому имени
+            var prefs = UserPreferences.Instance;
+            if (CachedPlanIsThisCompany(prefs) && prefs.LastKnownPlanCode is { Length: > 0 } savedCode)
+                return savedCode.Trim().ToLowerInvariant();
+            return PlanCodeByName(CachedPlanName);
         }
     }
 
@@ -317,11 +360,22 @@ public static class TariffGate
             var prefs = UserPreferences.Instance;
             var code = CurrentPlanCode;
             if (code is null)
+            {
+                // 2026-12-26 (Б1): тариф компании известен (незнакомое название), но это не «Стандарт» — отметку «Стандарт» этой компании стираем: иначе после перезапуска без сети
+                // сохранённое незнакомое имя дало бы code == null и снова открыло бы всё по старой отметке.
+                if (CurrentPlanName is { Length: > 0 } && CompanyInfoService.LastCompany?.Id is { Length: > 0 } knownId
+                    && prefs.StandardPlanCompanyKey == AppPaths.CompanyKey(knownId))
+                {
+                    RememberPlan();
+                    prefs.StandardPlanCompanyKey = null;
+                }
                 return CurrentPlanName is not { Length: > 0 } // незнакомое название тарифа — не «Стандарт»
                        && prefs.StandardPlanCompanyKey is { Length: > 0 } seen && seen == prefs.LastDataAccountKey;
+            }
             if (CompanyInfoService.LastCompany?.Id is { Length: > 0 } id)
             {
                 var key = AppPaths.CompanyKey(id);
+                RememberPlan(); // 2026-12-26 (Б1): код тарифа из capabilities — тоже на диск (для работы без сети)
                 if (code == PlanCodeStandard)
                 {
                     if (prefs.StandardPlanCompanyKey != key) // 2026-12-19: пишем только при изменении

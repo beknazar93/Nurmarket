@@ -68,7 +68,7 @@ public partial class WarehouseWindow
             ToolTip.SetTip(purchases, tip);
             Avalonia.Automation.AutomationProperties.SetName(purchases, Tr.T("Открыть «Закупки»", "«Сатып алууларды» ачуу", "Open “Purchases”", "«Satın alma»yı aç", "«Xaridlar»ni ochish"));
             purchases.Click += (_, _) => PurchasesWindow.Open(this);
-            purchases.IsVisible = !TariffGate.PaidOnlyIfBought; // 2026-12-04: и на «Мини», «Своё»
+            purchases.IsVisible = TariffGate.CanUsePurchasing; // 2026-12-04: и на «Мини», «Своё»; 2026-12-26 (Б3): и купленный модуль «Закупки»
             row.Children.Add(purchases);
         }
 

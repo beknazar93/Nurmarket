@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     internal void NavigatePurchases()
     {
-        if (TariffGate.PaidOnlyIfBought) // 2026-12-04: и на «Мини», «Своё»
+        if (!TariffGate.CanUsePurchasing) // 2026-12-04: и на «Мини», «Своё»; 2026-12-26 (Б3): купленный модуль «Закупки» открывает
             return;
         if (OwnerSectionAvailable() && Authorize(PosPermissions.ViewProducts))
         {
