@@ -311,12 +311,16 @@ public partial class StaffTimesheetWindow
             var totals = TimesheetMarksService.Summarize(mine, from, to, shiftMap);
             sumHours += totals.PresentHours;
             sumDays += totals.PresentDays;
+            var myShiftDays = 0;
             for (var dd = 1; dd <= days; dd++)
             {
                 var dt = new DateOnly(_year, _month, dd);
                 var sh = ShiftHoursOf(key, dt);
                 if (sh > 0)
+                {
                     shiftDays++;
+                    myShiftDays++;
+                }
                 if (TimesheetMarksService.Reconcile(MarkOf(key, dt), sh) != TimesheetCheck.None)
                     mismatches++;
             }
@@ -325,6 +329,10 @@ public partial class StaffTimesheetWindow
                 $"{totals.PresentDays} gün · {HoursPlain(totals.PresentHours)} sa", $"{totals.PresentDays} kun · {HoursPlain(totals.PresentHours)} soat");
             if (other > 0)
                 totalsText += " · " + Tr.T($"прочее {other}", $"башка {other}", $"other {other}", $"diğer {other}", $"boshqa {other}");
+            // 2026-12-26 (живая проверка: «0 дн · 0 ч» при «~24» в каждой клетке и «Дни со сменой 26»): «дн · ч» — по отметкам табеля, «~часы» — по кассовым сменам.
+            //   Отметок нет, а смены есть — показываем и дни со сменой, чтобы строка не противоречила клеткам.
+            if (myShiftDays > 0 && totals.PresentDays == 0)
+                totalsText += " · " + Tr.T($"смены {myShiftDays} дн", $"смена {myShiftDays} күн", $"shifts {myShiftDays} d", $"vardiya {myShiftDays} gün", $"smena {myShiftDays} kun");
             var nameCell = new Border
             {
                 Width = NameW, Height = RowH, BorderBrush = border, BorderThickness = new Thickness(0, 0, 1, 1),
@@ -396,8 +404,9 @@ public partial class StaffTimesheetWindow
             AutomationProperties.SetName(tile, label + ": " + value);
             SummaryTiles.Children.Add(tile);
         }
-        Tile(Tr.T("Часы за месяц", "Айдагы саат", "Hours this month", "Aylık saat", "Oy davomida soat"), HoursPlain(hours), null);
-        Tile(Tr.T("Отработано дней", "Иштелген күндөр", "Days worked", "Çalışılan gün", "Ishlangan kunlar"), days.ToString(CultureInfo.CurrentCulture), null);
+        // 2026-12-26 (живая проверка: «Отработано дней 0» рядом с «Дни со сменой 26» читалось как противоречие): первые две плитки считают отметки табеля — так и подписаны.
+        Tile(Tr.T("Часы по отметкам", "Белгилер боюнча саат", "Hours by marks", "İşaretlere göre saat", "Belgilar bo'yicha soat"), HoursPlain(hours), null);
+        Tile(Tr.T("Дней по отметкам", "Белгилер боюнча күн", "Days by marks", "İşaretlere göre gün", "Belgilar bo'yicha kunlar"), days.ToString(CultureInfo.CurrentCulture), null);
         Tile(Tr.T("Дни со сменой", "Смена болгон күндөр", "Days with a shift", "Vardiyalı günler", "Smenali kunlar"), shiftDays.ToString(CultureInfo.CurrentCulture), null);
         Tile(Tr.T("Расхождения со сменой", "Смена менен дал келбегендер", "Mismatches with shifts", "Vardiya uyuşmazlıkları", "Smena bilan nomuvofiqlik"), mismatches.ToString(CultureInfo.CurrentCulture),
             mismatches > 0 ? Color.FromRgb(0xC6, 0x28, 0x28) : null);
@@ -521,8 +530,9 @@ public partial class StaffTimesheetWindow
             LegendPanel.Children.Add(new Border
             {
                 Background = Tint(color, 0x40), BorderBrush = new SolidColorBrush(color), BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(8, 3), Margin = new Thickness(0, 0, 8, 0),
-                Child = new TextBlock { Text = $"{TimesheetMarksService.StatusCode(status)} — {TimesheetMarksService.StatusName(status)}", FontSize = 12 },
+                // 2026-12-26 (живая проверка): WrapPanel тянул значок на высоту кнопки «?», подпись прижималась к верху — значок и текст по центру строки.
+                Padding = new Thickness(8, 3), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = $"{TimesheetMarksService.StatusCode(status)} — {TimesheetMarksService.StatusName(status)}", FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
             });
         }
         // 2026-11-21: длинное пояснение условных знаков уходит под кнопку «?» (всплывающее окно) — легенда остаётся одной низкой строкой и не отнимает высоту у таблицы.
