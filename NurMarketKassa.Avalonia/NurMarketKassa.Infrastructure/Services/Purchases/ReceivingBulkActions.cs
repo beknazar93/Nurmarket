@@ -63,6 +63,15 @@ public static class ReceivingBulkActions
             line.RestoreCellState(state);
     }
 
+    /// <summary>2026-12-26 (аудит кассы, п.10): цены сравниваются в деньгах — decimal, округление до 2 знаков (как на сервере). Раньше — double с допуском 1e-9 / 0.005:
+    /// 99.995 и 100.00 считались разными (или равными) в зависимости от двоичного представления.</summary>
+    internal static bool SamePrice(double a, double b)
+    {
+        if (double.IsNaN(a) || double.IsNaN(b) || double.IsInfinity(a) || double.IsInfinity(b) || Math.Abs(a) > 1e15 || Math.Abs(b) > 1e15)
+            return a.Equals(b);
+        return Math.Round((decimal)a, 2, MidpointRounding.AwayFromZero) == Math.Round((decimal)b, 2, MidpointRounding.AwayFromZero);
+    }
+
     /// <summary>«Задать цену продажи» — как ввод числа в ячейку «Цена продажи» каждой строки.</summary>
     public static Result SetSalePrice(IEnumerable<ReceivingLineVm> lines, string? text)
     {
@@ -71,11 +80,11 @@ public static class ReceivingBulkActions
         {
             var before = line.SalePrice;
             line.SetSaleText(text);
-            var rejected = line.PriceProblemText.Length > 0 && line.SalePrice == before && !string.IsNullOrWhiteSpace(text);
+            var rejected = line.PriceProblemText.Length > 0 && SamePrice(line.SalePrice, before) && !string.IsNullOrWhiteSpace(text);
             line.CommitText();
             if (rejected || string.IsNullOrWhiteSpace(text))
                 skipped++;
-            else if (Math.Abs(line.SalePrice - before) > 1e-9)
+            else if (!SamePrice(line.SalePrice, before))
                 changed++;
         }
         return new(changed, skipped);
@@ -96,7 +105,7 @@ public static class ReceivingBulkActions
             var before = line.SalePrice;
             line.MarkupText = text!;
             line.CommitText();
-            if (Math.Abs(line.SalePrice - before) > 1e-9)
+            if (!SamePrice(line.SalePrice, before))
                 changed++;
         }
         return new(changed, skipped);
@@ -116,11 +125,11 @@ public static class ReceivingBulkActions
                 skipped++;
                 continue;
             }
-            if (Math.Abs(line.SalePrice - line.OriginalSalePrice) < 0.005)
+            if (SamePrice(line.SalePrice, line.OriginalSalePrice))
                 continue;
             line.SetSaleText(ReceivingLineVm.FormatPrice(line.OriginalSalePrice));
             line.CommitText();
-            if (Math.Abs(line.SalePrice - line.OriginalSalePrice) < 0.005)
+            if (SamePrice(line.SalePrice, line.OriginalSalePrice))
                 changed++;
             else
                 skipped++;
