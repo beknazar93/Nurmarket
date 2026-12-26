@@ -619,8 +619,59 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         }
         if (await CashTransferLauncher.OpenTransferAsync(this, CashTransferContext.Current()).ConfigureAwait(true) is not { } done)
             return;
+        RecordTransferInShiftJournal(done.Result, done.Amount, done.Request);
         RefreshShiftBalanceQuietAsync().FireAndForget("смена: обновление баланса после перевода");
         _viewModel.Basket.CartMessage = NurMarketKassa.Services.Finance.CashTransferText.Done(done.Amount, done.Result.Replayed);
+    }
+
+    /// <summary>2026-12-26 (аудит кассы, п.7): перевод из ящика этой смены (или в него) раньше не попадал в местный журнал смены — X/Z-отчёт без связи
+    /// (запасная формула по ShiftCashOperationsStore) показывал «в ящике должно быть» без него. Теперь — изъятие/внесение с пометкой «перевод» и id перевода,
+    /// сразу отмеченное как записанное на сервере (ServerFlowId = id перевода): ShiftCashFlowSync его не отправит, а NetForShift не вычтет второй раз —
+    /// сервер уже учёл перевод в expected_cash. Когда данные смены приходят с сервера, отчёты берут его суммы, местная запись в них не добавляется.</summary>
+    private void RecordTransferInShiftJournal(NurMarketKassa.Services.Finance.CashTransferResult result, decimal amount, NurMarketKassa.Services.Finance.CashTransferRequest? request)
+    {
+        try
+        {
+            var shiftId = PosApp.ActiveShiftId;
+            var cashboxId = PosApp.PosCashboxId;
+            if (request is null || amount <= 0m || string.IsNullOrWhiteSpace(shiftId) || string.IsNullOrWhiteSpace(cashboxId))
+                return;
+            static bool Same(string? a, string? b) => string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
+            bool? withdrawal = Same(request.FromCashbox, cashboxId) && (request.FromShift is null || Same(request.FromShift, shiftId)) ? true
+                : Same(request.ToCashbox, cashboxId) && (request.ToShift is null || Same(request.ToShift, shiftId)) ? false
+                : null;
+            if (withdrawal is not { } isWithdrawal)
+                return;
+            var transferId = result.Transfer?.Id;
+            var opId = "transfer-" + (string.IsNullOrWhiteSpace(transferId) ? Guid.NewGuid().ToString("N") : transferId);
+            if (ShiftCashOperationsStore.LoadAll().Any(o => string.Equals(o.Id, opId, StringComparison.OrdinalIgnoreCase)))
+                return; // тот же перевод (повтор по ключу) — уже записан
+            var note = Tr.T("Перевод", "Которуу", "Transfer", "Transfer", "O'tkazma")
+                       + (string.IsNullOrWhiteSpace(transferId) ? "" : " №" + transferId)
+                       + (string.IsNullOrWhiteSpace(request.Comment) ? "" : " — " + request.Comment!.Trim());
+            ShiftCashOperationsStore.Append(new CashOperationModel
+            {
+                Id = opId,
+                Type = isWithdrawal ? "Изъятие" : "Внесение", // ключевые слова для ResolveKind — по-русски, как у остальных записей журнала
+                Kind = isWithdrawal ? CashOperationKind.Withdrawal : CashOperationKind.Deposit,
+                Amount = amount,
+                Cashier = PosApp.CurrentUserId ?? "",
+                Comment = note,
+            });
+            // Внесение — с видом «движение ящика смены»: сервер включил его в expected_cash (NetForShift его не прибавит второй раз).
+            ShiftCashOperationsStore.MarkSynced(opId, string.IsNullOrWhiteSpace(transferId) ? opId : transferId!, isWithdrawal ? "cash_transfer_out" : ShiftCashOperationsStore.ShiftDrawerInflowKind);
+            if (ShiftCashOperationsStore.PendingAll().Any(o => string.Equals(o.Id, opId, StringComparison.OrdinalIgnoreCase)))
+            {
+                // Отметка не записалась (файл занят) — убираем запись, иначе ShiftCashFlowSync отправил бы перевод на сервер вторым движением.
+                ShiftCashOperationsStore.Remove(opId);
+                return;
+            }
+            PosLogger.Log($"Перевод денег: записан в журнал смены как {(isWithdrawal ? "изъятие" : "внесение")} {amount:0.00} (перевод {transferId ?? "без id"}).", "INFO");
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Перевод денег: в журнал смены не записан ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+        }
     }
 
     /// <summary>Общая запись внесения/изъятия — и из меню, и из «Доп. услуга → Расход»: журнал

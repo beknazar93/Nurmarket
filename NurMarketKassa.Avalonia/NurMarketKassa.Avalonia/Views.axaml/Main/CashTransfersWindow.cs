@@ -21,7 +21,7 @@ public static class CashTransferLauncher
         ApiOverride ?? (ServerLoyalty.ApiProvider?.Invoke() is { } api && !string.IsNullOrEmpty(api.AccessToken) ? new CashTransfersApi(api) : null);
 
     /// <summary>Открыть «Перевод денег»; не null — перевод проведён (или сервер вернул прежний по ключу) и его сумма.</summary>
-    public static async Task<(CashTransferResult Result, decimal Amount)?> OpenTransferAsync(Window owner, CashTransferContext ctx)
+    public static async Task<(CashTransferResult Result, decimal Amount, CashTransferRequest? Request)?> OpenTransferAsync(Window owner, CashTransferContext ctx) // 2026-12-26: + запрос (для журнала смены)
     {
         if (Api() is not { } api)
         {
@@ -30,7 +30,7 @@ public static class CashTransferLauncher
         }
         var window = new CashTransferWindow(api, ctx);
         await PosDialogHost.ShowModalAsync(window, owner).ConfigureAwait(true);
-        return window.Result is { } r ? (r, window.SentAmount) : null;
+        return window.Result is { } r ? (r, window.SentAmount, window.SentRequest) : null;
     }
 }
 
