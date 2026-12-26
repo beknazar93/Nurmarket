@@ -592,6 +592,9 @@ public partial class ShiftDetailsDialog : Window
             DrawerActualLabel.Text = Tr.T("Факт", "Чындыгында", "Actual", "Gerçek", "Haqiqatda");
             DrawerDiffLabel.Text = Tr.T("Расхождение", "Айырма", "Difference", "Fark", "Farq");
             DrawerExpectedText.Text = $"{drawerExpected:N2} {Som}";
+            // 2026-12-26 (живая проверка кассы, К9): «В ящике должно быть 19 810,80» при продажах 0 выглядело ошибкой — под суммой коротко, из чего она: начальная сумма и наличные возвраты.
+            DrawerExpectedHint.Text = ExpectedHint(drawerOpening, cashReturnsForExpected);
+            DrawerExpectedHint.IsVisible = DrawerExpectedHint.Text.Length > 0;
             // 2026-10-27 (ревью, См-4): запасная формула вычитает только НАЛИЧНЫЕ возвраты; раскладка получала все (ReturnsTotal), и при безналичном
             // возврате строки не давали итог (лишняя «Корректировка»). Без суммы сервера в раскладку идёт та же наличная часть, что и в итог.
             DrawerBreakdownBuilder.Fill(this, DrawerBreakdown, drawerOpening, shift.CashSales ?? 0m,
@@ -652,6 +655,18 @@ public partial class ShiftDetailsDialog : Window
 
     /// <summary>2026-10-27 (аудит кассы, С-7): наличная часть возвратов смены для «в ящике должно быть» без ответа сервера.
     /// Журнал кассы знает, чем вернули (cash=… в примечании); нет записей — возвраты сервера целиком.</summary>
+    /// <summary>2026-12-26 (К9): подпись под «В ящике должно быть» — начальная сумма смены и учтённые наличные возвраты (полная раскладка — «Расшифровка по слагаемым»).</summary>
+    public static string ExpectedHint(decimal opening, decimal cashReturns)
+    {
+        var parts = new List<string>();
+        if (opening > 0m)
+            parts.Add(Tr.T("в т. ч. начальная сумма ", "анын ичинде баштапкы сумма ", "incl. opening amount ", "başlangıç tutarı dahil ", "shu jumladan boshlang'ich summa ") + $"{opening:N2} {Som}");
+        if (cashReturns > 0m)
+            parts.Add(Tr.T("возвраты наличными −", "накталай кайтаруулар −", "cash returns −", "nakit iadeler −", "naqd qaytarishlar −") + $"{cashReturns:N2} {Som} "
+                + Tr.T("учтены", "эсептелди", "included", "dahil", "hisobga olingan"));
+        return string.Join(" · ", parts);
+    }
+
     public static decimal ReturnsForExpected(ShiftModel shift, ServerShiftReport? server, (int Count, decimal Sum)? serverReturns)
     {
         var local = ShiftEventsStore.ListForShift(shift.Id, ShiftEventsStore.KindReturn);

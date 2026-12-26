@@ -21,7 +21,22 @@ public partial class MarketplaceWindow : Window
     public static MarketplaceWindow Open(Window? owner)
     {
         // 2026-11-19 (список владельца, п. 7): одно окно на программу — повторное нажатие выводит открытое вперёд.
-        return NurMarketKassa.AvaloniaHost.Views.Dialogs.WindowSingleton.ShowOnce(owner, () => new MarketplaceWindow());
+        return NurMarketKassa.AvaloniaHost.Views.Dialogs.WindowSingleton.ShowOnce(owner, () =>
+        {
+            var window = new MarketplaceWindow();
+            window.FitToOwner(owner);
+            return window;
+        });
+    }
+
+    /// <summary>2026-12-26 (живая проверка кассы, К1): окно открывалось 1000 точек шириной при кассе на весь экран 1920 — подписи плиток обрезались, фильтры
+    /// переносились второй строкой. Теперь — почти по размеру окна кассы (92 %, не шире 1500 и не меньше MinWidth/MinHeight), по центру над ним.</summary>
+    public void FitToOwner(Window? owner)
+    {
+        if (owner is null || OperatingSystem.IsAndroid() || owner.Bounds.Width <= 0 || owner.Bounds.Height <= 0)
+            return;
+        Width = Math.Clamp(Math.Round(owner.Bounds.Width * 0.92), MinWidth, Math.Max(MinWidth, 1500));
+        Height = Math.Clamp(Math.Round(owner.Bounds.Height * 0.92), MinHeight, Math.Max(MinHeight, owner.Bounds.Height));
     }
 
     /// <summary>Сразу открывает вкладку "Доп. функции" — используется, когда переходят сюда

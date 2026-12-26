@@ -17,8 +17,9 @@
 
   <Window.Styles>
     <!-- 2026-10-23 (аудит): выбранная строка списка чеков — мягкий фон темы вместо бирюзовой подсветки Fluent. -->
+    <!-- 2026-12-26 (живая проверка кассы, К6): BrushSurfaceSubtle в тёмной теме почти не отличался от фона — выбранный чек не было видно. Теперь мягкий акцент, как в остальных таблицах кассы. -->
     <Style Selector="DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
-      <Setter Property="Fill" Value="{DynamicResource BrushSurfaceSubtle}"/>
+      <Setter Property="Fill" Value="{DynamicResource BrushAccentSoft}"/>
       <Setter Property="Opacity" Value="1"/>
     </Style>
 
@@ -185,7 +186,9 @@
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate>
                         <!-- 2026-10-22 (модалки, пакет 1): «Выбрать» 44 px (было 34) — касание пальцем. -->
+                        <!-- 2026-12-26 (К6): у каждой «Выбрать» своё имя для диктора и автоматизации — «Выбрать чек 002331». -->
                         <Button Content="{DynamicResource common.select}" Tag="{ReflectionBinding SaleId}" Click="SelectSale_Click"
+                                AutomationProperties.Name="{ReflectionBinding SelectAutomationName}"
                                 Classes="btn-table" Height="44" Margin="4,2"
                                 HorizontalAlignment="Stretch"/>
                       </DataTemplate>
@@ -214,10 +217,11 @@
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,8,Auto" Margin="0,0,0,8">
             <TextBlock Text="{DynamicResource returnSale.step2}" TextWrapping="Wrap" VerticalAlignment="Center"
                        FontWeight="Bold" FontSize="{DynamicResource NurFontSubtitle}" Foreground="{DynamicResource BrushText}" Margin="0,0,8,0"/>
-            <Button Grid.Column="1" Content="{DynamicResource common.all}" Classes="btn-secondary" Height="44" MinWidth="70"
-                    Click="SelectAllReturnable_Click"/>
-            <Button Grid.Column="3" Content="{DynamicResource returnSale.clearSelection}" Classes="btn-secondary" Height="44" MinWidth="70"
-                    Click="ClearReturnSelection_Click"/>
+            <!-- 2026-12-26 (К6): доступны, только когда выбран чек и в нём есть что вернуть (RefreshWholeReceiptButton). -->
+            <Button x:Name="SelectAllButton" Grid.Column="1" Content="{DynamicResource common.all}" Classes="btn-secondary" Height="44" MinWidth="70"
+                    IsEnabled="False" Click="SelectAllReturnable_Click"/>
+            <Button x:Name="ClearSelectionButton" Grid.Column="3" Content="{DynamicResource returnSale.clearSelection}" Classes="btn-secondary" Height="44" MinWidth="70"
+                    IsEnabled="False" Click="ClearReturnSelection_Click"/>
           </Grid>
 
           <!-- Выбранная покупка -->

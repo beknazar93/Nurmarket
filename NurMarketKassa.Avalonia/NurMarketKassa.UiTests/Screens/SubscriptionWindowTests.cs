@@ -640,6 +640,8 @@ public sealed class SubscriptionWindowTests
             window.HistoryRows.Should().Be(2);
             var all = Norm(UiDrive.AllText(window));
             all.Should().Contain("История платежей").And.Contain("Оплачено").And.Contain("Истёк").And.Contain("10 830");
+            // 2026-12-26 (живая проверка кассы, К8): суммы прошлых счетов отличались от цен выше — в строке тариф счёта, под заголовком пояснение про комиссию и цену на день счёта.
+            all.Should().Contain("Стандарт · 3 мес.").And.Contain("Сумма счёта — с комиссией банка, по цене на день счёта.");
         }
         finally
         {

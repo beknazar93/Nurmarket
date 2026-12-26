@@ -109,4 +109,39 @@ public sealed class BonusReturnHintUiTests : IDisposable
             UiShot.Pump();
         }
     }
+
+    /// <summary>2026-12-26 (живая проверка кассы, К6): до выбора чека «Все» и «Снять» недоступны (отмечать нечего), после выбора — доступны;
+    /// у каждой кнопки «Выбрать» своё имя «Выбрать чек №» для диктора и автоматизации.</summary>
+    [AvaloniaFact]
+    public async Task ReturnDialog_MarkButtons_DisabledUntilReceiptChosen_AndSelectButtonsHaveNames()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        UiFake.Server.Json("GET", "/api/main/pos/sales/", 200, "{\"count\":1,\"next\":null,\"previous\":null,\"results\":[" + Row("s-k6", 7101, "1000.00") + "]}");
+        UiFake.Server.Json("GET", "/api/main/pos/sales/s-k6/", 200, Sale("s-k6", 7101, null));
+        await LoginAsync();
+        var dialog = new ReturnSaleDialog();
+        try
+        {
+            UiShot.Render(dialog, new UiSize(1366, 768));
+            WaitFor(() => dialog.Sales.Count == 1);
+            UiShot.Settle(3, 30);
+            var all = dialog.FindControl<Button>("SelectAllButton")!;
+            var clear = dialog.FindControl<Button>("ClearSelectionButton")!;
+            all.IsEnabled.Should().BeFalse("чек ещё не выбран — отмечать нечего");
+            clear.IsEnabled.Should().BeFalse();
+            var row = dialog.FilteredSales.Single();
+            row.SelectAutomationName.Should().Be("Выбрать чек " + row.DisplayNumber).And.Contain("7101");
+
+            await OpenAsync(dialog, "s-k6");
+            UiShot.Settle(4, 30);
+            dialog.Lines.Should().HaveCount(1);
+            all.IsEnabled.Should().BeTrue("в выбранном чеке есть что вернуть");
+            clear.IsEnabled.Should().BeTrue();
+        }
+        finally
+        {
+            dialog.Close();
+            UiShot.Pump();
+        }
+    }
 }

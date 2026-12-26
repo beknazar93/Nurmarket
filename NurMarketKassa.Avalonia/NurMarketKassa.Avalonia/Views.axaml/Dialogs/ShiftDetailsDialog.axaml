@@ -253,6 +253,8 @@
           <StackPanel Grid.Column="0">
             <TextBlock x:Name="DrawerExpectedLabel" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
             <TextBlock x:Name="DrawerExpectedText" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}" Text="—"/>
+            <!-- 2026-12-26 (К9): из чего сумма — начальная сумма и наличные возвраты (текст в коде, ExpectedHint). -->
+            <TextBlock x:Name="DrawerExpectedHint" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}" IsVisible="False" Margin="0,2,8,0"/>
           </StackPanel>
           <StackPanel Grid.Column="1">
             <TextBlock x:Name="DrawerActualLabel" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>

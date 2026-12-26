@@ -257,7 +257,12 @@ public sealed partial class SubscriptionWindow : Window
         // История платежей: список счетов (дата, срок, сумма, статус).
         var historyTitle = Txt("NurFontBody", FontWeight.SemiBold);
         historyTitle.Text = T("История платежей", "Төлөмдөр тарыхы", "Payment history", "Ödeme geçmişi", "To'lovlar tarixi");
-        _historyBox = SectionCards.Group(this, new StackPanel { Spacing = 6, Children = { historyTitle, _history } });
+        // 2026-12-26 (К8): суммы прошлых счетов — итог с комиссией банка по ценам на день счёта, поэтому могут отличаться от сегодняшних цен выше.
+        var historyNote = Txt("NurFontCaption", brush: "BrushTextSoft");
+        historyNote.TextWrapping = TextWrapping.Wrap;
+        historyNote.Text = T("Сумма счёта — с комиссией банка, по цене на день счёта.", "Эсептин суммасы — банктын комиссиясы менен, эсеп күнүндөгү баа боюнча.",
+            "Invoice total includes the bank fee, at the price on the invoice date.", "Fatura tutarı banka komisyonu dahil, fatura tarihindeki fiyatla.", "Hisob summasi — bank komissiyasi bilan, hisob kunidagi narx bo'yicha.");
+        _historyBox = SectionCards.Group(this, new StackPanel { Spacing = 6, Children = { historyTitle, historyNote, _history } });
         _historyBox.IsVisible = false;
 
         BuildHowToPay();
@@ -723,7 +728,13 @@ public sealed partial class SubscriptionWindow : Window
             {
                 var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
                 var left = Txt("NurFontCaption");
-                left.Text = (inv.CreatedAt is { } d ? d.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) : "—") + " · " + T($"{inv.Months} мес.", $"{inv.Months} ай", $"{inv.Months} mo.", $"{inv.Months} ay", $"{inv.Months} oy");
+                // 2026-12-26 (живая проверка кассы, К8): в истории суммы 3 486 / 10 290 не сходились с ценами выше (3 600 + 30, 10 260) — это прошлые счета: итог сервера
+                // с комиссией банка по ценам и тарифу на момент счёта. Теперь в строке виден тариф счёта, а под заголовком — пояснение; суммы по-прежнему только с сервера.
+                left.Text = (inv.CreatedAt is { } d ? d.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) : "—")
+                    + (string.IsNullOrWhiteSpace(inv.PlanName) ? "" : " · " + inv.PlanName.Trim())
+                    + " · " + T($"{inv.Months} мес.", $"{inv.Months} ай", $"{inv.Months} mo.", $"{inv.Months} ay", $"{inv.Months} oy");
+                left.TextTrimming = TextTrimming.CharacterEllipsis;
+                ToolTip.SetTip(left, left.Text);
                 var amount = Txt("NurFontCaption", FontWeight.SemiBold);
                 amount.Text = M(inv.Amount);
                 amount.Margin = new Thickness(12, 0, 12, 0);

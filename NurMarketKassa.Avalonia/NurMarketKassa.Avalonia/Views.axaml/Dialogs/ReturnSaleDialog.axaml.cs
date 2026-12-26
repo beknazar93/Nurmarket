@@ -151,6 +151,12 @@ public partial class ReturnSaleDialog : Window, INotifyPropertyChanged
     {
         if (ReturnWholeReceiptButton is { } button)
             button.IsEnabled = !string.IsNullOrEmpty(_currentSaleId) && CanReturnWhole;
+        // 2026-12-26 (живая проверка кассы, К6): «Все» и «Снять» были активны до выбора чека (отмечать нечего) — теперь только когда в чеке есть что вернуть.
+        var canMark = !IsBusy && !string.IsNullOrEmpty(_currentSaleId) && Lines.Any(x => x.CanReturn);
+        if (SelectAllButton is { } all)
+            all.IsEnabled = canMark;
+        if (ClearSelectionButton is { } clear)
+            clear.IsEnabled = canMark;
     }
 
     /// <summary>2026-10-19, К1 (аудит 19.10, проблема 4): «Вернуть выбранные» активна, только когда отмечена хотя бы
@@ -387,6 +393,9 @@ public partial class ReturnSaleDialog : Window, INotifyPropertyChanged
         public string DisplayNumber => !string.IsNullOrWhiteSpace(Item.ReceiptNumber)
             ? Item.ReceiptNumber!
             : $"№{position}";
+
+        /// <summary>2026-12-26 (К6): имя кнопки «Выбрать» этой строки для диктора и автоматизации (одинаковые «Выбрать» не различались).</summary>
+        public string SelectAutomationName => Tr.T("Выбрать чек ", "Чекти тандоо ", "Select receipt ", "Fişi seç ", "Chekni tanlash ") + DisplayNumber;
 
         public string SaleDateDisplay => Item.SaleDate == DateTime.MinValue
             ? "—"
