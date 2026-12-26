@@ -59,6 +59,34 @@ public static class ServerClock
     /// <summary>2026-11-06: местное «сейчас» по серверным часам (ПК плюс поправка).</summary>
     public static DateTime LocalNow => DateTime.Now + Skew;
 
+    /// <summary>2026-12-26 (аудит кассы, п.5): «сейчас» в поясе МАГАЗИНА (по умолчанию Бишкек, UTC+6) по серверным часам. <see cref="LocalNow"/> берёт пояс ПК:
+    /// у ПК с неверным поясом запрет продажи «по часам» срабатывал не в те часы. Для запретов по часам — это свойство; остальные пользователи LocalNow не меняются.</summary>
+    public static DateTime ShopNow => ShopTimeFor(DateTimeOffset.UtcNow + Skew);
+
+    /// <summary>Чистая часть <see cref="ShopNow"/>: момент UTC → местное время пояса магазина.</summary>
+    internal static DateTime ShopTimeFor(DateTimeOffset utcNow) => TimeZoneInfo.ConvertTime(utcNow, ShopZone).DateTime;
+
+    private static TimeZoneInfo? _shopZone;
+
+    /// <summary>Пояс магазина: Asia/Bishkek (на Windows — "Central Asia Standard Time"); не нашёлся — постоянный UTC+6.</summary>
+    internal static TimeZoneInfo ShopZone => _shopZone ??= FindShopZone();
+
+    private static TimeZoneInfo FindShopZone()
+    {
+        foreach (var id in new[] { "Asia/Bishkek", "Central Asia Standard Time" })
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(id);
+            }
+            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+            }
+        }
+
+        return TimeZoneInfo.CreateCustomTimeZone("UTC+06 Bishkek", TimeSpan.FromHours(6), "UTC+06", "UTC+06");
+    }
+
     /// <summary>Чистая часть <see cref="Today"/> для проверки: календарный день момента <paramref name="pcNow"/>, сдвинутого на <paramref name="skew"/>.</summary>
     internal static DateTime TodayFor(DateTime pcNow, TimeSpan skew) => (pcNow + skew).Date;
 

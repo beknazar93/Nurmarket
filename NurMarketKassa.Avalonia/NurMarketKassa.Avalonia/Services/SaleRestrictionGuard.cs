@@ -14,54 +14,53 @@ namespace NurMarketKassa.AvaloniaHost.Services;
 
 public static class SaleRestrictionGuard
 {
-    // Возраст по товару помним минуту: «+» ещё одной бутылки того же покупателя не спрашивает второй раз.
-    private static readonly Dictionary<string, DateTime> AgeChecked = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly TimeSpan AgeCheckedFor = TimeSpan.FromMinutes(1);
-    // Обход по PIN помним 3 минуты (как «продать просрочку по PIN»): шесть бутылок в одном чеке — один PIN.
-    private static readonly Dictionary<string, DateTime> PinAllowed = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly TimeSpan PinAllowedFor = TimeSpan.FromMinutes(3);
+    // 2026-12-26 (аудит кассы, п.8): подтверждения помним В ЧЕКЕ (ключ — id корзины), а не по товару на минуту/3 минуты для всех: раньше PIN или «есть 18»
+    // переходили на следующего покупателя. Сбрасываются после оплаты (ForgetReceipt) и когда чек пуст (очистили, убрали все строки).
+    // Шесть бутылок в одном чеке — по-прежнему один PIN и один вопрос.
+    private static readonly object Gate = new();
+    private static readonly Dictionary<string, HashSet<string>> AgeChecked = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, HashSet<string>> PinAllowed = new(StringComparer.Ordinal);
 
-    private static bool Fresh(Dictionary<string, DateTime> map, string id)
+    private static string Key(string? receiptKey) => receiptKey ?? "";
+
+    private static bool Has(Dictionary<string, HashSet<string>> map, string? receiptKey, string id)
     {
-        lock (map)
-            return map.TryGetValue(id, out var until) && until > DateTime.UtcNow;
+        lock (Gate)
+            return map.TryGetValue(Key(receiptKey), out var set) && set.Contains(id);
     }
 
-    private static void Mark(Dictionary<string, DateTime> map, string id, TimeSpan span)
+    private static void Mark(Dictionary<string, HashSet<string>> map, string? receiptKey, string id)
     {
-        lock (map)
+        lock (Gate)
         {
-            var now = DateTime.UtcNow;
-            foreach (var old in map.Where(kv => kv.Value <= now).Select(kv => kv.Key).ToList())
-                map.Remove(old);
-            map[id] = now + span;
+            if (!map.TryGetValue(Key(receiptKey), out var set))
+                map[Key(receiptKey)] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            set.Add(id);
         }
     }
 
-    /// <summary>true — товар можно добавить в чек.</summary>
-    public static async Task<bool> ConfirmAsync(Window? owner, CatalogProductTileVm vm)
+    /// <summary>2026-12-26 (п.8): забыть подтверждения чека (оплачен, очищен).</summary>
+    public static void ForgetReceipt(string? receiptKey)
+    {
+        lock (Gate)
+        {
+            AgeChecked.Remove(Key(receiptKey));
+            PinAllowed.Remove(Key(receiptKey));
+        }
+    }
+
+    /// <summary>true — товар можно добавить в чек. <paramref name="receiptKey"/> — id корзины текущего чека; <paramref name="receiptEmpty"/> — в чеке ещё нет строк
+    /// (подтверждения прошлого содержимого этого чека не действуют).</summary>
+    public static async Task<bool> ConfirmAsync(Window? owner, CatalogProductTileVm vm, string? receiptKey = null, bool receiptEmpty = false)
     {
         try
         {
+            if (receiptEmpty)
+                ForgetReceipt(receiptKey);
             if (string.IsNullOrWhiteSpace(vm.Id))
                 return true;
             var check = SaleRestrictions.CheckNow(vm.Id, vm.Category);
-            if (!check.Any)
-                return true;
-            if (check.HoursRule is { } rule && !Fresh(PinAllowed, vm.Id) && !await BypassByPinAsync(owner, vm, rule).ConfigureAwait(true))
-                return false;
-            if (check.Adult && !Fresh(AgeChecked, vm.Id))
-            {
-                var ok = await PosDialogs.ConfirmYesNoModalAsync(owner, SaleRestrictions.AdultText(vm.Title),
-                    Tr.T("Товар 18+", "18+ товар", "18+ product", "18+ ürün", "18+ mahsulot"),
-                    confirmText: Tr.T("Покупателю есть 18", "Сатып алуучу 18 жашта", "Customer is 18+", "Müşteri 18 yaşında", "Xaridor 18 yoshda"),
-                    cancelText: Tr.T("Убрать", "Алып салуу", "Remove", "Kaldır", "Olib tashlash"), enterCancels: true).ConfigureAwait(true);
-                PosLogger.Log($"Запреты продажи: «{vm.Title}» 18+ — {(ok ? "возраст подтверждён кассиром" : "не подтверждён, товар не добавлен")}.", "INFO");
-                if (!ok)
-                    return false;
-                Mark(AgeChecked, vm.Id, AgeCheckedFor);
-            }
-            return true;
+            return await ConfirmCheckAsync(owner, vm.Id, vm.Title, check, receiptKey, atPayment: false).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -70,32 +69,84 @@ public static class SaleRestrictionGuard
         }
     }
 
+    /// <summary>2026-12-26 (аудит кассы, п.4): перед оплатой — снова по всем строкам чека. Запрет по часам мог начаться после добавления (товар пробили в 22:59),
+    /// а 18+ — не подтверждён в этом чеке (чек из отложенных, с другой кассы, после перезапуска). Запрещённые по часам — PIN (тот же путь, что при добавлении),
+    /// 18+ — вопрос о возрасте. Модуль «Касса Плюс» выключен — ничего не делает (как раньше). false — оплату не начинать.</summary>
+    public static async Task<bool> ConfirmBeforePaymentAsync(Window? owner, IEnumerable<(string ProductId, string Title)> lines, string? receiptKey)
+    {
+        try
+        {
+            if (!SaleRestrictionFeature.IsAvailable)
+                return true;
+            foreach (var (productId, title) in lines.Where(l => !string.IsNullOrWhiteSpace(l.ProductId)).DistinctBy(l => l.ProductId, StringComparer.OrdinalIgnoreCase).ToList())
+            {
+                var category = (CatalogCacheService.FindProductById(productId) ?? LocalProductRepository.Instance.TryGetTileById(productId))?.Category;
+                var check = SaleRestrictions.CheckNow(productId, category);
+                if (!await ConfirmCheckAsync(owner, productId, title, check, receiptKey, atPayment: true).ConfigureAwait(true))
+                    return false;
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Запреты продажи: проверка перед оплатой не выполнена ({ex.GetType().Name}: {ex.Message}) — оплата продолжается.", "WARNING");
+            return true;
+        }
+    }
+
+    private static async Task<bool> ConfirmCheckAsync(Window? owner, string productId, string title, SaleRestrictionCheck check, string? receiptKey, bool atPayment)
+    {
+        if (!check.Any)
+            return true;
+        if (check.HoursRule is { } rule && !Has(PinAllowed, receiptKey, productId) && !await BypassByPinAsync(owner, productId, title, rule, receiptKey, atPayment).ConfigureAwait(true))
+            return false;
+        if (check.Adult && !Has(AgeChecked, receiptKey, productId))
+        {
+            var ok = await PosDialogs.ConfirmYesNoModalAsync(owner, SaleRestrictions.AdultText(title),
+                Tr.T("Товар 18+", "18+ товар", "18+ product", "18+ ürün", "18+ mahsulot"),
+                confirmText: Tr.T("Покупателю есть 18", "Сатып алуучу 18 жашта", "Customer is 18+", "Müşteri 18 yaşında", "Xaridor 18 yoshda"),
+                cancelText: atPayment ? Tr.T("Не платить", "Төлөбөө", "Do not pay", "Ödeme", "To'lamaslik") : Tr.T("Убрать", "Алып салуу", "Remove", "Kaldır", "Olib tashlash"),
+                enterCancels: true).ConfigureAwait(true);
+            PosLogger.Log($"Запреты продажи: «{title}» 18+ {(atPayment ? "(перед оплатой) " : "")}— {(ok ? "возраст подтверждён кассиром" : atPayment ? "не подтверждён, оплата остановлена" : "не подтверждён, товар не добавлен")}.", "INFO");
+            if (!ok)
+                return false;
+            Mark(AgeChecked, receiptKey, productId);
+        }
+        return true;
+    }
+
     /// <summary>Запрет по часам: сообщение «почему» и предложение PIN. Подтверждение/отказ PIN — в журнал антифрода.</summary>
-    private static async Task<bool> BypassByPinAsync(Window? owner, CatalogProductTileVm vm, SaleHoursRule rule)
+    private static async Task<bool> BypassByPinAsync(Window? owner, string productId, string title, SaleHoursRule rule, string? receiptKey, bool atPayment)
     {
         var hours = SaleRestrictions.HoursText(rule);
-        var askPin = await PosDialogs.ConfirmYesNoModalAsync(owner, SaleRestrictions.BlockedText(vm.Title, rule),
+        var askPin = await PosDialogs.ConfirmYesNoModalAsync(owner, SaleRestrictions.BlockedText(title, rule),
             Tr.T("Продажа запрещена", "Сатууга тыюу салынган", "Sale not allowed", "Satış yasak", "Sotish taqiqlangan"),
             confirmText: Tr.T("Ввести PIN", "PIN киргизүү", "Enter PIN", "PIN gir", "PIN kiritish"),
             cancelText: Tr.T("Понятно", "Түшүнүктүү", "OK", "Anladım", "Tushunarli"), danger: true, enterCancels: true).ConfigureAwait(true);
         if (!askPin)
         {
-            PosLogger.Log($"Запреты продажи: «{vm.Title}» не добавлен — запрет {hours}.", "INFO");
+            PosLogger.Log($"Запреты продажи: «{title}» {(atPayment ? "— оплата остановлена" : "не добавлен")} — запрет {hours}.", "INFO");
             return false;
         }
-        var granted = await ExpiredSaleGuard.AskOwnerPinAsync(reason: SaleRestrictions.BlockedText(vm.Title, rule)).ConfigureAwait(true);
-        FraudMonitor.OnPin(GuardAction.SaleRestriction, 0, granted, $"{vm.Title} · {hours}");
-        PosLogger.Log($"Запреты продажи: «{vm.Title}» (запрет {hours}) — PIN {(granted ? "принят, продажа разрешена" : "не принят")}.", granted ? "INFO" : "WARNING");
+        var granted = await ExpiredSaleGuard.AskOwnerPinAsync(reason: SaleRestrictions.BlockedText(title, rule)).ConfigureAwait(true);
+        FraudMonitor.OnPin(GuardAction.SaleRestriction, 0, granted, $"{title} · {hours}");
+        PosLogger.Log($"Запреты продажи: «{title}» (запрет {hours}) — PIN {(granted ? "принят, продажа разрешена" : "не принят")}.", granted ? "INFO" : "WARNING");
         if (!granted)
         {
-            App.GetRequiredService<IUserPrompts>().ShowToast(ExpiredSaleGuard.LastPinCheckUnavailable
+            App.GetRequiredService<IUserPrompts>().ShowToast(atPayment
+                ? Tr.T($"PIN не принят — «{title}» сейчас продавать нельзя. Уберите товар из чека или оплатите позже.",
+                    $"PIN кабыл алынган жок — «{title}» азыр сатууга болбойт. Товарды чектен алып салыңыз же кийинчерээк төлөңүз.",
+                    $"PIN not accepted — “{title}” cannot be sold now. Remove it from the receipt or pay later.",
+                    $"PIN kabul edilmedi — «{title}» şu anda satılamaz. Ürünü fişten çıkarın veya daha sonra ödeyin.",
+                    $"PIN qabul qilinmadi — «{title}» hozir sotilmaydi. Mahsulotni chekdan olib tashlang yoki keyinroq to'lang.")
+                : ExpiredSaleGuard.LastPinCheckUnavailable
                 ? Tr.T("Нет связи — PIN не проверен, товар не добавлен.", "Байланыш жок — PIN текшерилген жок, товар кошулган жок.", "No connection — the PIN was not checked, the product was not added.",
                     "Bağlantı yok — PIN doğrulanmadı, ürün eklenmedi.", "Aloqa yo'q — PIN tekshirilmadi, mahsulot qo'shilmadi.")
                 : Tr.T("PIN не принят — товар не добавлен.", "PIN кабыл алынган жок — товар кошулган жок.", "PIN not accepted — the product was not added.", "PIN kabul edilmedi — ürün eklenmedi.", "PIN qabul qilinmadi — mahsulot qo'shilmadi."),
                 isWarning: true);
             return false;
         }
-        Mark(PinAllowed, vm.Id, PinAllowedFor);
+        Mark(PinAllowed, receiptKey, productId);
         return true;
     }
 }

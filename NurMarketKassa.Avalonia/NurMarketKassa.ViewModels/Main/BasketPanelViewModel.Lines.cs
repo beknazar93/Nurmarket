@@ -104,7 +104,7 @@ public sealed partial class BasketPanelViewModel
     /// «Удалено из чека» (CartRemovalLogStore, запись в фоне). Ошибка здесь удаление не отменяет.
     /// 2026-12-25: возвращает записанные строки (для серверного журнала, <see cref="CartDeletions"/>); null — ничего не записано (пусто, учебный режим, сбой).</summary>
     private IReadOnlyList<CartRemovalRecord>? LogCartRemovals(IReadOnlyList<CartItem> items, string kind, CartRemovalReasonAnswer? reason = null,
-        string? confirmedBy = null, bool onlyOne = false, string? shiftId = null, double? oneLineTotal = null)
+        string? confirmedBy = null, bool onlyOne = false, string? shiftId = null, double? oneLineTotal = null, double? partQuantity = null)
     {
         try
         {
@@ -115,7 +115,8 @@ public sealed partial class BasketPanelViewModel
             var receipt = GetActiveSession()?.BaseName;
             var records = items.Select(item =>
             {
-                var quantity = onlyOne ? 1 : item.Quantity;
+                // 2026-12-26 (аудит кассы, п.1): partQuantity — на сколько уменьшили строку «−»/полем количества (как «Только 1 шт», но не обязательно 1).
+                var quantity = onlyOne ? (partQuantity is { } part && part > 0 ? part : 1) : item.Quantity;
                 var lineTotal = onlyOne && oneLineTotal is { } one && one >= 0
                     ? one
                     : onlyOne && item.Quantity > 0
@@ -362,7 +363,68 @@ public sealed partial class BasketPanelViewModel
         if (next < minimum)
             next = minimum;
 
+        ApplyQuantityDecrease(line, next);
+    }
+
+    /// <summary>2026-12-26 (аудит кассы, п.1): уменьшение количества («−», Num −, поле количества) раньше не попадало ни в журнал «Удалено из чека»,
+    /// ни в серверный deleted_items — им можно было обойти контроль удалений. Теперь пишется как «Только 1 шт»: разница — в оба журнала,
+    /// а при включённом вопросе о причине и сумме строки от того же порога (<see cref="NeedsRemovalReason"/>) — сначала окно причины.</summary>
+    private void ApplyQuantityDecrease(CartLineItemVm line, double next)
+    {
+        if (next >= line.Quantity - 1e-9)
+        {
+            _cart.UpdateQuantity(line.ItemId, next);
+            RefreshChangedLine(line);
+            return;
+        }
+
+        if (NeedsRemovalReason(line))
+        {
+            DecreaseWithReasonAsync(line, next).FireAndForget("чек: уменьшение количества с причиной");
+            return;
+        }
+
+        CommitQuantityDecrease(line, next, null);
+    }
+
+    private async Task DecreaseWithReasonAsync(CartLineItemVm line, double next)
+    {
+        try
+        {
+            var part = Math.Round(line.Quantity - next, 3);
+            var partTotal = line.Quantity > 0 ? Math.Round(line.LineTotal * part / line.Quantity, 2) : line.LineTotal;
+            var answer = await AskRemovalReason!(new CartRemovalReasonRequest(line.Title, part, line.Unit, partTotal, CanRemoveOne: false))
+                .ConfigureAwait(true);
+            if (answer is null || !IsLineInCart(line))
+            {
+                line.QuantityInput = line.QuantityDisplay; // «Оставить» — количество прежнее
+                return;
+            }
+
+            CommitQuantityDecrease(line, next, answer);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Уменьшение количества: окно причины не сработало: {ex.Message}", "WARNING");
+            line.QuantityInput = line.QuantityDisplay;
+        }
+    }
+
+    private void CommitQuantityDecrease(CartLineItemVm line, double next, CartRemovalReasonAnswer? reason)
+    {
+        var before = CurrentCartItems().FirstOrDefault(item => string.Equals(item.Id, line.ItemId, StringComparison.Ordinal));
+        var totalBefore = before is null ? 0 : (double)before.LineTotal;
         _cart.UpdateQuantity(line.ItemId, next);
+        var after = CurrentCartItems().FirstOrDefault(item => string.Equals(item.Id, line.ItemId, StringComparison.Ordinal));
+        if (before is not null && after is not null && before.Quantity - after.Quantity > 1e-9)
+        {
+            var part = Math.Round(before.Quantity - after.Quantity, 3);
+            var partTotal = Math.Max(0, Math.Round(totalBefore - (double)after.LineTotal, 2));
+            var records = LogCartRemovals(new[] { before }, CartRemovalLogStore.KindOne, reason, reason?.SeniorConfirmedBy,
+                onlyOne: true, oneLineTotal: partTotal, partQuantity: part);
+            KeepRemovalsForServer(records);
+        }
+
         RefreshChangedLine(line);
     }
 
@@ -423,8 +485,7 @@ public sealed partial class BasketPanelViewModel
             return;
         }
 
-        _cart.UpdateQuantity(line.ItemId, next);
-        RefreshChangedLine(line);
+        ApplyQuantityDecrease(line, next); // 2026-12-26 (аудит кассы, п.1): уменьшение полем — тоже в журналы удалений
     }
 
     private void RefreshChangedLine(CartLineItemVm line)

@@ -1030,7 +1030,7 @@ public sealed partial class PosCheckoutService
         "To'lov o'tib ketgan bo'lishi mumkin — «Cheklar tarixi»ni tekshiring: yuborish paytida kassa yopildi yoki to'lov to'xtatildi. Sotuv bo'lmasa, «To'lash»ni xuddi shu ma'lumotlar bilan yana bosing: kassa uni oldingi kalit bilan yuboradi, ikkinchi sotuv yaratilmaydi.");
 
     /// <summary>2026-11-02 (К2-14): запрос ТОЧНО не ушёл — ошибка соединения до отправки (DNS, отказ, сеть/узел недоступны). Сомнение — «исход неизвестен».</summary>
-    private static bool DefinitelyNotSent(Exception ex)
+    internal static bool DefinitelyNotSent(Exception ex) // 2026-12-26: internal — то же правило у досылки журнала удалений (CartDeletions)
     {
         if (ex is not HttpRequestException http)
             return false;

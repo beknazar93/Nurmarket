@@ -635,7 +635,8 @@ public static class StockSyncService
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> LastCardReread = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>2026-12-25: true — карточку товара фоновое перечитывание спрашивало меньше <see cref="RereadMinGap"/> назад; <paramref name="dueTick"/> — когда можно снова.
-    /// false — можно спрашивать сейчас (отметка «спросили» ставится здесь же).</summary>
+    /// false — можно спрашивать сейчас. 2026-12-26 (аудит кассы): отметка «спросили» — только после успешного запроса (<see cref="MarkCardReread"/>);
+    /// раньше ставилась здесь, и сбой сети откладывал перечитывание на 5 минут.</summary>
     internal static bool DeferCardReread(string productId, long nowTick, out long dueTick)
     {
         var id = productId.Trim();
@@ -645,11 +646,18 @@ public static class StockSyncService
             dueTick = last + gap;
             return true;
         }
-        if (LastCardReread.Count > 5000)
-            LastCardReread.Clear();
-        LastCardReread[id] = nowTick;
         dueTick = nowTick;
         return false;
+    }
+
+    /// <summary>2026-12-26: сервер ответил на запрос карточки товара — следующий не раньше <see cref="RereadMinGap"/>.</summary>
+    internal static void MarkCardReread(string productId, long nowTick)
+    {
+        if (string.IsNullOrWhiteSpace(productId))
+            return;
+        if (LastCardReread.Count > 5000)
+            LastCardReread.Clear();
+        LastCardReread[productId.Trim()] = nowTick;
     }
 
     internal static int RereadHttpCountForTests;
@@ -842,6 +850,7 @@ public static class StockSyncService
         {
             var startedUtc = DateTime.UtcNow;
             var detail = await PosApp.CatalogApi.ProductsDetailAsync(productId, CancellationToken.None).ConfigureAwait(false);
+            MarkCardReread(productId, Environment.TickCount64); // 2026-12-26: сервер ответил — отметка «спросили»
             if (detail is not { } el)
                 return false;
             return ApplyRereadStock(productId, el, startedUtc);
@@ -878,6 +887,9 @@ public static class StockSyncService
             return;
         }
         Interlocked.Add(ref RereadHttpCountForTests, (ids.Count + Api.CatalogApiService.ProductsByIdsMax - 1) / Api.CatalogApiService.ProductsByIdsMax);
+        var answeredAt = Environment.TickCount64;
+        foreach (var askedId in ids)
+            MarkCardReread(askedId, answeredAt); // 2026-12-26: пачка прочитана — отметка «спросили» у всех товаров пачки
         foreach (var card in cards)
         {
             if (ProductCatalogMapper.TryId(card) is not { Length: > 0 } id)

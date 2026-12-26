@@ -75,7 +75,7 @@ public readonly record struct SaleRestrictionCheck(bool Adult, SaleHoursRule? Ho
 /// 2026-12-25: правила запретов продажи. Сервер признак 18+ у товара (<c>is_adult</c>) знает только в истории изменений карточки — в каталог кассы он не приходит,
 /// а своё поле в базе кассы — это изменение схемы. Поэтому правила — общий ключ настроек магазина <see cref="UserPreferences.SaleRestrictionsJson"/>
 /// (SettingsCloudSync, CompanyKeys — действует на всех кассах; правит владелец), он же локальный кэш в user-settings.json.
-/// Время — по часам сервера (<see cref="ServerClock.LocalNow"/>), не по часам ПК. Исключений наружу нет: битые правила = правил нет.
+/// Время — по часам сервера в поясе магазина (<see cref="ServerClock.ShopNow"/>, 2026-12-26), не по часам и поясу ПК. Исключений наружу нет: битые правила = правил нет.
 /// </summary>
 public static class SaleRestrictions
 {
@@ -241,7 +241,7 @@ public static class SaleRestrictions
             if (!SaleRestrictionFeature.IsAvailable)
                 return default;
             var rules = Current;
-            return rules.IsEmpty ? default : Check(rules, productId, category, ServerClock.LocalNow);
+            return rules.IsEmpty ? default : Check(rules, productId, category, ServerClock.ShopNow); // 2026-12-26 (аудит кассы, п.5): пояс магазина, не пояс ПК
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

@@ -585,6 +585,9 @@ public sealed partial class SyncService : IDisposable
             // 2026-10-29: возвраты и оплаты долга, оформленные без связи, — ПОСЛЕ чеков очереди (возврат по чеку из очереди ждёт его отправки).
             if (IsOnline && !ServerOutageMonitor.IsOutage)
                 await ReplayOfflineOperationsAsync(ct).ConfigureAwait(false);
+            // 2026-12-26 (аудит кассы, п.2): журнал удалений из чеков без оплаты, который не ушёл из-за отсутствия связи, — досылаем.
+            if (IsOnline && !ServerOutageMonitor.IsOutage)
+                await CartDeletions.FlushPendingAsync(_sales as IPosCartDeletionsApi, ct).ConfigureAwait(false);
             if (IsOnline)
                 SyncCenter.RecordSuccess("queue"); // 2026-10-29: «Синхронизация: HH:mm:ss» в подсказке индикатора связи
 

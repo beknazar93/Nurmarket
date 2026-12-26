@@ -736,6 +736,9 @@ public static class SettingsCloudSync
                 // в облако не уйдёт — и не должно до перезапуска заслонять правило владельца: облако главнее.
                 if (_companyForbidden && _dirty.Remove(ScaleBarcodeRulesSync.CloudKey))
                     dirtyNow.Remove(ScaleBarcodeRulesSync.CloudKey);
+                // 2026-12-26 (аудит кассы, п.6): «продавать в минус» — так же: местное включение кассира (403) не должно заслонять правило владельца до перезапуска.
+                if (_companyForbidden && _dirty.Remove("SellIntoMinus"))
+                    dirtyNow.Remove("SellIntoMinus");
                 _applying = true;
                 try
                 {

@@ -408,6 +408,13 @@ public sealed partial class BasketPanelViewModel
             return;
         }
 
+        // 2026-12-26 (аудит кассы, п.4): запрет по часам мог начаться после добавления товара, 18+ — не подтверждён в этом чеке.
+        if (ConfirmRestrictionsBeforePayment is { } confirmRestrictions && !await confirmRestrictions().ConfigureAwait(true))
+        {
+            PosLogger.Log("PAY aborted: sale restriction", "PAYMENT");
+            return;
+        }
+
         // 2026-12-10: купон чека проверяется заново до оплаты (срок, остаток, клиент, минимум); не прошёл — снят из чека и оплата остановлена.
         string? couponStop = null;
         var couponSessionId = GetActiveSession()?.Id;
