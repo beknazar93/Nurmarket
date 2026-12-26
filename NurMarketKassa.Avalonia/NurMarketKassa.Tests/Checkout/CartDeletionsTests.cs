@@ -332,6 +332,41 @@ public sealed class CartDeletionsTests : IDisposable
         server.LogEntries.Count(e => e.RequestMessage.Path == "/api/main/pos/cart-item-deletions/").Should().Be(1, "у адреса нет защиты от повтора — после таймаута не повторяем");
     }
 
+    // 2026-12-26 (аудит кассы, п.2): запрос точно не ушёл (отказ соединения) — пачка в очереди на диске, досылка проходом синхронизации; второй раз не уходит.
+    [Fact]
+    public async Task Standalone_NotSent_IsQueuedAndFlushedOnce()
+    {
+        var context = "тест-очередь-" + Guid.NewGuid().ToString("N");
+        var refused = new ThrowingDeletions(new System.Net.Http.HttpRequestException(System.Net.Http.HttpRequestError.ConnectionError, "отказ соединения"));
+        var ok = await CartDeletions.SendStandaloneAsync(refused, CartDeletions.Sanitize(OneDeleted().ToList(), "тест"), Guid.NewGuid().ToString(), context);
+
+        ok.Should().BeFalse();
+        CartDeletions.PendingStandalone.LoadAll().Where(e => e.Context == context).Should().ContainSingle("запрос не ушёл — пачка ждёт досылки");
+
+        var recorder = new DeletionsRecorder();
+        await CartDeletions.FlushPendingAsync(recorder, CancellationToken.None);
+        recorder.Bodies.Where(b => b["items"]!.AsArray().Any(i => i!["name"]!.GetValue<string>() == "Молоко")).Should().NotBeEmpty();
+        CartDeletions.PendingStandalone.LoadAll().Where(e => e.Context == context).Should().BeEmpty("досланная пачка убрана");
+
+        var again = new DeletionsRecorder();
+        await CartDeletions.FlushPendingAsync(again, CancellationToken.None);
+        again.Bodies.Should().BeEmpty("повторно не уходит");
+    }
+
+    [Fact]
+    public async Task Standalone_UnknownOutcome_IsNotQueued()
+    {
+        var context = "тест-неясно-" + Guid.NewGuid().ToString("N");
+        var broken = new ThrowingDeletions(new TaskCanceledException("таймаут"));
+        (await CartDeletions.SendStandaloneAsync(broken, CartDeletions.Sanitize(OneDeleted().ToList(), "тест"), null, context)).Should().BeFalse();
+        CartDeletions.PendingStandalone.LoadAll().Where(e => e.Context == context).Should().BeEmpty("исход неясен — запрос мог дойти, повтор задвоил бы журнал");
+    }
+
+    private sealed class ThrowingDeletions(Exception error) : IPosCartDeletionsApi
+    {
+        public Task PostCartItemDeletionsAsync(JsonObject body, TimeSpan timeout, CancellationToken ct = default) => Task.FromException(error);
+    }
+
     private sealed class DeletionsRecorder : IPosCartDeletionsApi
     {
         public readonly List<JsonObject> Bodies = new();
@@ -379,6 +414,26 @@ public sealed class CartDeletionsTests : IDisposable
         recorder.Bodies.Should().ContainSingle("чека не будет — всё накопленное одним POST");
         recorder.Bodies[0]["items"]!.AsArray().Select(n => n!["name"]!.GetValue<string>()).Should().Equal("Хлеб", "Молоко");
         CartDeletions.FromSnapshot(h.Cart.Root, "тест").Should().BeEmpty("в чеке больше не лежит — второй раз не уйдёт");
+    }
+
+    // 2026-12-26 (аудит кассы, п.1): «−» у строки — разница в снимке чека (deleted_items), как «Только 1 шт»; раньше уменьшение мимо журналов.
+    [Fact]
+    public void Basket_DecreaseQuantity_KeepsDifferenceInReceipt()
+    {
+        var recorder = new DeletionsRecorder();
+        CartDeletions.ApiForTests = recorder;
+        using var h = new BasketVmHarness();
+        h.AddProduct("p1", "Хлеб", 50, 3);
+        var line = h.Vm.Lines.Single(l => l.Title == "Хлеб");
+
+        h.Vm.DecreaseQuantityCommand.Execute(line);
+
+        h.Cart.Items.Single().Quantity.Should().Be(2);
+        var kept = CartDeletions.FromSnapshot(h.Cart.Root, "тест");
+        kept.Should().ContainSingle("уменьшение на одну — в серверный журнал вместе с чеком");
+        kept[0]!["name"]!.GetValue<string>().Should().Be("Хлеб");
+        kept[0]!["qty"]!.GetValue<decimal>().Should().Be(1m, "убрана одна штука, а не вся строка");
+        recorder.Bodies.Should().BeEmpty("чек ещё будет оплачен");
     }
 
     [Fact]

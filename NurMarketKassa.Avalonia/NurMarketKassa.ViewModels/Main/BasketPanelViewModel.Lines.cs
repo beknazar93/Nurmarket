@@ -380,7 +380,7 @@ public sealed partial class BasketPanelViewModel
 
         if (NeedsRemovalReason(line))
         {
-            _ = DecreaseWithReasonAsync(line, next);
+            DecreaseWithReasonAsync(line, next).FireAndForget("чек: уменьшение количества с причиной");
             return;
         }
 
