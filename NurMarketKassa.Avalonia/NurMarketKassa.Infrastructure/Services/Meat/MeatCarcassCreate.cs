@@ -667,6 +667,15 @@ public static class MeatCarcassCreate
     {
         var root = field.Split('.')[0];
         var leaf = field.Contains('.') ? field[(field.LastIndexOf('.') + 1)..] : "";
+        // 2026-12-26 (живая проверка: в окне «parts[0].product — …»): сервер шлёт части с номером — «Часть туши №1» (номер = строка в списке частей)
+        var partNo = System.Text.RegularExpressions.Regex.Match(field, @"^parts(?:\[(\d+)\]|\.(\d+))");
+        if (partNo.Success && int.TryParse(partNo.Groups[1].Success ? partNo.Groups[1].Value : partNo.Groups[2].Value, out var idx))
+        {
+            var no = " №" + (idx + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return leaf == "qty"
+                ? Tr.T("Вес части туши", "Союш бөлүгүнүн салмагы", "Carcass part weight", "Karkas parçası ağırlığı", "Tusha qismi vazni") + no
+                : Tr.T("Часть туши", "Союштун бөлүгү", "Carcass part", "Karkas parçası", "Tusha qismi") + no;
+        }
         return root switch
         {
             "supplier" => Tr.T("Поставщик", "Жеткирүүчү", "Supplier", "Tedarikçi", "Yetkazib beruvchi"),

@@ -469,7 +469,8 @@ public sealed class CarcassCreateDialog : Window
     {
         if (_busy || _locked || _done)
             return;
-        var picker = new BundleItemPickerDialog(_catalog, _parts.Select(p => p.Id));
+        // 2026-12-26 (живая проверка: «parts[0].product — Нужен весовой товар (кг)»): часть туши — только весовой товар, штучные в выбор не попадают
+        var picker = new BundleItemPickerDialog(_catalog.Where(c => c.IsWeighted), _parts.Select(p => p.Id));
         if (await PosDialogHost.ShowModalAsync(picker, this).ConfigureAwait(true) != true)
             return;
         SetParts(picker.Result.Select(p => (p.Id, p.Title)));
@@ -1102,6 +1103,8 @@ public sealed class CarcassCreateDialog : Window
             _ok.Content = T("Готово", "Даяр", "Done", "Tamam", "Tayyor");
         else
             _ok.Content = _locked ? T("Повторить", "Кайталоо", "Retry", "Tekrar dene", "Qayta urinish") : T("Создать", "Түзүү", "Create", "Oluştur", "Yaratish");
+        // 2026-12-26 (живая проверка): экранный диктор читал «Создать» и на «Готово» — имя кнопки вслед за надписью
+        AutomationProperties.SetName(_ok, _ok.Content as string ?? "");
         BuildKinds();
         BuildTerm();
         RenderParts();

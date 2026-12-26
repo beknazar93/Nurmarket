@@ -37,4 +37,13 @@ public sealed class CarcassCreateRejectTests
         MeatCarcassCreate.Classify(ex).Message.Should().Be("Проверьте данные туши.");
         MeatCarcassCreate.RejectLogTail(ex).Should().Contain("detail: Проверьте данные туши.");
     }
+
+    [Fact]
+    public void Indexed_part_fields_name_the_part_by_its_row_number()
+    {
+        // 2026-12-26 (живая проверка): сервер прислал «parts[0].product» и «parts[1].qty» — в окне было сырое «parts[0].product»
+        var ex = new ApiException("Проверьте данные туши.", 400, Json("""{"detail":"Проверьте данные туши.","code":"validation_error","fields":{"parts[0].product":["Нужен весовой товар (кг)."],"parts[1].qty":["Обязательно."]}}"""));
+        MeatCarcassCreate.Classify(ex).Message.Should().Be("Сервер не создал тушу: Часть туши №1 — Нужен весовой товар (кг).; Вес части туши №2 — Обязательно.");
+        MeatCarcassCreate.FieldLabel("parts.2.qty").Should().Be("Вес части туши №3");
+    }
 }
