@@ -696,7 +696,7 @@ public static class MeatCarcassCreate
         var errors = FieldErrors(payload);
         if (errors.Count == 0)
             return "";
-        var lines = errors.Take(5).Select(e => e.Field.Length == 0 ? e.Message : FieldLabel(e.Field) + " — " + e.Message);
+        var lines = errors.Take(5).Select(f => f.Field.Length == 0 ? f.Message : FieldLabel(f.Field) + " — " + f.Message); // 2026-12-26: f — ошибка поля сервера (не исключение)
         return Tr.T("Сервер не создал тушу: ", "Сервер союшту түзгөн жок: ", "The server did not create the carcass: ", "Sunucu karkası oluşturmadı: ", "Server tushani yaratmadi: ")
             + string.Join("; ", lines);
     }
@@ -707,7 +707,7 @@ public static class MeatCarcassCreate
         if (ex is not ApiException { Payload: { } payload } api)
             return "";
         var code = ServerErrorCodes.Code(api);
-        var fields = FieldErrors(payload).Select(e => (e.Field.Length > 0 ? e.Field : "general") + ": " + e.Message);
+        var fields = FieldErrors(payload).Select(f => (f.Field.Length > 0 ? f.Field : "general") + ": " + f.Message);
         var tail = (code is { Length: > 0 } ? ", код " + code : "") + (FieldErrors(payload).Count > 0 ? ", поля: " + string.Join("; ", fields) : "");
         if (tail.Length == 0 && payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("detail", out var d) && d.ValueKind == JsonValueKind.String)
             tail = ", detail: " + d.GetString();

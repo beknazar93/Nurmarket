@@ -53,6 +53,10 @@ public sealed class CarcassCreateDialog : Window
     private decimal? _sum; // сумма закупки на экране (вписанная или посчитанная); null — посчитать нельзя
     private readonly StackPanel _partsList = new() { Spacing = 6 };
     private readonly List<(string Id, string Name)> _parts = new();
+    // 2026-12-26 (Т1, живая проверка: 400 {"fields":{"parts[0].qty":["Обязательно."]}}): без режима «общий вес» (carcasses_shared выкл.) сервер требует вес каждой части —
+    // у каждой выбранной части поле «кг» (ключ — id товара; поле переживает перерисовку списка).
+    private readonly Dictionary<string, TextBox> _partKg = new(StringComparer.OrdinalIgnoreCase);
+    private TextBlock _partsCaption = null!;
     private readonly IReadOnlyList<CatalogProductTileVm> _catalog;
     private readonly Button _pickParts;
     private readonly StackPanel _kinds = new() { Spacing = 6 };
@@ -186,12 +190,9 @@ public sealed class CarcassCreateDialog : Window
             Edited();
         };
 
-        // Части: любое число товаров, без веса — всё списывается с веса туши.
-        panel.Children.Add(CarcassUi.Caption(T("Части туши — товары каталога (количество не нужно: продажа списывается с веса туши)",
-            "Союштун бөлүктөрү — каталогдун товарлары (саны керек эмес: сатуу союштун салмагынан чегерилет)",
-            "Carcass parts — catalog products (no quantity needed: sales are taken from the carcass weight)",
-            "Karkas parçaları — katalog ürünleri (miktar gerekmez: satış karkas ağırlığından düşülür)",
-            "Tusha qismlari — katalog tovarlari (miqdor kerak emas: sotuv tusha vaznidan chiqariladi)")));
+        // Части: любое число товаров. «Общий вес» — без веса частей (всё списывается с веса туши); иначе — вес каждой части (подпись меняет RenderParts).
+        _partsCaption = CarcassUi.Caption(PartsCaptionText(SharedMode));
+        panel.Children.Add(_partsCaption);
         panel.Children.Add(_partsList);
         _pickParts = SectionCards.Secondary(T("＋ Выбрать товары", "＋ Товарларды тандоо", "＋ Choose products", "＋ Ürün seç", "＋ Tovarlarni tanlash"));
         _pickParts.MinHeight = 44;
@@ -369,7 +370,11 @@ public sealed class CarcassCreateDialog : Window
         _pay = r.PaymentType switch { "transfer" => Pay.Transfer, "prepayment" => Pay.Prepayment, "debt" => Pay.Debt, _ => Pay.Cash };
         _parts.Clear();
         foreach (var part in r.Parts)
+        {
             _parts.Add((part.ProductId, _catalog.FirstOrDefault(c => c.Id == part.ProductId)?.Title ?? part.ProductId));
+            if (part.Qty is { } sentKg)
+                PartKgBox(part.ProductId).Text = sentKg.ToString("0.###", CultureInfo.CurrentCulture); // 2026-12-26 (Т1): вес части прошлой попытки
+        }
         RenderParts();
         BuildKinds();
         Update();
@@ -424,6 +429,13 @@ public sealed class CarcassCreateDialog : Window
     /// <summary>Открыть окно над <paramref name="owner"/>. Вернёт ответ сервера (Created — туша создана), иначе null. Без связи, без модуля или без права окно не открывается — человеку говорится почему.</summary>
     public static async Task<MeatCarcassCreateOutcome?> OpenAsync(Window owner)
     {
+        // 2026-12-26 (живая проверка): окно «Мясного отдела» могло скрыться между нажатием и показом (владелец переключил раздел) — ShowDialog падал
+        // «Cannot show window with non-visible owner». Владелец не виден — окно не открываем, без исключения.
+        if (!owner.IsVisible)
+        {
+            PosLogger.Log("Туша: окно «Новая туша» не открыто — окно-владелец уже скрыто.", "WARNING");
+            return null;
+        }
         var title = T("Новая туша", "Жаңы союш", "New carcass", "Yeni karkas", "Yangi tusha");
         if (!CanCreate())
         {
@@ -442,8 +454,11 @@ public sealed class CarcassCreateDialog : Window
         dialog.Opened += async (_, _) =>
         {
             await Task.WhenAll(dialog._supplier.LoadAsync(), dialog.LoadCashboxesAsync()).ConfigureAwait(true);
+            dialog.RenderParts(); // 2026-12-26 (Т1): режим «общий вес» мог прочитаться в фоне за это время — подпись и поля «кг» по нему
             dialog._info.Kind.Focus();
         };
+        if (!owner.IsVisible) // 2026-12-26: проверки выше ждали ответа — владелец мог скрыться за это время
+            return null;
         await dialog.ShowDialog(owner).ConfigureAwait(true);
         return dialog.Outcome is { Ok: true } ? dialog.Outcome : null;
     }
@@ -470,9 +485,45 @@ public sealed class CarcassCreateDialog : Window
         Edited();
     }
 
+    /// <summary>2026-12-26 (Т1): «общий вес» у компании (carcasses_shared) — части без веса; иначе сервер требует вес каждой части.</summary>
+    private static bool SharedMode => SharedModeProbe?.Invoke() ?? ServerStock.CarcassesSharedKnownOn;
+
+    private static string PartsCaptionText(bool shared) => shared
+        ? T("Части туши — товары каталога (количество не нужно: продажа списывается с веса туши)",
+            "Союштун бөлүктөрү — каталогдун товарлары (саны керек эмес: сатуу союштун салмагынан чегерилет)",
+            "Carcass parts — catalog products (no quantity needed: sales are taken from the carcass weight)",
+            "Karkas parçaları — katalog ürünleri (miktar gerekmez: satış karkas ağırlığından düşülür)",
+            "Tusha qismlari — katalog tovarlari (miqdor kerak emas: sotuv tusha vaznidan chiqariladi)")
+        : T("Части туши — товары каталога и сколько кг каждой части в туше (вместе не больше веса туши)",
+            "Союштун бөлүктөрү — каталогдун товарлары жана ар бир бөлүк канча кг (баары союштун салмагынан ашпайт)",
+            "Carcass parts — catalog products and how many kg of each part (together no more than the carcass weight)",
+            "Karkas parçaları — katalog ürünleri ve her parçanın kaç kg olduğu (toplam karkas ağırlığını geçmez)",
+            "Tusha qismlari — katalog tovarlari va har bir qism necha kg (jami tusha vaznidan oshmaydi)");
+
+    private static string PartKgLabel() => T("Сколько кг этой части в туше", "Бул бөлүк союшта канча кг", "How many kg of this part in the carcass", "Bu parçadan karkasta kaç kg", "Bu qismdan tushada necha kg");
+
+    private TextBox PartKgBox(string productId)
+    {
+        if (!_partKg.TryGetValue(productId, out var box))
+        {
+            box = CarcassUi.Box(PartKgLabel(), "carcass-create-part-kg", 110);
+            box.TextChanged += (_, _) => Edited();
+            _partKg[productId] = box;
+        }
+        return box;
+    }
+
+    /// <summary>Только для проверок: вписать вес части и видно ли поле «кг».</summary>
+    public void TypePartKgForTests(string productId, string kg) => PartKgBox(productId).Text = kg;
+
+    public bool PartKgVisibleForTests(string productId) => _partKg.TryGetValue(productId, out var box) && box.Parent is not null && box.IsVisible;
+
     private void RenderParts()
     {
         _partsList.Children.Clear();
+        var shared = SharedMode;
+        if (_partsCaption is not null)
+            _partsCaption.Text = PartsCaptionText(shared);
         if (_parts.Count == 0)
         {
             var empty = new ThemedText("NurFontBody")
@@ -497,9 +548,19 @@ public sealed class CarcassCreateDialog : Window
             ToolTip.SetTip(remove, removeName);
             AutomationProperties.SetName(remove, removeName);
             remove.Click += (_, _) => SetParts(_parts.Where(p => p.Id != part.Id));
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto") };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto,8,Auto") };
             row.Children.Add(name);
-            Grid.SetColumn(remove, 2);
+            if (!shared)
+            {
+                var kg = PartKgBox(part.Id);
+                (kg.Parent as Panel)?.Children.Remove(kg);
+                kg.IsEnabled = !_busy && !_locked && !_done;
+                ToolTip.SetTip(kg, PartKgLabel() + ": " + part.Name);
+                AutomationProperties.SetName(kg, PartKgLabel() + ": " + part.Name);
+                Grid.SetColumn(kg, 2);
+                row.Children.Add(kg);
+            }
+            Grid.SetColumn(remove, 4);
             row.Children.Add(remove);
             _partsList.Children.Add(row);
         }
@@ -847,6 +908,31 @@ public sealed class CarcassCreateDialog : Window
                 "Karkasın en az bir parçasını (katalogdan ürün) seçin.", "Tushaning kamida bitta qismini (katalogdan tovar) tanlang.");
         }
 
+        // 2026-12-26 (Т1): без «общего веса» сервер требует вес каждой части (parts[i].qty) — проверяем до отправки, ошибка у поля.
+        var shared = SharedMode;
+        var partKgs = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        if (!shared)
+        {
+            foreach (var part in _parts)
+            {
+                var box = PartKgBox(part.Id);
+                var kg = CarcassUi.Parse(box.Text);
+                if (kg is null or <= 0)
+                {
+                    field = box;
+                    return T($"Укажите, сколько кг части «{part.Name}» в туше.", $"«{part.Name}» бөлүгү союшта канча кг экенин жазыңыз.", $"Enter how many kg of “{part.Name}” are in the carcass.",
+                        $"«{part.Name}» parçasından karkasta kaç kg olduğunu girin.", $"«{part.Name}» qismidan tushada necha kg ekanini kiriting.");
+                }
+                partKgs[part.Id] = kg.Value;
+            }
+            if (partKgs.Values.Sum() > weight.Value)
+            {
+                field = PartKgBox(_parts[^1].Id);
+                return T("Части вместе тяжелее туши — проверьте кг частей.", "Бөлүктөр чогуу союштан оор — бөлүктөрдүн кг текшериңиз.", "The parts together weigh more than the carcass — check the parts' kg.",
+                    "Parçalar toplamda karkastan ağır — parçaların kg'ını kontrol edin.", "Qismlar birgalikda tushadan og'ir — qismlarning kg ini tekshiring.");
+            }
+        }
+
         var total = enteredTotal ?? CarcassCalc.PurchaseTotal(weight.Value, price.Value); // 2026-12-22: вписанная сумма — как есть
         decimal paid = 0;
         if (_pay != Pay.Debt)
@@ -912,10 +998,9 @@ public sealed class CarcassCreateDialog : Window
         var title = kindLabel.Length > 0 ? kindLabel + " — " + info.Name : info.Name;
         // 2026-12-23 (выкатка сервера 24.12, туши «общий вес»): у компании включено carcasses_shared — туша уходит с mode=shared и видом kind (остаток ведёт туша, у товаров свой остаток 0).
         // Не включено / сервер старый — тело прежнее (вид только в названии).
-        var shared = SharedModeProbe?.Invoke() ?? ServerStock.CarcassesSharedKnownOn;
         // 2026-12-23 (аудит владельца №8, п. 1): kind уходит КОДОМ (bull/cow/…), а не подписью языка интерфейса — иначе фильтр ?kind= и отчёт по видам распадаются на 5 языков; у «Другое» — свой текст владельца.
         var kindCode = MeatCarcassCreate.KindCode(info.Kind, info.KindText);
-        request = new MeatCarcassCreateRequest(supplier.Id, title, weight.Value, price.Value, date, _parts.Select(p => new MeatCarcassCreatePart(p.Id)).ToList(),
+        request = new MeatCarcassCreateRequest(supplier.Id, title, weight.Value, price.Value, date, _parts.Select(p => new MeatCarcassCreatePart(p.Id, shared ? null : partKgs[p.Id])).ToList(), // 2026-12-26 (Т1): вес части — только без «общего веса»
             PaymentType, paid, _pay is Pay.Debt or Pay.Prepayment ? date.AddDays(_termDays) : null, cashboxId, shiftId, SupplierName: supplier.Name, Total: enteredTotal,
             Mode: shared ? ServerCarcasses.SharedMode : null, Kind: shared && kindCode.Length > 0 ? kindCode : null);
         return null;
