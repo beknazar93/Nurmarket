@@ -498,7 +498,9 @@ public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh, IO
         percent = Math.Clamp(double.IsNaN(percent) ? 0 : percent, 0, 100);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions($"{percent.ToString("0.####", CultureInfo.InvariantCulture)}*,{(100 - percent).ToString("0.####", CultureInfo.InvariantCulture)}*") };
         // 2026-11-05 (Д4-28): 1 % — не «точка»: заливка не короче 8 точек, пока процент больше нуля.
-        grid.Children.Add(new Border { Background = Brush.Parse(hex), CornerRadius = new CornerRadius(height / 2), MinWidth = percent > 0 ? 8 : 0, HorizontalAlignment = HorizontalAlignment.Left });
+        // 2026-12-26 (живая проверка): у пустой заливки с HorizontalAlignment.Left ширина = MinWidth 8 при любом проценте — «окупился на 100 %» с почти пустой полосой.
+        //   Заливка тянется на всю свою колонку (её ширина = процент); MinWidth 8 остаётся для малых процентов.
+        grid.Children.Add(new Border { Background = Brush.Parse(hex), CornerRadius = new CornerRadius(height / 2), MinWidth = percent > 0 ? 8 : 0, HorizontalAlignment = HorizontalAlignment.Stretch });
         var track = new Border { Height = height, CornerRadius = new CornerRadius(height / 2), ClipToBounds = true, Child = grid };
         Use(track, Border.BackgroundProperty, "BrushSurfaceSubtle");
         return track;
