@@ -16,6 +16,8 @@ public sealed class LabelEditorTariffTests : IDisposable
     private readonly CompanyDto? _previousCompany = CompanyInfoService.LastCompany;
     private readonly string? _previousAccount = UserPreferences.Instance.LastDataAccountKey;
     private readonly string? _previousPlan = UserPreferences.Instance.LastKnownPlanName;
+    private readonly string? _previousPlanCode = UserPreferences.Instance.LastKnownPlanCode; // 2026-12-26 (Б1): тариф прошлого входа — по компании
+    private readonly string? _previousPlanKey = UserPreferences.Instance.LastKnownPlanCompanyKey;
     private readonly bool _previousKey = UserPreferences.Instance.IsKeyUnlocked("labeleditor");
     private readonly string? _previousDesigns = UserPreferences.Instance.LabelDesignsJson;
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "nm-lbl-" + Guid.NewGuid().ToString("N")[..8]);
@@ -26,6 +28,10 @@ public sealed class LabelEditorTariffTests : IDisposable
         ServerAddons.DirOverride = _dir;
         ServerAddons.ResetMemory(); // «списка addons ещё нет»
         UserPreferences.Instance.LastDataAccountKey = AppPaths.CompanyKey(CompanyId);
+        // 2026-12-26 (Б1): тариф, сохранённый прошлым тестом этой же компании (RememberPlan пишет имя, код и ключ), не наследуется.
+        UserPreferences.Instance.LastKnownPlanName = null;
+        UserPreferences.Instance.LastKnownPlanCode = null;
+        UserPreferences.Instance.LastKnownPlanCompanyKey = null;
         UserPreferences.Instance.LabelEditorUnlocked = false; // только ключ; серверная часть берётся из списка
         UserPreferences.Instance.LabelDesignsJson = null; // своих сохранённых шаблонов нет
     }
@@ -80,8 +86,8 @@ public sealed class LabelEditorTariffTests : IDisposable
         TariffGate.LabelEditorAvailable.Should().BeFalse();
     }
 
+    // 2026-12-26 (аудит «Старта», Б4, коммит 210a3f6a): source "tariff" отсюда перенесён в тест ниже — на самом «Старте» «входит в тариф» дополнение kassa-* не открывает.
     [Theory]
-    [InlineData("tariff")]
     [InlineData("addon")]
     [InlineData("trial")]
     [InlineData("key")]
@@ -92,6 +98,19 @@ public sealed class LabelEditorTariffTests : IDisposable
         LoadAddons("{\"code\":\"kassa-labeleditor\",\"active\":true,\"source\":\"" + source + "\"}");
 
         TariffGate.LabelEditorAvailable.Should().BeTrue($"addon активен (source={source})");
+    }
+
+    // 2026-12-26 (Б4): на «Старте» дополнение, включённое сервером «тарифом» / «по умолчанию» / «по старым условиям», редактор не открывает (StartPlanPolicy.IgnoresAddonSource).
+    [Theory]
+    [InlineData("tariff")]
+    [InlineData("default")]
+    [InlineData("legacy")]
+    public void Start_with_addon_included_by_tariff_is_locked(string source)
+    {
+        SetPlan("Старт");
+        LoadAddons("{\"code\":\"kassa-labeleditor\",\"active\":true,\"source\":\"" + source + "\"}");
+
+        TariffGate.LabelEditorAvailable.Should().BeFalse($"на «Старте» source={source} — не покупка");
     }
 
     [Fact]
@@ -152,6 +171,8 @@ public sealed class LabelEditorTariffTests : IDisposable
         typeof(CompanyInfoService).GetProperty("LastCompany", BindingFlags.Public | BindingFlags.Static)!.SetValue(null, _previousCompany);
         UserPreferences.Instance.LastDataAccountKey = _previousAccount;
         UserPreferences.Instance.LastKnownPlanName = _previousPlan;
+        UserPreferences.Instance.LastKnownPlanCode = _previousPlanCode;
+        UserPreferences.Instance.LastKnownPlanCompanyKey = _previousPlanKey;
         UserPreferences.Instance.LabelEditorUnlocked = _previousKey;
         UserPreferences.Instance.LabelDesignsJson = _previousDesigns;
         try { Directory.Delete(_dir, true); } catch { }

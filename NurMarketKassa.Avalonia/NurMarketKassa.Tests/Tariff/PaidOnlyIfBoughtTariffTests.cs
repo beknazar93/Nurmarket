@@ -25,6 +25,8 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
     private readonly CompanyDto? _previousCompany = CompanyInfoService.LastCompany;
     private readonly string? _previousAccount = UserPreferences.Instance.LastDataAccountKey;
     private readonly string? _previousPlan = UserPreferences.Instance.LastKnownPlanName;
+    private readonly string? _previousPlanCode = UserPreferences.Instance.LastKnownPlanCode; // 2026-12-26 (Б1): тариф прошлого входа — по компании
+    private readonly string? _previousPlanKey = UserPreferences.Instance.LastKnownPlanCompanyKey;
     private readonly string? _previousSeen = UserPreferences.Instance.StandardPlanCompanyKey;
     private readonly string? _previousDesigns = UserPreferences.Instance.LabelDesignsJson;
     private readonly DateTime? _previousGrace = UserPreferences.Instance.ScalesGraceUntil;
@@ -46,6 +48,9 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
             Flag(key).SetValue(prefs, false);
         prefs.UnlockedPacks.Clear();
         prefs.StandardPlanCompanyKey = null;
+        prefs.LastKnownPlanName = null; // 2026-12-26 (Б1): тариф, сохранённый прошлым тестом, не наследуется
+        prefs.LastKnownPlanCode = null;
+        prefs.LastKnownPlanCompanyKey = null;
         prefs.LabelDesignsJson = null;
         prefs.ScalesGraceUntil = new DateTime(2020, 1, 1);
         TariffApi.SetCatalogForTests(null);
@@ -70,6 +75,16 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
         File.WriteAllText(Path.Combine(_dir, "server-addons.json"),
             "{\"v\":1,\"account\":\"" + AppPaths.CompanyKey(CompanyId) + "\",\"loadedAtUtc\":\"" + DateTime.UtcNow.ToString("o") + "\",\"items\":[" + items + "]}");
         ServerAddons.ReloadFromDiskForStand();
+    }
+
+    /// <summary>2026-12-26 (Б1): запуск без связи — компании и capabilities нет, тариф сохранён прошлым входом ЭТОЙ компании (имя, код и ключ, как пишет TariffGate.RememberPlan).</summary>
+    private static void OfflineWithSavedPlan(string name)
+    {
+        UserPreferences.Instance.LastKnownPlanName = name;
+        UserPreferences.Instance.LastKnownPlanCode = TariffGate.PlanCodeByName(name);
+        UserPreferences.Instance.LastKnownPlanCompanyKey = AppPaths.CompanyKey(CompanyId);
+        LastCompany.SetValue(null, null);
+        ServerCapabilities.SetPlanForTests(null);
     }
 
     private static void SetPlan(string code, string name, List<string>? features, bool showcase = false)
@@ -141,9 +156,7 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
     {
         // компания не загружена (запуск без связи), кэша признаков нет: известно только название тарифа.
         // 2026-12-19 (аудит тарифов): раньше здесь открывалось ВСЁ платное; теперь без кэша платное закрыто (продажа не блокируется — закрывается только платное).
-        UserPreferences.Instance.LastKnownPlanName = name;
-        LastCompany.SetValue(null, null);
-        ServerCapabilities.SetPlanForTests(null);
+        OfflineWithSavedPlan(name);
         UserPreferences.Instance.LastKnownFeatures = null;
         UserPreferences.Instance.LastKnownFeaturesCompanyKey = null;
         TariffGate.CurrentPlanCode.Should().Be(code);
@@ -172,9 +185,7 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
     [InlineData("mini", "Мини")]
     public void Offline_uses_the_saved_features_and_opens_only_what_was_bought(string code, string name)
     {
-        UserPreferences.Instance.LastKnownPlanName = name;
-        LastCompany.SetValue(null, null);
-        ServerCapabilities.SetPlanForTests(null);
+        OfflineWithSavedPlan(name);
         UserPreferences.Instance.LastKnownFeatures = new List<string> { "clients", "telegram_bot" };
         UserPreferences.Instance.LastKnownFeaturesCompanyKey = AppPaths.CompanyKey(CompanyId);
 
@@ -186,9 +197,7 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
     [Fact]
     public void Offline_ignores_features_saved_for_another_company()
     {
-        UserPreferences.Instance.LastKnownPlanName = "Своё";
-        LastCompany.SetValue(null, null);
-        ServerCapabilities.SetPlanForTests(null);
+        OfflineWithSavedPlan("Своё"); // тариф сохранён для этой компании, а признаки — для другой
         UserPreferences.Instance.LastKnownFeatures = new List<string> { "clients", "salary" };
         UserPreferences.Instance.LastKnownFeaturesCompanyKey = AppPaths.CompanyKey("other-company");
 
@@ -252,6 +261,8 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
         prefs.LastKnownFeatures = _previousKnownFeatures;
         prefs.LastKnownFeaturesCompanyKey = _previousKnownFeaturesKey;
         prefs.LastKnownPlanName = _previousPlan;
+        prefs.LastKnownPlanCode = _previousPlanCode;
+        prefs.LastKnownPlanCompanyKey = _previousPlanKey;
         prefs.StandardPlanCompanyKey = _previousSeen;
         prefs.LabelDesignsJson = _previousDesigns;
         prefs.ScalesGraceUntil = _previousGrace;

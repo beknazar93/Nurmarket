@@ -20,6 +20,8 @@ public sealed class ScalesTariffTests : IDisposable
     private readonly CompanyDto? _previousCompany = CompanyInfoService.LastCompany;
     private readonly string? _previousAccount = UserPreferences.Instance.LastDataAccountKey;
     private readonly string? _previousPlan = UserPreferences.Instance.LastKnownPlanName;
+    private readonly string? _previousPlanCode = UserPreferences.Instance.LastKnownPlanCode; // 2026-12-26 (Б1): тариф прошлого входа — по компании
+    private readonly string? _previousPlanKey = UserPreferences.Instance.LastKnownPlanCompanyKey;
     private readonly bool _previousKey = UserPreferences.Instance.IsKeyUnlocked("scales");
     private readonly DateTime? _previousGrace = UserPreferences.Instance.ScalesGraceUntil;
     private readonly TariffCatalog? _previousCatalog = TariffApi.CachedCatalog;
@@ -31,6 +33,10 @@ public sealed class ScalesTariffTests : IDisposable
         ServerAddons.DirOverride = _dir;
         ServerAddons.ResetMemory(); // «списка addons ещё нет»
         UserPreferences.Instance.LastDataAccountKey = AppPaths.CompanyKey(CompanyId);
+        // 2026-12-26 (Б1): тариф, сохранённый прошлым тестом этой же компании (RememberPlan пишет имя, код и ключ), не наследуется.
+        UserPreferences.Instance.LastKnownPlanName = null;
+        UserPreferences.Instance.LastKnownPlanCode = null;
+        UserPreferences.Instance.LastKnownPlanCompanyKey = null;
         UserPreferences.Instance.ScalesUnlocked = false; // только ключ; серверная часть берётся из списка
         UserPreferences.Instance.ScalesGraceUntil = null;
         TariffGate.TodayOverride = () => Today;
@@ -426,6 +432,8 @@ public sealed class ScalesTariffTests : IDisposable
         typeof(CompanyInfoService).GetProperty("LastCompany", BindingFlags.Public | BindingFlags.Static)!.SetValue(null, _previousCompany);
         UserPreferences.Instance.LastDataAccountKey = _previousAccount;
         UserPreferences.Instance.LastKnownPlanName = _previousPlan;
+        UserPreferences.Instance.LastKnownPlanCode = _previousPlanCode;
+        UserPreferences.Instance.LastKnownPlanCompanyKey = _previousPlanKey;
         UserPreferences.Instance.ScalesUnlocked = _previousKey;
         UserPreferences.Instance.ScalesGraceUntil = _previousGrace;
         try { Directory.Delete(_dir, true); } catch { }

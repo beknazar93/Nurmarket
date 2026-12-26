@@ -17,7 +17,12 @@ public sealed class KassaSectionsPlanTests : IDisposable
     private static readonly PropertyInfo LastCompany = typeof(CompanyInfoService).GetProperty("LastCompany", BindingFlags.Public | BindingFlags.Static)!;
 
     private readonly CompanyDto? _previousCompany = CompanyInfoService.LastCompany;
+    private const string CompanyId = "c-sections";
     private readonly string? _previousPlan = UserPreferences.Instance.LastKnownPlanName;
+    // 2026-12-26 (Б1): сохранённый тариф теперь по компании — код, ключ компании тарифа и ключ данных ПК тоже возвращаем (иначе тесты наследуют чужое состояние).
+    private readonly string? _previousPlanCode = UserPreferences.Instance.LastKnownPlanCode;
+    private readonly string? _previousPlanKey = UserPreferences.Instance.LastKnownPlanCompanyKey;
+    private readonly string? _previousAccount = UserPreferences.Instance.LastDataAccountKey;
     private readonly List<string> _previousPacks = UserPreferences.Instance.UnlockedPacks.ToList();
     private readonly TariffCatalog? _previousCatalog = TariffApi.CachedCatalog;
     private readonly Func<JsonElement>? _previousUser = EmployeeAccessGate.CurrentUserProvider;
@@ -26,6 +31,11 @@ public sealed class KassaSectionsPlanTests : IDisposable
     {
         UserPreferences.Instance.UnlockedPacks.Clear();
         TariffApi.SetCatalogForTests(null);
+        // 2026-12-26 (Б1): на ПК лежат данные этой компании; тариф прошлого входа пока не сохранён.
+        UserPreferences.Instance.LastDataAccountKey = AppPaths.CompanyKey(CompanyId);
+        UserPreferences.Instance.LastKnownPlanName = null;
+        UserPreferences.Instance.LastKnownPlanCode = null;
+        UserPreferences.Instance.LastKnownPlanCompanyKey = null;
         User("owner");
     }
 
@@ -35,10 +45,13 @@ public sealed class KassaSectionsPlanTests : IDisposable
         EmployeeAccessGate.CurrentUserProvider = () => payload;
     }
 
-    /// <summary>Без связи: компания и план не загружены, известно только сохранённое название тарифа.</summary>
+    /// <summary>Без связи: компания и план не загружены, известен только тариф, сохранённый при прошлом входе ЭТОЙ компании.</summary>
     private static void Offline(string name)
     {
+        // 2026-12-26 (Б1): как пишет TariffGate.RememberPlan — имя, код и ключ компании; без ключа этой компании сохранённый тариф не действует.
         UserPreferences.Instance.LastKnownPlanName = name;
+        UserPreferences.Instance.LastKnownPlanCode = TariffGate.PlanCodeByName(name);
+        UserPreferences.Instance.LastKnownPlanCompanyKey = AppPaths.CompanyKey(CompanyId);
         LastCompany.SetValue(null, null);
         ServerCapabilities.SetPlanForTests(null);
     }
@@ -46,7 +59,7 @@ public sealed class KassaSectionsPlanTests : IDisposable
     private static void Online(string code, string name, List<string> features, bool showcase = false)
     {
         UserPreferences.Instance.LastKnownPlanName = name;
-        LastCompany.SetValue(null, new CompanyDto { Id = "c-sections", SubscriptionPlanName = name, Features = features, CanViewShowcase = showcase });
+        LastCompany.SetValue(null, new CompanyDto { Id = CompanyId, SubscriptionPlanName = name, Features = features, CanViewShowcase = showcase });
         ServerCapabilities.SetPlanForTests(new PlanInfo(code, name, new Dictionary<string, string>(), new Dictionary<string, string>(), null,
             new PlanLimits(null, null, null), null, null));
     }
@@ -189,6 +202,9 @@ public sealed class KassaSectionsPlanTests : IDisposable
         TariffApi.SetCatalogForTests(_previousCatalog);
         LastCompany.SetValue(null, _previousCompany);
         UserPreferences.Instance.LastKnownPlanName = _previousPlan;
+        UserPreferences.Instance.LastKnownPlanCode = _previousPlanCode;
+        UserPreferences.Instance.LastKnownPlanCompanyKey = _previousPlanKey;
+        UserPreferences.Instance.LastDataAccountKey = _previousAccount;
         UserPreferences.Instance.UnlockedPacks.Clear();
         UserPreferences.Instance.UnlockedPacks.AddRange(_previousPacks);
     }
