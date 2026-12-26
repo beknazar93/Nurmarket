@@ -176,6 +176,7 @@ public partial class MainWindow
         SaleDoneBar.Dismiss();
         ServerOutageMonitor.Recovered -= OnServerRecovered;
         ShiftQueueGate.ClosedByServer -= OnQueueShiftClosedByServer; // 2026-12-17
+        ShiftCashFlowSync.RefusalNotice -= OnCashFlowRefused; // 2026-12-26
         _shiftWatchTimer?.Stop(); // 2026-10-22 (П1)
         StopWorkTimeWatch(); // 2026-11-08: слежение за рабочим временем и бездействием
         StopMidnightShiftWatch(); // 2026-11-28

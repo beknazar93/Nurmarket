@@ -89,10 +89,15 @@ public sealed class CashOperationsOutboxSource : IOutboxSource
             PosLogger.Log($"Неотправленное: внесения/изъятия не прочитаны ({ex.Message}).", "WARNING");
             return Array.Empty<OutboxItem>();
         }
+        // 2026-12-26 (логи сервера, п. 2): отказ сервера (403 «нет права «Менять: кассы»», shift_closed) — красным и с причиной, чтобы кассир и владелец видели, что операция не записана.
+        IReadOnlyDictionary<string, ShiftCashOperationsStore.RefusalState> refusals;
+        try { refusals = ShiftCashOperationsStore.RefusalStates(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { refusals = new Dictionary<string, ShiftCashOperationsStore.RefusalState>(); }
         return ops.Select(o =>
         {
             var withdrawal = NurMarketKassa.Models.CashOperationModel.ResolveKind(o.Type) == NurMarketKassa.Models.CashOperationKind.Withdrawal;
             var offlineShift = (o.ShiftId ?? "").StartsWith("offline-", StringComparison.OrdinalIgnoreCase);
+            var refusalReason = refusals.TryGetValue(o.Id, out var refused) ? CashFlowRefusalPolicy.ReasonText(refused.Code) : null;
             return new OutboxItem
             {
                 Source = SourceName,
@@ -103,8 +108,9 @@ public sealed class CashOperationsOutboxSource : IOutboxSource
                 Subtitle = StaffNames.Show(o.UserId), // 2026-12-05: имя вместо служебного номера (Owner — по-прежнему номер)
                 Amount = o.Amount,
                 CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(o.At, DateTimeKind.Local)),
-                Status = OutboxStatus.Waiting,
-                Reason = offlineShift
+                Status = refusalReason is null ? OutboxStatus.Waiting : OutboxStatus.Error,
+                Reason = refusalReason is not null ? refusalReason
+                    : offlineShift
                     ? Tr.T("Смена открыта без связи — операция уйдёт, когда смена появится на сервере.", "Смена байланышсыз ачылган — операция смена серверде пайда болгондо кетет.",
                         "The shift was opened offline — the operation goes once the shift appears on the server.", "Vardiya bağlantısız açıldı — işlem vardiya sunucuda görününce gider.", "Smena aloqasiz ochilgan — operatsiya smena serverda paydo bo'lganda ketadi.")
                     : null,
@@ -119,7 +125,7 @@ public sealed class CashOperationsOutboxSource : IOutboxSource
         var op = ShiftCashOperationsStore.PendingAll().FirstOrDefault(o => string.Equals(o.Id, id, StringComparison.OrdinalIgnoreCase));
         if (op.Id is null || string.IsNullOrWhiteSpace(op.ShiftId))
             return;
-        await ShiftCashFlowSync.PushPendingAsync(op.ShiftId, null, ct).ConfigureAwait(false);
+        await ShiftCashFlowSync.PushPendingAsync(op.ShiftId, null, ct, manual: true).ConfigureAwait(false); // 2026-12-26: ручная отправка паузу после отказа не ждёт
     }
 
     public bool Retry(string id) => false;

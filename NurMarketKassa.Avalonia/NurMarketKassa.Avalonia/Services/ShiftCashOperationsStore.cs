@@ -275,9 +275,56 @@ public static class ShiftCashOperationsStore
                 return;
             entry.ServerFlowId = serverFlowId;
             entry.ServerSourceKind = serverSourceKind;
+            entry.RefusalCode = null; // 2026-12-26: записано — отметка об отказе больше не нужна
             SaveStored(list);
         }
         PosDataEvents.RaiseSalesChanged();
+    }
+
+    /// <summary>2026-12-26 (логи сервера, п. 2): отметка отказа сервера по операции (код <see cref="CashFlowRefusalPolicy"/>, когда, сколько раз подряд, для кого).</summary>
+    public sealed record RefusalState(string? Code, int Attempts, DateTime? RefusedAtUtc, string? UserId, string? ServerText);
+
+    /// <summary>2026-12-26: отметки отказов неотправленных операций (id → состояние); операций без отметки в словаре нет.</summary>
+    public static IReadOnlyDictionary<string, RefusalState> RefusalStates() =>
+        LoadStored()
+            .Where(x => !string.IsNullOrEmpty(x.Id) && string.IsNullOrEmpty(x.ServerFlowId) && !string.IsNullOrEmpty(x.RefusalCode))
+            .GroupBy(x => x.Id!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => { var x = g.First(); return new RefusalState(x.RefusalCode, x.RefusalAttempts, x.RefusedAtUtc, x.RefusedForUser, x.RefusalText); },
+                StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>2026-12-26 (логи сервера: 403 на construction/cashflows/ раз в минуту с 12.12): сервер отказал — операцию НЕ удаляем, ставим отметку отказа (код, время,
+    /// счётчик подряд, сотрудник). Возвращает id операций, у которых отметка новая (раньше не было или был другой код) — о них кассиру говорим один раз.</summary>
+    public static IReadOnlyList<string> MarkRefused(IEnumerable<string> ids, string code, string? userId, string? serverText)
+    {
+        var wanted = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+        var fresh = new List<string>();
+        if (wanted.Count == 0)
+            return fresh;
+        lock (FileLock)
+        {
+            List<StoredCashOperation> list;
+            try { list = LoadStored(forWrite: true); }
+            catch (IOException) { return fresh; } // файл занят — отметим при следующей попытке
+            catch (UnauthorizedAccessException) { return fresh; }
+            foreach (var x in list)
+            {
+                if (string.IsNullOrEmpty(x.Id) || !wanted.Contains(x.Id) || !string.IsNullOrEmpty(x.ServerFlowId))
+                    continue;
+                if (!string.Equals(x.RefusalCode, code, StringComparison.Ordinal))
+                {
+                    fresh.Add(x.Id);
+                    x.RefusalAttempts = 0;
+                }
+                x.RefusalCode = code;
+                x.RefusalAttempts++;
+                x.RefusedAtUtc = DateTime.UtcNow;
+                x.RefusedForUser = userId;
+                x.RefusalText = serverText is { Length: > 300 } ? serverText[..300] : serverText;
+            }
+            SaveStored(list);
+        }
+        PosDataEvents.RaiseSalesChanged();
+        return fresh;
     }
 
     /// <summary>Внесения и изъятия по смене ОТДЕЛЬНО. NetForShift даёт только их разность, а в
@@ -407,5 +454,17 @@ public static class ShiftCashOperationsStore
         public string? ArticleKey { get; set; }
         public string? ArticleRu { get; set; }
         public string? ArticleComment { get; set; }
+        /// <summary>2026-12-26 (логи сервера, п. 2): отказ сервера — код (forbidden / shift_closed / rejected, см. CashFlowRefusalPolicy), сколько раз подряд,
+        /// когда последний раз (UTC), кто был в кассе и текст сервера. Пусто — отказа не было. Операция при отказе не удаляется.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? RefusalCode { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int RefusalAttempts { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public DateTime? RefusedAtUtc { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? RefusedForUser { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? RefusalText { get; set; }
     }
 }

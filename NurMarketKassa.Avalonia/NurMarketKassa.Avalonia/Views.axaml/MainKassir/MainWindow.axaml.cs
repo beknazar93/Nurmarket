@@ -190,6 +190,9 @@ public partial class MainWindow : Window
         // 2026-12-17 («Нур маркет»: сервер всю ночь и день отказывал фоновой отправке «смена закрыта», кассир не знал): отказ из очереди чеков тоже помечает смену закрытой и просит открыть её.
         ShiftQueueGate.ClosedByServer -= OnQueueShiftClosedByServer;
         ShiftQueueGate.ClosedByServer += OnQueueShiftClosedByServer;
+        // 2026-12-26 (логи сервера, п. 2): сервер отказал внесению/изъятию (403 «нет права «Менять: кассы»», shift_closed) — кассир видит, что операция не записана.
+        ShiftCashFlowSync.RefusalNotice -= OnCashFlowRefused;
+        ShiftCashFlowSync.RefusalNotice += OnCashFlowRefused;
         _viewModel.Basket.EnsureShiftBeforePayment = EnsureShiftBeforePaymentAsync;
         // 2026-12-26 (аудит кассы, п.4 и п.8): запреты «по часам» и «18+» — ещё раз перед оплатой; после оплаты подтверждения этого чека забываются.
         _viewModel.Basket.ConfirmRestrictionsBeforePayment = ConfirmSaleRestrictionsBeforePaymentAsync;
