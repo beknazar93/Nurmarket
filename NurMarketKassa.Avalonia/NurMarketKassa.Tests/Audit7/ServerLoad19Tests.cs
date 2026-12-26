@@ -116,12 +116,26 @@ public sealed class ServerLoad19StockTests : IDisposable
         {
             var now = start + cycle * 150_000L;
             if (!StockSyncService.DeferCardReread(id, now, out var due))
+            {
                 asked++;
+                StockSyncService.MarkCardReread(id, now); // 2026-12-26: сервер ответил — отметка ставится после успешного запроса
+            }
             else
                 due.Should().BeGreaterThan(now, "отложенное перечитывание остаётся в очереди со сроком позже");
         }
         asked.Should().Be(5, "раньше — 10 запросов products/{id}/ за 25 минут, теперь не чаще раза в 5 минут");
         StockSyncService.DeferCardReread(Guid.NewGuid().ToString(), start, out _).Should().BeFalse("другой товар — своя отметка");
+    }
+
+    // 2026-12-26 (аудит кассы): запрос не удался (отметки нет) — следующий круг спрашивает снова, а не ждёт 5 минут.
+    [Fact]
+    public void CardReread_FailedRequest_DoesNotDefer()
+    {
+        var id = Guid.NewGuid().ToString();
+        StockSyncService.DeferCardReread(id, 2_000_000L, out _).Should().BeFalse();
+        StockSyncService.DeferCardReread(id, 2_000_000L + 150_000L, out _).Should().BeFalse("прошлый запрос не дошёл — отметки «спросили» нет");
+        StockSyncService.MarkCardReread(id, 2_000_000L + 150_000L);
+        StockSyncService.DeferCardReread(id, 2_000_000L + 300_000L, out _).Should().BeTrue("после ответа сервера — не чаще раза в 5 минут");
     }
 }
 
