@@ -104,12 +104,23 @@ public partial class LogsAndErrorsWindow : Window, IOwnerSection
     // заменяем их понятными словами; сам журнал на диске не меняется.
     private static readonly Regex TechnicalNameRegex = new(@"\b(TaskCanceledException|OperationCanceledException|HttpRequestException|ApiException)\b", RegexOptions.Compiled);
 
-    private static string PlainWords(string text) => TechnicalNameRegex.Replace(text, m => m.Value switch
+    // 2026-12-26 (живая проверка кассы, К3): журнал пишет дроби с точкой («9.4 с», «масштаб 1.25») — в окне показываем
+    // разделитель языка (ru/ky/tr/uz — запятая). Только число перед единицей или после «масштаб»: даты и версии не трогаем.
+    private static readonly Regex UnitDecimalRegex = new(
+        @"(?<![\d.])(\d+)\.(\d+)(?=\s?(?:с|мс|сек|ГБ|МБ|КБ|кг|%)(?![\p{L}\d]))|(?<=масштаб\s)(\d+)\.(\d+)(?![\d.])", RegexOptions.Compiled);
+
+    /// <summary>2026-12-26 (К3): дробь с точкой из журнала → разделитель языка интерфейса (чистое правило — тесты).</summary>
+    public static string LocalDecimals(string text) => UnitDecimalRegex.Replace(text, m =>
+        m.Groups[1].Success
+            ? m.Groups[1].Value + BarcodePrintCatalog.LabelDecimalSeparator + m.Groups[2].Value
+            : m.Groups[3].Value + BarcodePrintCatalog.LabelDecimalSeparator + m.Groups[4].Value);
+
+    private static string PlainWords(string text) => LocalDecimals(TechnicalNameRegex.Replace(text, m => m.Value switch
     {
         "HttpRequestException" => Tr.T("нет связи с сервером", "сервер менен байланыш жок", "no connection to the server", "sunucuyla bağlantı yok", "server bilan aloqa yo'q"),
         "ApiException" => Tr.T("сервер NurCRM вернул ошибку", "NurCRM сервери ката кайтарды", "the NurCRM server returned an error", "NurCRM sunucusu hata döndürdü", "NurCRM serveri xato qaytardi"),
         _ => Tr.T("сервер не ответил вовремя", "сервер убагында жооп берген жок", "the server did not respond in time", "sunucu zamanında yanıt vermedi", "server o'z vaqtida javob bermadi"),
-    });
+    }));
 
     private static string TranslateMessage(string message)
     {
@@ -259,7 +270,7 @@ public partial class LogsAndErrorsWindow : Window, IOwnerSection
     {
         TitleText.IsVisible = false;
         CloseButton.IsVisible = false;
-        OpenFolderButton.Margin = new Avalonia.Thickness(0);
+        // 2026-12-26 (живая проверка): здесь был отступ 0 — «Открыть папку с логами» стояла вплотную к «Отправить в поддержку» (кнопка давно не последняя). Отступ 10 из разметки оставляем.
 
         RootGrid.Children.Remove(SubtitleText);
         Grid.SetRow(SubtitleText, 0);

@@ -15,9 +15,15 @@
         <Style Selector="DataGrid.ModernGrid">
             <Setter Property="Background" Value="Transparent" /><!-- 2026-12-24 (аудит №10): то же #00FFFFFF, без hex в разметке -->
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="RowHeight" Value="44" />
+            <!-- 2026-12-26 (живая проверка кассы, К3): высота строки была жёстко 44 — примечание переносилось, а вторая строка
+                 обрезалась без «…». Теперь строка растёт под текст (до 3 строк, дальше «…»), но не ниже 44. -->
+            <Setter Property="RowHeight" Value="NaN" />
             <Setter Property="GridLinesVisibility" Value="None" />
             <Setter Property="VerticalAlignment" Value="Stretch"/>
+        </Style>
+
+        <Style Selector="DataGrid.ModernGrid DataGridRow">
+            <Setter Property="MinHeight" Value="44" />
         </Style>
 
         <Style Selector="Border.StatusBadge">
