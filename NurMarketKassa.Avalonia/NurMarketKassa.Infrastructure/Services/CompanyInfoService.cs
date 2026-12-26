@@ -19,6 +19,16 @@ public static class CompanyInfoService
     /// на сервер каждый раз, когда кассир открывает этот экран.</summary>
     public static CompanyDto? LastCompany { get; private set; }
 
+    /// <summary>2026-12-26 (живая проверка: в «Рассылке» и образце купона «Бул «Market» дүкөнү» вместо NBS): название магазина для текстов клиентам —
+    /// название компании в NurCRM, а если его ещё нет — название из настроек чека (как реквизиты в документах клиентам, ClientDocsStore).</summary>
+    public static string ShopDisplayName()
+    {
+        var company = LastCompany?.Name;
+        if (!string.IsNullOrWhiteSpace(company))
+            return company.Trim();
+        return (UserPreferences.Instance.StoreName ?? "").Trim();
+    }
+
     /// <summary>2026-11-03 (С-03): когда <see cref="LastCompany"/> получена с сервера (UTC). Свежую (&lt; 60 с) вторую загрузку на запуске не повторяем.</summary>
     public static DateTime LastLoadedAtUtc { get; private set; }
 
