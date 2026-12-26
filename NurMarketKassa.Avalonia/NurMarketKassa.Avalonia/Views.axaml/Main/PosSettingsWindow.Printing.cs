@@ -176,8 +176,12 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 $"Fiş yazıcısı: {receiptName} — {receiptKind}. Aşağıdaki «Donanım ve bağlantı» bölümünden değiştirilir («Ödemeden sonra fişi yazdır» açıkken görünür).",
                 $"Chek printeri: {receiptName} — {receiptKind}. Pastda, «Uskuna va ulanish» blokida o'zgartiriladi («To'lovdan keyin chekni chop etish» yoqilganda ko'rinadi).");
             // 2026-12-04 (проверка сфер, п. 5): рядом с «Принтер чеков ещё не настроен» не пишем «Принтер чеков: LPT1», будто он есть.
-            if (NurMarketKassa.Services.PrinterSetup.PrinterSetupApply.ReceiptLooksUnconfigured(ReceiptLptBox.Text,
-                    p => !OperatingSystem.IsWindows() || PrinterPortService.LptDeviceExists(p)))
+            // 2026-12-26 (живая проверка «Настройки → Печать»): в карточке ЭТИКЕТОК строка «Принтер чеков не настроен: записан порт LPT1…»
+            // путала (про чеки, да ещё и про скрытый блок). Верхняя карточка уже пишет «Принтер чеков ещё не настроен» — здесь прячем.
+            var receiptUnconfigured = NurMarketKassa.Services.PrinterSetup.PrinterSetupApply.ReceiptLooksUnconfigured(ReceiptLptBox.Text,
+                p => !OperatingSystem.IsWindows() || PrinterPortService.LptDeviceExists(p));
+            _printView.ReceiptPrinterSummaryText.IsVisible = !receiptUnconfigured;
+            if (receiptUnconfigured)
                 _printView.ReceiptPrinterSummaryText.Text = Tr.T(
                     $"Принтер чеков не настроен: записан порт {receiptPath}, на этом компьютере принтера на нём нет. Порт меняется ниже, в блоке «Оборудование и подключение» (он виден, когда включено «Печатать чек после оплаты»).",
                     $"Чек принтери жөндөлгөн эмес: {receiptPath} порту жазылган, бул компьютерде анда принтер жок. Порт төмөндө, «Жабдуулар жана туташуу» блогунда өзгөртүлөт (ал «Төлөмдөн кийин чекти басып чыгаруу» күйгүзүлгөндө көрүнөт).",

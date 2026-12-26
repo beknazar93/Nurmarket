@@ -625,6 +625,16 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 var months = await FetchServerMonthTotalsAsync(today, cts.Token).ConfigureAwait(true);
                 if (!cts.IsCancellationRequested && months != null)
                     _seasonalityView.ShowServerMonths(months, today, report.FirstSale);
+                // 2026-12-26 (живая проверка владельца: «не работает сезонность»): товары — тоже с сервера (все продажи магазина по месяцам),
+                // а не только история этого компьютера: у программы владельца своих продаж нет, таблица была пуста. Сервер не ответил — остаётся история кассы.
+                var monthProducts = await FetchServerMonthProductsAsync(today, cts.Token).ConfigureAwait(true);
+                if (!cts.IsCancellationRequested && monthProducts != null)
+                {
+                    var serverReport = AnalyticsReportData.BuildSeasonalityFromServer(monthProducts);
+                    _seasonalityView.Show(serverReport);
+                    if (months != null)
+                        _seasonalityView.ShowServerMonths(months, today, null, productsFromServer: true);
+                }
             }
             catch (OperationCanceledException)
             {

@@ -67,6 +67,11 @@ public sealed class OwnerUx2ColumnsPeriodsUiTests
             var panel = (StackPanel)((ScrollViewer)flyout.Content!).Content!;
             var boxes = panel.Children.OfType<CheckBox>().ToList();
             boxes.Should().HaveCountGreaterThanOrEqualTo(3, "код, цена, остаток (+ себестоимость по правам)");
+            // 2026-12-26 (живая проверка владельца): надписи галочек — названия колонок на языке программы, не ключи (CodeDisplay, PriceValue…)
+            foreach (var b in boxes)
+                (b.Content?.ToString() ?? "").Should().NotBe(b.Tag?.ToString(), tag + " надпись галочки не должна быть ключом колонки");
+            foreach (var b in boxes) // 2026-12-26: галочка = колонка видна на самом деле (в узкой таблице «Код» спрятан — галочка снята)
+                b.IsChecked.Should().Be(grid.Columns.Single(c => Equals(c.SortMemberPath, b.Tag)).IsVisible, tag + " галочка " + b.Tag);
             var box = boxes.Single(b => Equals(b.Tag, "PriceValue"));
             box.IsChecked = false;
             UiShot.Settle(6);
@@ -79,11 +84,21 @@ public sealed class OwnerUx2ColumnsPeriodsUiTests
             panel.Children.OfType<Button>().Single(b => b is not CheckBox).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             UiShot.Settle(6);
             price.IsVisible.Should().BeTrue("«Показать все» возвращает колонку");
+            // 2026-12-26 (владелец: «Показать все не работает»): узкая таблица прятала «Код» сама — теперь «все» значит все, и галочка это показывает
+            var code = grid.Columns.Single(c => c.SortMemberPath == "CodeDisplay");
+            code.IsVisible.Should().BeTrue(tag + " «Показать все» показывает и «Код», который окно прятало в узкой таблице");
+            boxes.Single(b => Equals(b.Tag, "CodeDisplay")).IsChecked.Should().BeTrue(tag);
+            flyout.Hide();
+            flyout.ShowAt(button);
+            UiShot.Settle(6);
+            boxes = panel.Children.OfType<CheckBox>().ToList();
+            boxes.Should().OnlyContain(b => b.IsChecked == true, tag + " после «Показать все» все галочки стоят и совпадают с таблицей");
             flyout.Hide();
         }
         finally
         {
             OwnerColumnPrefs.Reset(WarehouseWindow.ProductsColumnsKey);
+            OwnerColumnPrefs.Reset(WarehouseWindow.ProductsColumnsKey + "!shown"); // 2026-12-26: явный выбор «показать» не переносится в следующий случай
             wh.Close();
             UiShot.Pump();
         }

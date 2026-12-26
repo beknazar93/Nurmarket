@@ -24,7 +24,9 @@ public partial class WarehouseWindow
                 "Ürün listesinin sütunlarını seç", "Mahsulotlar ro'yxati ustunlarini tanlash"),
             () => ProductsColumnsKey,
             HideableProductColumns,
-            ApplyProductColumns);
+            ApplyProductColumns,
+            // 2026-12-26: галочка = колонка видна на самом деле (узкая таблица прячет «Код» сама — галочка больше не врёт)
+            key => ProductsGrid.Columns.FirstOrDefault(c => c.SortMemberPath == key)?.IsVisible ?? true);
         button.Margin = new Thickness(0, 0, 0, 6);
         button.IsVisible = ViewTilesRadio.IsChecked != true;
         ViewListRadio.IsCheckedChanged += (_, _) => button.IsVisible = ViewTilesRadio.IsChecked != true;
@@ -43,9 +45,13 @@ public partial class WarehouseWindow
                 continue;
             if (key == "PurchasePrice" && !RevisionShowPurchase)
                 continue;
+            if (key == "Quantity" && RevisionStockHidden)
+                continue; // 2026-12-26: слепая ревизия прячет остаток правилом — галочка его всё равно не покажет
             var title = column.Header switch
             {
-                TextBlock t => t.Text ?? key,
+                // 2026-12-26: заголовки с сортировкой — «надпись + стрелка» в Inlines, Text пуст; раньше меню показывало ключ (CodeDisplay, PriceValue…) по-английски
+                TextBlock t when !string.IsNullOrWhiteSpace(t.Text) => t.Text!,
+                TextBlock t when t.Inlines?.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) is { } run => run.Trim(),
                 string s => s,
                 _ => key,
             };
@@ -63,7 +69,7 @@ public partial class WarehouseWindow
                 continue;
             var visible = !OwnerColumnsMenu.IsHidden(ProductsColumnsKey, column);
             if (key == "CodeDisplay")
-                visible &= !compact;
+                visible &= !compact || OwnerColumnPrefs.IsForcedShown(ProductsColumnsKey, key); // 2026-12-26: явно включённый «Код» виден и в узкой (появится прокрутка вбок)
             else if (key == "Quantity")
                 visible &= !RevisionStockHidden;
             else if (key == "PurchasePrice")

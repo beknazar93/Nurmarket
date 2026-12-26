@@ -162,6 +162,46 @@ namespace NurMarketKassa.AvaloniaHost.Views
             return any ? result : null;
         }
 
+        /// <summary>2026-12-26 (живая проверка владельца: «не работает сезонность»): товары за каждый из 12 последних месяцев с сервера
+        /// (вкладка «Товары» сайта — все проданные товары месяца). null у месяца — сервер не ответил; null целиком — не ответил ни за один.</summary>
+        private static async Task<List<(DateTime MonthStart, IReadOnlyList<AnalyticsReportData.ServerFigures.Product> Products)>> FetchServerMonthProductsAsync(DateTime today, CancellationToken ct)
+        {
+            var monthStart = new DateTime(today.Year, today.Month, 1);
+            var result = new List<(DateTime MonthStart, IReadOnlyList<AnalyticsReportData.ServerFigures.Product> Products)>();
+            using var gate = new SemaphoreSlim(3);
+            var any = false;
+            var tasks = Enumerable.Range(0, 12).Select(async back =>
+            {
+                var start = monthStart.AddMonths(-back);
+                var end = back == 0 ? today.Date : start.AddMonths(1).AddDays(-1);
+                IReadOnlyList<AnalyticsReportData.ServerFigures.Product> products = null;
+                await gate.WaitAsync(ct).ConfigureAwait(true);
+                try
+                {
+                    var figures = await AnalyticsReportData.ServerFigures.FetchAsync(App.SalesApi, start, end, false, ct).ConfigureAwait(true);
+                    products = figures?.Products;
+                    if (products != null)
+                        any = true;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    PosLogger.Log($"Сезонность: товары за {start:MM.yyyy} не получены: {ex.Message}", "WARNING");
+                }
+                finally
+                {
+                    gate.Release();
+                }
+                return (start, products);
+            }).ToList();
+            foreach (var r in await Task.WhenAll(tasks).ConfigureAwait(true))
+                result.Add(r);
+            return any ? result : null;
+        }
+
         private static decimal? PnlNum(JsonElement e, string name)
         {
             if (!e.TryGetProperty(name, out var v))

@@ -84,6 +84,14 @@ public static class OwnerColumnPrefs
             Save();
     }
 
+    // 2026-12-26 (живая проверка владельца: «Показать все не работает»): колонки, которые владелец ЯВНО включил галочкой или «Показать все», —
+    // главнее автоскрытия окна (узкая таблица «Склада» сама прячет «Код / штрихкод»). Хранятся в том же файле под ключом «таблица!shown».
+    private static string ShownTable(string table) => table + "!shown";
+
+    public static bool IsForcedShown(string table, string column) => IsHidden(ShownTable(table), column);
+
+    public static void SetForcedShown(string table, string column, bool shown) => SetHidden(ShownTable(table), column, shown);
+
     /// <summary>Для проверок: забыть прочитанное, следующее обращение прочитает файл заново.</summary>
     public static void ResetForTests()
     {

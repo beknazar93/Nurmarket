@@ -616,16 +616,9 @@ public sealed class AnalyticsReportData
             shopMonth[month] += line.Quantity * line.UnitPrice;
         }
 
-        var coveredMonths = monthCovered.Count(c => c);
-        var coveredSeasons = Enumerable.Range(0, 12)
-            .Where(m => monthCovered[m])
-            .Select(m => SeasonOf(m + 1))
-            .Distinct()
-            .Count();
-
         var first = lines.Min(l => l.SoldAt).ToLocalTime();
         var last = lines.Max(l => l.SoldAt).ToLocalTime();
-        var reliable = coveredSeasons >= 2;
+        var coveredMonths = monthCovered.Count(c => c);
 
         // 2026-12-23 (аудит владельца №4): сезонность — по истории продаж ЭТОЙ кассы (не по серверу), месяцы разных лет складываются — так и пишем
         var history = Tr.T("По истории продаж этой кассы, месяцы разных лет сложены. ", "Ушул кассанын сатуу тарыхы боюнча, ар кайсы жылдардын айлары кошулган. ", "From this till's sales history; the same months of different years are added up. ", "Bu kasanın satış geçmişine göre; farklı yılların aynı ayları toplanır. ", "Shu kassa sotuv tarixi bo'yicha, turli yillarning oylari qo'shilgan. ")
@@ -633,17 +626,38 @@ public sealed class AnalyticsReportData
             + $": {first:dd.MM.yyyy} — {last:dd.MM.yyyy}, "
             + Tr.T("продажи есть в", "сатуулар", "sales in", "satışlar", "sotuvlar")
             + $" {coveredMonths} " + Tr.T("мес.", "айда болгон", "months", "ayı kapsıyor", "oyda bo'lgan") + ". ";
+        return BuildSeasonalityCore(
+            lines.GroupBy(l => l.ProductId, StringComparer.OrdinalIgnoreCase).Select(group =>
+            {
+                var byMonth = new double[12];
+                foreach (var line in group)
+                    byMonth[line.SoldAt.ToLocalTime().Month - 1] += line.Quantity * line.UnitPrice;
+                return (group.First().ProductName, byMonth);
+            }),
+            monthCovered, shopMonth, first, last, history);
+    }
+
+    /// <summary>2026-12-26 (живая проверка владельца: «не работает сезонность» — в программе владельца своих продаж нет, таблица товаров была пуста):
+    /// общий расчёт для истории кассы и для сервера. products — название и выручка товара по месяцам (0 = январь).</summary>
+    private static SeasonalityReport BuildSeasonalityCore(IEnumerable<(string Name, double[] ByMonth)> products, bool[] monthCovered, double[] shopMonth,
+        DateTime? first, DateTime? last, string history)
+    {
+        var coveredMonths = monthCovered.Count(c => c);
+        var coveredSeasons = Enumerable.Range(0, 12)
+            .Where(m => monthCovered[m])
+            .Select(m => SeasonOf(m + 1))
+            .Distinct()
+            .Count();
+
+        var reliable = coveredSeasons >= 2;
+
         var note = reliable
             ? history + Tr.T("Доли считаются только по этим месяцам: месяцы без истории — это «неизвестно», а не ноль.", "Үлүштөр ушул айлар боюнча гана эсептелет: тарыхы жок айлар — «белгисиз», нөл эмес.", "Shares are calculated over these months only: a month without history means “unknown”, not zero.", "Paylar yalnızca bu aylara göre hesaplanır: geçmişi olmayan aylar sıfır değil, «bilinmiyor» sayılır.", "Ulushlar faqat shu oylar bo'yicha hisoblanadi: tarixi yo'q oy — «noma'lum», nol emas.")
             : history + Tr.T("Для вывода о сезонности нужна история минимум за два сезона — иначе любой товар выглядит сезонным просто потому, что в другие месяцы касса ещё не работала. Ниже — распределение по месяцам как есть, без выводов.", "Мезгилдүүлүк боюнча тыянак чыгаруу үчүн кеминде эки сезондук тарых керек — болбосо ар кандай товар башка айларда касса иштебегендиктен эле мезгилдүү болуп көрүнөт. Төмөндө — айлар боюнча бөлүштүрүү кандай болсо ошондой, тыянаксыз.", "Seasonality can only be judged with at least two seasons of history — otherwise any product looks seasonal simply because the till was not running in the other months. Below is the month-by-month distribution as is, with no conclusions.", "Mevsimsellik hakkında sonuç çıkarmak için en az iki sezonluk geçmiş gerekir — aksi halde her ürün, kasa diğer aylarda henüz çalışmadığı için mevsimlik görünür. Aşağıda aylara göre dağılım yorum yapılmadan, olduğu gibi verilmiştir.", "Mavsumiylik haqida xulosa chiqarish uchun kamida ikki mavsumlik tarix kerak — aks holda har qanday mahsulot mavsumiy bo'lib ko'rinadi, chunki boshqa oylarda kassa hali ishlamagan. Quyida — oylar bo'yicha taqsimot o'z holicha, xulosasiz.");
 
         var rows = new List<SeasonRow>();
-        foreach (var group in lines.GroupBy(l => l.ProductId, StringComparer.OrdinalIgnoreCase))
+        foreach (var (productName, byMonth) in products)
         {
-            var byMonth = new double[12];
-            foreach (var line in group)
-                byMonth[line.SoldAt.ToLocalTime().Month - 1] += line.Quantity * line.UnitPrice;
-
             var total = byMonth.Sum();
             if (total <= 0)
                 continue;
@@ -680,7 +694,7 @@ public sealed class AnalyticsReportData
                 kind = "Круглогодичный";
 
             rows.Add(new SeasonRow(
-                Name: group.First().ProductName,
+                Name: productName,
                 TotalSum: total,
                 MonthShare: monthShare,
                 SeasonShare: seasonShare,
@@ -699,6 +713,55 @@ public sealed class AnalyticsReportData
 
         return new SeasonalityReport(
             first, last, coveredMonths, coveredSeasons, reliable, note, shopMonth, monthCovered, rows);
+    }
+
+    /// <summary>2026-12-26 (живая проверка владельца: «не работает сезонность»): сезонность по серверу NurCRM — продажи КАЖДОГО товара за каждый
+    /// из 12 последних месяцев (вкладка «Товары» сайта, tab=products, без ограничения числа строк). Нужна программе владельца: своих продаж
+    /// у неё нет, и таблица по истории «этой кассы» была пуста. months — начало месяца и товары за него; null — сервер за месяц не ответил
+    /// («неизвестно», не ноль). Месяцы до первой продажи магазина — тоже «неизвестно».</summary>
+    public static SeasonalityReport BuildSeasonalityFromServer(IReadOnlyList<(DateTime MonthStart, IReadOnlyList<ServerFigures.Product>? Products)> months)
+    {
+        var monthCovered = new bool[12];
+        var shopMonth = new double[12];
+        var byProduct = new Dictionary<string, (string Name, double[] ByMonth)>(StringComparer.OrdinalIgnoreCase);
+        DateTime? first = null, last = null;
+        var started = false;
+        foreach (var (monthStart, products) in months.OrderBy(m => m.MonthStart))
+        {
+            if (products is null)
+                continue;
+            var revenue = products.Sum(p => (double)p.Revenue);
+            if (revenue > 0)
+                started = true;
+            if (!started)
+                continue;
+            var m = monthStart.Month - 1;
+            monthCovered[m] = true;
+            shopMonth[m] += revenue;
+            first ??= monthStart;
+            last = monthStart.AddMonths(1).AddDays(-1);
+            foreach (var p in products)
+            {
+                if (p.Revenue <= 0)
+                    continue;
+                var key = p.ProductId is { Length: > 0 } id ? id : p.Name;
+                if (!byProduct.TryGetValue(key, out var entry))
+                    byProduct[key] = entry = (p.Name, new double[12]);
+                entry.ByMonth[m] += (double)p.Revenue;
+            }
+        }
+
+        if (!started)
+            return new SeasonalityReport(null, null, 0, 0, false,
+                Tr.T("За последние 12 месяцев продаж на сервере нет.", "Акыркы 12 айда серверде сатуулар жок.", "No sales on the server in the last 12 months.", "Son 12 ayda sunucuda satış yok.", "So'nggi 12 oyda serverda sotuvlar yo'q."),
+                shopMonth, monthCovered, []);
+
+        var coveredMonths = monthCovered.Count(c => c);
+        var history = Tr.T("По продажам магазина на сервере NurCRM за последние 12 месяцев", "NurCRM сервериндеги дүкөндүн акыркы 12 айдагы сатуулары боюнча", "From the shop's sales on the NurCRM server over the last 12 months", "NurCRM sunucusundaki mağaza satışlarına göre, son 12 ay", "NurCRM serveridagi do'kon sotuvlari bo'yicha, so'nggi 12 oy")
+            + $": {first:dd.MM.yyyy} — {last:dd.MM.yyyy}, "
+            + Tr.T("продажи есть в", "сатуулар", "sales in", "satışlar", "sotuvlar")
+            + $" {coveredMonths} " + Tr.T("мес.", "айда болгон", "months", "ayı kapsıyor", "oyda bo'lgan") + ". ";
+        return BuildSeasonalityCore(byProduct.Values.Select(v => (v.Name, v.ByMonth)), monthCovered, shopMonth, first, last, history);
     }
 
     /// <summary>Готовит все срезы ABC за период.

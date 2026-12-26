@@ -192,7 +192,8 @@ public sealed class SeasonalityView : UserControl
     /// Теперь столбики — итоги месяцев с сервера NurCRM (те же карточки, что «Сводка» за месяц); текущий месяц
     /// подписан как неполный. Таблица товаров ниже — по-прежнему по истории кассы (по товарам сервер месяцы не отдаёт).
     /// values — по номеру месяца (0 = январь), null — сервер не ответил за этот месяц.</summary>
-    public void ShowServerMonths(IReadOnlyList<decimal?> values, DateTime today, DateTime? localFirstSale)
+    /// <param name="productsFromServer">2026-12-26: таблица товаров тоже построена по серверу (за те же 12 месяцев) — подпись без «истории этой кассы».</param>
+    public void ShowServerMonths(IReadOnlyList<decimal?> values, DateTime today, DateTime? localFirstSale, bool productsFromServer = false)
     {
         var revenue = new double[12];
         var covered = new bool[12];
@@ -220,6 +221,13 @@ public sealed class SeasonalityView : UserControl
             $"Revenue by month comes from the NurCRM server totals for the last 12 months (as the monthly “Summary”). {current} is up to {today:dd.MM}, the month is not over yet. Products below use this till's sales history since {since}.",
             $"Aylara göre ciro — NurCRM sunucusunun son 12 aylık toplamları («Özet» aylık gibi). {current} — {today:dd.MM} tarihine kadar, ay henüz bitmedi. Aşağıdaki ürünler bu kasanın {since} tarihinden itibaren satış geçmişine göre.",
             $"Oylar bo'yicha tushum — NurCRM serverining so'nggi 12 oylik yakunlari («Xulosa» oylikdagidek). {current} — {today:dd.MM} gacha, oy hali tugamagan. Quyidagi tovarlar — shu kassaning {since} dan beri sotuv tarixi bo'yicha.");
+        if (productsFromServer)
+            _note.Text = Tr.T(
+                $"Выручка по месяцам и товары ниже — продажи магазина на сервере NurCRM за последние 12 месяцев. {current} — по {today:dd.MM}, месяц ещё не закончился.",
+                $"Айлар боюнча түшүм жана төмөнкү товарлар — NurCRM серверидеги дүкөндүн акыркы 12 айдагы сатуулары. {current} — {today:dd.MM} чейин, ай бүтө элек.",
+                $"Revenue by month and the products below are the shop's sales on the NurCRM server over the last 12 months. {current} is up to {today:dd.MM}, the month is not over yet.",
+                $"Aylara göre ciro ve aşağıdaki ürünler — NurCRM sunucusundaki mağaza satışları, son 12 ay. {current} — {today:dd.MM} tarihine kadar, ay henüz bitmedi.",
+                $"Oylar bo'yicha tushum va quyidagi tovarlar — NurCRM serveridagi do'kon sotuvlari, so'nggi 12 oy. {current} — {today:dd.MM} gacha, oy hali tugamagan.");
     }
 
     /// <summary>Столбики выручки магазина по месяцам. Месяцы без истории показаны пустой

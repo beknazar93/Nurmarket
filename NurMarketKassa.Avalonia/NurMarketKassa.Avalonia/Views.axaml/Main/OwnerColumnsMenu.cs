@@ -19,8 +19,9 @@ public static class OwnerColumnsMenu
     /// <param name="tableKey">Ключ таблицы в owner-columns.json (может зависеть от вида таблицы).</param>
     /// <param name="columns">Колонки, которые можно прятать: постоянный ключ и надпись.</param>
     /// <param name="apply">Перестроить таблицу после изменения выбора.</param>
+    /// <param name="isShown">Видна ли колонка на самом деле (окно может прятать её само, например узкая таблица) — так галочка не врёт.</param>
     public static Button Create(Control host, string name, string automationName, Func<string> tableKey,
-        Func<IEnumerable<(string Key, string Title)>> columns, Action apply)
+        Func<IEnumerable<(string Key, string Title)>> columns, Action apply, Func<string, bool>? isShown = null)
     {
         var button = UiKit.Ghost(host, Text);
         button.Name = name;
@@ -33,12 +34,17 @@ public static class OwnerColumnsMenu
         {
             panel.Children.Clear();
             var table = tableKey();
+            var keys = new List<string>();
             foreach (var (key, title) in columns())
             {
-                var box = new CheckBox { Content = title, Tag = key, IsChecked = !OwnerColumnPrefs.IsHidden(table, key), MinHeight = 40 }; // галочка в списке — плотнее кнопки
+                keys.Add(key);
+                var shown = isShown?.Invoke(key) ?? !OwnerColumnPrefs.IsHidden(table, key);
+                var box = new CheckBox { Content = title, Tag = key, IsChecked = shown, MinHeight = 40 }; // галочка в списке — плотнее кнопки
                 box.IsCheckedChanged += (_, _) =>
                 {
+                    // 2026-12-26: явное включение главнее автоскрытия окна (раньше «Код» в узком «Складе» не включался ничем)
                     OwnerColumnPrefs.SetHidden(table, key, box.IsChecked != true);
+                    OwnerColumnPrefs.SetForcedShown(table, key, box.IsChecked == true);
                     apply();
                 };
                 panel.Children.Add(box);
@@ -49,6 +55,8 @@ public static class OwnerColumnsMenu
             all.Click += (_, _) =>
             {
                 OwnerColumnPrefs.Reset(table);
+                foreach (var key in keys)
+                    OwnerColumnPrefs.SetForcedShown(table, key, true); // 2026-12-26: «все» — и те, что окно прятало само
                 foreach (var box in panel.Children.OfType<CheckBox>())
                     box.IsChecked = true;
                 apply();
