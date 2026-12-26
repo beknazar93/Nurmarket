@@ -193,9 +193,12 @@ public static class CompanyInfoService
             LastLoadedAtUtc = DateTime.UtcNow;
             var previousId = LastCompany?.Id;
             var previousFeatures = string.Join(",", LastCompany?.Features ?? new List<string>());
+            var previousPlan = LastCompany?.SubscriptionPlanName?.Trim() ?? "";
             LastCompany = company;
             // 2026-10-05: функции компании на сервере изменились (подключили на другом устройстве) — меню пересобирается.
-            if (previousFeatures != string.Join(",", company?.Features ?? new List<string>()))
+            // 2026-12-26 (аудит «Старта», Б7): и при смене тарифа без смены функций («Старт» ↔ «Стандарт») — раньше меню оставалось прежним до следующего изменения функций.
+            if (previousFeatures != string.Join(",", company?.Features ?? new List<string>())
+                || previousId is not null && !string.Equals(previousPlan, company?.SubscriptionPlanName?.Trim() ?? "", StringComparison.Ordinal))
                 TariffGate.RaisePacksChanged();
             if (!string.Equals(previousId, company?.Id, StringComparison.Ordinal))
                 RaiseCompanyChanged(company?.Id);
@@ -521,6 +524,7 @@ public static class CompanyInfoService
         if (!string.IsNullOrWhiteSpace(company.EndDate))
             prefs.SubscriptionEndDateRaw = company.EndDate;
         _ = TariffGate.AllIncludedInPlan; // 2026-12-03: запомнить тариф «Стандарт» этой компании до записи настроек
+        TariffGate.RememberPlan(); // 2026-12-26 (Б1): имя и код тарифа этой компании — на диск (без сети «Старт» не открывает платное)
         // 2026-12-19 (аудит тарифов): признаки компании — на диск, чтобы без связи «Мини»/«Своё» не открывали всё платное (TariffGate.KnownFeatures). Нет поля features — кэш очищается.
         RememberFeatures(prefs, company);
 

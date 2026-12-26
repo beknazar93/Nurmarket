@@ -245,6 +245,9 @@ public sealed partial class UserPreferences
                 StandardPlanCompanyKey = StandardPlanCompanyKey, // 2026-12-03
                 LastKnownFeatures = LastKnownFeatures, // 2026-12-19
                 LastKnownFeaturesCompanyKey = LastKnownFeaturesCompanyKey,
+                LastKnownPlanName = LastKnownPlanName, // 2026-12-26 (Б1): тариф прошлого входа — для работы без сети
+                LastKnownPlanCode = LastKnownPlanCode,
+                LastKnownPlanCompanyKey = LastKnownPlanCompanyKey,
                 LastKnownOfflineMaxDays = LastKnownOfflineMaxDays,
                 LastServerTimeUtc = LastServerTimeUtc,
                 ShowQuickProducts = ShowQuickProducts,
@@ -681,6 +684,9 @@ public sealed partial class UserPreferences
         public string? StandardPlanCompanyKey { get; set; } // 2026-12-03
         public List<string>? LastKnownFeatures { get; set; } // 2026-12-19
         public string? LastKnownFeaturesCompanyKey { get; set; }
+        public string? LastKnownPlanName { get; set; } // 2026-12-26 (Б1)
+        public string? LastKnownPlanCode { get; set; }
+        public string? LastKnownPlanCompanyKey { get; set; }
         public int? LastKnownOfflineMaxDays { get; set; }
         public string? LastServerTimeUtc { get; set; }
         public bool? ShowQuickProducts { get; set; }
