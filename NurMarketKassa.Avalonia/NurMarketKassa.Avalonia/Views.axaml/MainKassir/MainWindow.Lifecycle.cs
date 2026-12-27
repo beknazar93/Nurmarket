@@ -177,6 +177,7 @@ public partial class MainWindow
         ServerOutageMonitor.Recovered -= OnServerRecovered;
         ShiftQueueGate.ClosedByServer -= OnQueueShiftClosedByServer; // 2026-12-17
         ShiftCashFlowSync.RefusalNotice -= OnCashFlowRefused; // 2026-12-26
+        PermissionRecheck.PermissionsChanged -= OnAccessChangedFromSite; // 2026-12-28: статическое событие держало закрытое окно кассы после смены кассира (утечка, найдена LeakProbe)
         _shiftWatchTimer?.Stop(); // 2026-10-22 (П1)
         StopWorkTimeWatch(); // 2026-11-08: слежение за рабочим временем и бездействием
         StopMidnightShiftWatch(); // 2026-11-28
