@@ -9,20 +9,38 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 public static class OwnerColumnPrefs
 {
     private static readonly Dictionary<string, HashSet<string>> _hidden = new(StringComparer.Ordinal);
-    private static bool _loaded;
+    private static string? _loadedPath;
 
     /// <summary>Стенд проверки: свой файл вместо %APPDATA%\…\owner-columns.json (до первого обращения).</summary>
     public static string? FileOverride { get; set; }
 
-    private static string FilePath => FileOverride ?? Path.Combine(AppPaths.Roaming, AppMode.DataFolderName, "owner-columns.json");
+    private static string SharedFile => FileOverride ?? Path.Combine(AppPaths.Roaming, AppMode.DataFolderName, "owner-columns.json");
+
+    // 2026-12-28: выбор колонок — свой у каждой компании (ключ данных аккаунта), а не общий на компьютер
+    private static string FilePath
+    {
+        get
+        {
+            var key = UserPreferences.Instance.LastDataAccountKey ?? "";
+            if (key.Length == 0)
+                return SharedFile;
+            var safe = string.Concat(key.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '_'));
+            return Path.Combine(Path.GetDirectoryName(SharedFile)!, Path.GetFileNameWithoutExtension(SharedFile) + "-" + safe + ".json");
+        }
+    }
 
     private static void EnsureLoaded()
     {
-        if (_loaded)
+        var path = FilePath;
+        if (string.Equals(_loadedPath, path, StringComparison.Ordinal))
             return;
-        _loaded = true;
+        _loadedPath = path;
+        _hidden.Clear(); // сменилась компания — выбор прежней не переносим
         try
         {
+            // 2026-12-28: прежний общий файл один раз переезжает к первой компании как начальное значение
+            if (path != SharedFile && !File.Exists(path) && File.Exists(SharedFile))
+                File.Move(SharedFile, path);
             if (!File.Exists(FilePath))
                 return;
             using var doc = JsonDocument.Parse(File.ReadAllText(FilePath));
@@ -96,6 +114,6 @@ public static class OwnerColumnPrefs
     public static void ResetForTests()
     {
         _hidden.Clear();
-        _loaded = false;
+        _loadedPath = null;
     }
 }
