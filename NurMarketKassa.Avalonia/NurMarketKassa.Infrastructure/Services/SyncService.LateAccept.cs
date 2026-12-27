@@ -109,15 +109,36 @@ public sealed partial class SyncService
 
     /// <summary>2026-12-26 (логи сервера: касса 4 раза слала PIN на продажу в минус и получала 400 pin_not_set — PIN задан только в двух тестовых компаниях): задан ли PIN
     /// владельца/админа (GET users/auth/pin/settings/ → has_pin). false — окно PIN не показываем; null — не узнали (нет связи, старый сервер) — окно как раньше.</summary>
-    public async Task<bool?> OwnerPinIsSetAsync(CancellationToken ct = default)
+    public Task<bool?> OwnerPinIsSetAsync(CancellationToken ct = default)
     {
         if (_sales is not IPosLateAcceptApi api)
+            return Task.FromResult<bool?>(null);
+        // 2026-12-28 (аудит денег/остатков, п. 7): без связи (касса запущена офлайн или авария сервера) кассир ждал до 5 с ответа has_pin перед окном PIN —
+        //   теперь сразу null (окно PIN как раньше). При связи ждём не дольше 2 с (медленная связь — 5 с): ответ не пришёл — тоже null, окно PIN как раньше,
+        //   неверный/незаданный PIN всё равно отклонит сервер при проверке (pin_not_set) — короче ожидание ничего не разрешает лишнего.
+        return OwnerPinIsSetCoreAsync(api.OwnerPinIsSetAsync, OfflineModeHelper.SellLocally,
+            ServerOutageMonitor.IsSlow ? OwnerPinCheckSlowTimeout : OwnerPinCheckTimeout, ct);
+    }
+
+    /// <summary>2026-12-28 (п. 7): сколько кассир ждёт ответа has_pin перед окном PIN при обычной связи (было 5 с).</summary>
+    internal static readonly TimeSpan OwnerPinCheckTimeout = TimeSpan.FromSeconds(2);
+
+    /// <summary>2026-12-28 (п. 7): то же при медленной связи (ServerOutageMonitor.IsSlow) — как было.</summary>
+    internal static readonly TimeSpan OwnerPinCheckSlowTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>2026-12-28 (п. 7): has_pin с пределом ожидания; <paramref name="offline"/> — не спрашиваем сервер вовсе (null сразу).</summary>
+    internal static async Task<bool?> OwnerPinIsSetCoreAsync(Func<CancellationToken, Task<bool?>> fetch, bool offline, TimeSpan timeout, CancellationToken ct = default)
+    {
+        if (offline)
+        {
+            PosLogger.Log("PIN: нет связи с сервером — has_pin не спрашиваем, окно PIN сразу.", "INFO");
             return null;
+        }
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(TimeSpan.FromSeconds(5));
-            var hasPin = await api.OwnerPinIsSetAsync(cts.Token).ConfigureAwait(false);
+            cts.CancelAfter(timeout);
+            var hasPin = await fetch(cts.Token).WaitAsync(timeout, ct).ConfigureAwait(false); // WaitAsync — предел и для запроса, не слушающего отмену
             if (hasPin == false)
                 PosLogger.Log("PIN: сервер ответил has_pin=false — PIN владельца/админа не задан, окно PIN не показываем.", "WARNING");
             return hasPin;
