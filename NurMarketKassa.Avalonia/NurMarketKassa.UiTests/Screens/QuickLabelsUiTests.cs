@@ -26,6 +26,7 @@ namespace NurMarketKassa.UiTests.Screens;
 public sealed class QuickLabelsUiTests : IDisposable
 {
     private readonly bool _savedUnlocked = UserPreferences.Instance.BulkPriceTagUnlocked;
+    private readonly bool _savedEditorUnlocked = UserPreferences.Instance.LabelEditorUnlocked; // 2026-12-27: AdvancedEditorButton… ставит ключ редактора — не оставлять его следующим классам
     private readonly string? _savedQuick = UserPreferences.Instance.QuickLabelsJson;
     private readonly string? _savedPrinterPath = UserPreferences.Instance.LabelPrinterDevicePath;
     private readonly string? _savedStore = UserPreferences.Instance.StoreName;
@@ -44,6 +45,9 @@ public sealed class QuickLabelsUiTests : IDisposable
     public void Dispose()
     {
         UserPreferences.Instance.BulkPriceTagUnlocked = _savedUnlocked;
+        // 2026-12-27: без этого ключ редактора этикеток оставался включён до конца прогона, и в ReceivingCompactTariffUiTests / WarehouseToolsLockUiTests
+        // на «Старте» без модулей «Ценники» и «Штрихкоды» были открыты (PaidTools: WhBarcodes открывает и LabelEditorUnlocked).
+        UserPreferences.Instance.LabelEditorUnlocked = _savedEditorUnlocked;
         UserPreferences.Instance.QuickLabelsJson = _savedQuick;
         UserPreferences.Instance.LabelPrinterDevicePath = _savedPrinterPath;
         UserPreferences.Instance.StoreName = _savedStore!;

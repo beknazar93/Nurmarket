@@ -163,7 +163,7 @@
 
         <!-- Подсказка и действия: «Обновить» — обводкой, «+ Клиент» — единственная жёлтая кнопка экрана.
              2026-10-21: у владельца слева вкладки «Клиенты / Документы» (КП, счета, накладные — ClientsWindow.Docs.cs). -->
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">
+        <Grid Grid.Row="1" x:Name="ClientsTopRow" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,12"><!-- 2026-12-27: имя и вторая строка — для подсказки на узком окне (ClientsWindow.Columns.cs, PlaceClientsHint) -->
             <Border Grid.Column="0" x:Name="ClientsTabs" Classes="sec-segment" IsVisible="False" Margin="0,0,16,0" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="2">
                     <Button x:Name="TabClientsButton" Classes="sec-seg active"/>

@@ -38,6 +38,24 @@ public partial class ClientsWindow
         ClientsActions.Children.Insert(0, button);
         _clientsColumnsButton = button;
         ApplyClientColumns();
+        // 2026-12-27 (OwnerSectionsSmallScreensUiTests, 800×800 ky): «Колонки ▾» расширили правую группу кнопок — подсказке между вкладками и кнопками оставалась колонка
+        // в одну букву, строка вытягивалась на всю высоту окна, а список клиентов получал высоту 0 (вместе с «Повторить» блока ошибки). Узко — подсказка отдельной строкой ниже.
+        ClientsTopRow.SizeChanged += (_, _) => PlaceClientsHint();
+    }
+
+    /// <summary>Подсказке меньше этой ширины между вкладками и кнопками — она уходит второй строкой на всю ширину.</summary>
+    private const double ClientsHintMinWidth = 240;
+
+    private void PlaceClientsHint()
+    {
+        var used = (ClientsTabs.IsVisible ? ClientsTabs.DesiredSize.Width : 0) + (ClientsActions.IsVisible ? ClientsActions.DesiredSize.Width : 0);
+        var narrow = ClientsTopRow.Bounds.Width - used < ClientsHintMinWidth;
+        if (narrow == (Grid.GetRow(ClientsHint) == 1))
+            return;
+        Grid.SetRow(ClientsHint, narrow ? 1 : 0);
+        Grid.SetColumn(ClientsHint, narrow ? 0 : 1);
+        Grid.SetColumnSpan(ClientsHint, narrow ? 3 : 1);
+        ClientsHint.Margin = narrow ? new Thickness(0, 8, 0, 0) : new Thickness(0, 0, 16, 0);
     }
 
     private IEnumerable<(string Key, string Title)> HideableClientColumns()

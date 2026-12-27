@@ -47,6 +47,7 @@ public sealed class SearchEnterBeforeFilterUiTests
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         var prefs = UserPreferences.Instance;
         var savedRemember = prefs.RememberLastSearch;
+        var savedSell = prefs.SellWithoutStock;
         var savedShift = PosApp.ActiveShiftId;
         var savedProducts = CatalogCacheService.Products.ToList();
         PosApp.ActiveShiftId = Session.ActiveShiftId = savedShift is { Length: > 0 } open ? open : Guid.NewGuid().ToString();
@@ -59,6 +60,9 @@ public sealed class SearchEnterBeforeFilterUiTests
         try
         {
             prefs.RememberLastSearch = false;
+            // 2026-12-27: с 1.18.15 продажа в минус по умолчанию выключена (1e9c0e32), а плитки теста есть только в списке экрана, не в кэше каталога — остаток для кассы 0,
+            // и Enter честно открывал «Товара нет в наличии». Проверяется Enter в поиске, не остаток: продажа без остатка на время теста включена.
+            prefs.SellWithoutStock = true;
             using var shown = UiShot.Render(main, UiSize.Large);
             main.Activate();
             UiShot.Settle(10, 40);
@@ -160,6 +164,7 @@ public sealed class SearchEnterBeforeFilterUiTests
         finally
         {
             prefs.RememberLastSearch = savedRemember;
+            prefs.SellWithoutStock = savedSell;
             if (main.DataContext is MainWindowViewModel model)
             {
                 model.Catalog.SearchText = "";

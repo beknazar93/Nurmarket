@@ -76,7 +76,8 @@
             <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,4,0,0"> <!-- 2026-11-21: легенда занимает остаток и переносится, статус — не шире 280 (раньше Auto,* выталкивало «?» за край на 800 px, ky) -->
                 <WrapPanel x:Name="LegendPanel" Grid.Column="0" VerticalAlignment="Center"/>
                 <!-- 2026-12-26 (живая проверка: «…загружены. Сотруд…» обрезано внизу справа): статус до двух строк, полный текст — в подсказке -->
-                <TextBlock x:Name="StatusText" Grid.Column="1" MaxWidth="340" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                <!-- 2026-12-27: ширина снова 280 (26.12 стало 340): лишние 60 точек отнимались у легенды, и на 1024 по-кыргызски она уходила во вторую строку (69 точек вместо одной низкой строки) — место таблицы. Две строки статуса по 280 вмещают то же. -->
+                <TextBlock x:Name="StatusText" Grid.Column="1" MaxWidth="280" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
             </Grid>
 
             <!-- Вкладка «Отметки» -->

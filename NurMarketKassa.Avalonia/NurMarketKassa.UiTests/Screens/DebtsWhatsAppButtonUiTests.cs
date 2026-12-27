@@ -44,9 +44,9 @@ public sealed class DebtsWhatsAppButtonUiTests
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Kyrgyz);
         var prefs = UserPreferences.Instance;
-        var plan = prefs.LastKnownPlanName;
+        using var plan = SavedPlan.Keep(); // 2026-12-27 (Б1): сохранённый тариф — имя, код и ключ этой компании
         var packs = prefs.UnlockedPacks.ToList();
-        prefs.LastKnownPlanName = "Старт";
+        SavedPlan.Set("Старт");
         prefs.UnlockedPacks.Clear();
         DebtsWindow? window = null;
         try
@@ -79,7 +79,6 @@ public sealed class DebtsWhatsAppButtonUiTests
         }
         finally
         {
-            prefs.LastKnownPlanName = plan;
             prefs.UnlockedPacks.Clear();
             prefs.UnlockedPacks.AddRange(packs);
             window?.Close();
