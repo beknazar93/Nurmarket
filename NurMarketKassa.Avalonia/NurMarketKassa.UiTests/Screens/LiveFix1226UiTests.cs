@@ -166,6 +166,42 @@ public sealed class LiveFix1226UiTests
         }
     }
 
+    // 2026-12-28 (аудит денег/остатков, п. 1): перед оплатой — то же правило туш, что при добавлении; вес всех частей одной туши в чеке ≤ остатка туши.
+    [AvaloniaFact]
+    public void Carcass_parts_pass_payment_check_by_the_same_rule_as_adding()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var savedSell = UserPreferences.Instance.SellWithoutStock;
+        var cart = TestHost.Services.GetRequiredService<NurMarketKassa.Interfaces.ICartService>();
+        const string partA = "lf1228-carcass-part-a", partB = "lf1228-carcass-part-b";
+        string Cart(double a, double b) =>
+            $$"""{"items":[{"id":"l1","product_id":"{{partA}}","product_name":"Лопатка","quantity":{{a.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"unit_price":500,"line_total":0},{"id":"l2","product_id":"{{partB}}","product_name":"Грудинка","quantity":{{b.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"unit_price":500,"line_total":0}]}""";
+        try
+        {
+            UserPreferences.Instance.SellWithoutStock = false;
+            ServerCarcasses.ModuleOverrideForTests = true;
+            ServerCarcasses.SetForTests([new ServerCarcass("c1", "1", DateTime.Today, 10m, [partA, partB], true)]);
+
+            cart.SetLocalOfflineCart(Cart(1.5, 0.5));
+            StockAvailabilityService.EvaluateCurrentCart(cart).Should().BeEmpty("карточки частей 0, но у открытой туши 10 кг — оплата не блокируется");
+            StockAvailabilityService.CanAddQuantity(partA, 8, cart).Should().BeTrue("2 кг в чеке + 8 = 10 кг туши");
+            StockAvailabilityService.CanAddQuantity(partA, 8.1, cart).Should().BeFalse("вес второй части той же туши тоже в счёт");
+
+            cart.SetLocalOfflineCart(Cart(6, 5));
+            StockAvailabilityService.EvaluateCurrentCart(cart).Should().HaveCount(2, "6 + 5 кг частей одной туши больше её 10 кг");
+
+            ServerCarcasses.SetForTests([new ServerCarcass("c1", "1", DateTime.Today, null, [partA, partB], true)]);
+            StockAvailabilityService.EvaluateCurrentCart(cart).Should().BeEmpty("вес туши сервер не прислал — решает сервер, как при добавлении");
+        }
+        finally
+        {
+            cart.ResetForNewReceipt();
+            UserPreferences.Instance.SellWithoutStock = savedSell;
+            ServerCarcasses.ResetForTests();
+            ServerCarcasses.ModuleOverrideForTests = null;
+        }
+    }
+
     // ---------------------------------------------------------------- «Новая туша»: ошибка формы видна рядом с кнопками
 
     [AvaloniaFact]
