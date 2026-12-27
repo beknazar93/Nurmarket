@@ -45,9 +45,40 @@ public sealed class ShiftCloseRefusalPersistTests : IDisposable
     [InlineData("""{"code":"already_closed","detail":"Shift already closed"}""")]
     [InlineData("""{"code":"shift_is_closed"}""")]
     [InlineData("""{"code":"shift_already_closed"}""")]
+    // 2026-12-27 (бэкенд подтвердил): закрытие закрытой смены — 400 с code "shift_already_closed" и closed_at / close_reason; решаем по коду, не по тексту.
+    [InlineData("""{"code":"shift_already_closed","detail":"Операция недоступна.","closed_at":"2026-11-20T22:00:00+06:00","close_reason":"auto_midnight"}""")]
     public void ShortClosedCodes_AreRecognized(string body)
     {
         ShiftCloseRetry.HasClosedMarker(Api(400, body)).Should().BeTrue();
+    }
+
+    // 2026-12-27 (бэкенд подтвердил code "shift_already_closed"): запись очереди убирается как выполненная, даже если список открытых смен ещё показывает смену —
+    // точный код сервера решает без сверки со списком и без повторов.
+    [Fact]
+    public async Task CloseQueue_ShiftAlreadyClosedCode_RemovesEntry_WithoutRetry()
+    {
+        var shiftId = Guid.NewGuid().ToString();
+        PendingShiftCloseStore.Enqueue(shiftId, "100", "x");
+        _queuedShifts.Add(shiftId);
+        _fake.Json("POST", "/api/construction/shifts/" + shiftId + "/close/", 400,
+            """{"code":"shift_already_closed","detail":"Операция недоступна.","closed_at":"2026-11-20T22:00:00+06:00","close_reason":"auto_midnight"}""");
+        _fake.Json("GET", "/api/construction/shifts/", 200, "{\"count\":1,\"next\":null,\"results\":[{\"id\":\"" + shiftId + "\",\"status\":\"open\"}]}");
+        var api = await LoggedInAsync(_fake);
+        var sync = new SyncService(new SalesApiService(api), DispatchProxy.Create<IAuthApiService, NurMarketKassa.Tests.ServerAnswers2811.CheckoutIdempotencyTests.AuthOnlineStub>(), null!, null!, new ShiftApiService(api), null!);
+        try
+        {
+            try { await sync.ProbeNowAsync(); await sync.TriggerSyncNowAsync(); } catch (Exception) { /* у подставных служб нет каталога */ }
+            PendingShiftCloseStore.TryGet(shiftId).Should().BeNull("сервер ответил shift_already_closed — запись выполнена и убрана из очереди");
+
+            SyncService.ResetRetryPauses();
+            var before = Requests(_fake, "POST", "/shifts/" + shiftId + "/close/").Count;
+            try { await sync.TriggerSyncNowAsync(); } catch (Exception) { }
+            Requests(_fake, "POST", "/shifts/" + shiftId + "/close/").Count.Should().Be(before, "повторов close/ больше нет");
+        }
+        finally
+        {
+            sync.Dispose();
+        }
     }
 
     [Fact]

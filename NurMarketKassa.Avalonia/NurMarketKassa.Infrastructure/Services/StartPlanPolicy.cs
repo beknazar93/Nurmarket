@@ -37,7 +37,7 @@ public static class StartPlanPolicy
 
     // 2026-12-26 (аудит «Старта», Б4): правило «на «Старте» бесплатное с сервера и льготу не принимаем» действовало только для users/func-modules/. Платные модули из users/company/modules/
     // («Мясной отдел», «Ремонт», Trade-in, ИИ-контроль кассы, ИИ-закупщик) и дополнения kassa-* с source "tariff" открывались по признаку «входит в тариф» на любом тарифе. Теперь на самом
-    // «Старте» их открывает только то, что владелец купил, добавил сам или взял на пробу (purchased / added / trial), а у kassa-* — всё, кроме «входит в тариф» / «по умолчанию» / «по старым условиям».
+    // «Старте» их открывает только то, что владелец купил, добавил сам или взял на пробу (purchased / added / trial). (Правило для kassa-* снято 27.12 — см. ниже.)
     // Модули сферы (варианты, упаковки, дробное количество и т. п.) — базовые и бесплатные, их правило не трогает.
     /// <summary>Платные модули Маркетплейса из users/company/modules/, к которым на «Старте» применяется правило <see cref="AcceptedOnStart"/>.</summary>
     public static readonly string[] PaidCompanyModules = { ModuleIds.MeatCounter, ModuleIds.Repair, ModuleIds.TradeIn, ModuleIds.AiCashControl, ModuleIds.AiProcurement };
@@ -53,12 +53,8 @@ public static class StartPlanPolicy
     internal static bool IgnoresCompanyModule(string id, string? source, bool strictStart) =>
         strictStart && Array.Exists(PaidCompanyModules, m => m.Equals(id, StringComparison.OrdinalIgnoreCase)) && !AcceptedOnStart(source);
 
-    /// <summary>Дополнение kassa-* на этом тарифе не принимается: строго «Старт» и сервер включил его тарифом / по умолчанию / по старым условиям (а не ключом, пробой, поддержкой, промокодом, покупкой).</summary>
-    public static bool IgnoresAddonSource(string? source) => IgnoresAddonSource(source, StrictStart);
-
-    internal static bool IgnoresAddonSource(string? source, bool strictStart) =>
-        strictStart && source is not null && (source.Equals("tariff", StringComparison.OrdinalIgnoreCase) || source.Equals("default", StringComparison.OrdinalIgnoreCase)
-                                              || source.Equals("legacy", StringComparison.OrdinalIgnoreCase));
+    // 2026-12-27 (решение владельца 27.12 «слушать сервер»): правило Б4 для дополнений kassa-* (IgnoresAddonSource — «входит в тариф» / «по умолчанию» / «по старым условиям»
+    // на «Старте» не открывает) снято: если сервер прислал дополнение активным, касса его открывает при любом source. Неактивное на сервере платное по-прежнему закрыто.
 
     /// <summary>Модуль включён с учётом правил «Старта» (для плиток и таблицы тарифа).</summary>
     public static bool IsEnabled(FuncModule m) => m.Enabled && !IsIgnored(m);

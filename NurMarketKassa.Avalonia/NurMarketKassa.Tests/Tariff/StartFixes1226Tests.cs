@@ -258,30 +258,25 @@ public sealed class StartFixes1226Tests : IDisposable
             .Should().BeTrue("не «Старт» — как раньше");
     }
 
+    // 2026-12-27 (решение владельца «слушать сервер»): правило Б4 для kassa-* снято — активное на сервере дополнение открыто при любом source и на «Старте».
     [Fact]
-    public void B4_KassaAddon_TariffSource_NotAcceptedOnStartOnly()
-    {
-        StartPlanPolicy.IgnoresAddonSource("tariff", strictStart: true).Should().BeTrue();
-        StartPlanPolicy.IgnoresAddonSource("default", strictStart: true).Should().BeTrue();
-        StartPlanPolicy.IgnoresAddonSource("key", strictStart: true).Should().BeFalse();
-        StartPlanPolicy.IgnoresAddonSource("trial", strictStart: true).Should().BeFalse();
-        StartPlanPolicy.IgnoresAddonSource(null, strictStart: true).Should().BeFalse();
-        StartPlanPolicy.IgnoresAddonSource("tariff", strictStart: false).Should().BeFalse();
-    }
-
-    [Fact]
-    public void B4_KassaAddonWithTariffSource_DoesNotOpenOnStart_KeyDoes()
+    public void B4_KassaAddon_AnyActiveSource_OpensOnStart_InactiveStaysLocked()
     {
         File.WriteAllText(Path.Combine(_dir, "server-addons.json"),
             "{\"v\":1,\"account\":\"" + AppPaths.CompanyKey(CompanyId) + "\",\"loadedAtUtc\":\"" + DateTime.UtcNow.ToString("o")
-            + "\",\"items\":[{\"code\":\"kassa-analytics\",\"active\":true,\"source\":\"tariff\"},{\"code\":\"kassa-export\",\"active\":true,\"source\":\"key\"}]}");
+            + "\",\"items\":[{\"code\":\"kassa-analytics\",\"active\":true,\"source\":\"tariff\"},{\"code\":\"kassa-export\",\"active\":true,\"source\":\"key\"},"
+            + "{\"code\":\"kassa-pricetag\",\"active\":true,\"source\":\"default\"},{\"code\":\"kassa-timesheet\",\"active\":true,\"source\":\"legacy\"},"
+            + "{\"code\":\"kassa-loyalty\",\"active\":false,\"source\":\"tariff\"}]}");
         ServerAddons.ResetMemory();
         ServerAddons.ReloadFromDiskForStand();
         SetPlan("start", "Старт");
-        ServerAddons.IsGranted("analytics").Should().BeFalse("на «Старте» «входит в тариф» не открывает");
+        ServerAddons.IsGranted("analytics").Should().BeTrue("сервер включил тарифом — касса слушает сервер");
+        ServerAddons.IsGranted("pricetag").Should().BeTrue("source default — тоже открыто");
+        ServerAddons.IsGranted("timesheet").Should().BeTrue("source legacy — тоже открыто");
         ServerAddons.IsGranted("export").Should().BeTrue("по ключу — открыто");
+        ServerAddons.IsGranted("loyalty").Should().BeFalse("неактивное на сервере платное закрыто");
         SetPlan("mini", "Мини");
-        ServerAddons.IsGranted("analytics").Should().BeTrue("правило только для «Старта»");
+        ServerAddons.IsGranted("analytics").Should().BeTrue();
     }
 
     // ---------------------------------------------------------------- Б5: ключи активации — по компании

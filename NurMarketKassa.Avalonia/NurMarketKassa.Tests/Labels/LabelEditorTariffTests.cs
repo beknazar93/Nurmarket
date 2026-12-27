@@ -86,8 +86,9 @@ public sealed class LabelEditorTariffTests : IDisposable
         TariffGate.LabelEditorAvailable.Should().BeFalse();
     }
 
-    // 2026-12-26 (аудит «Старта», Б4, коммит 210a3f6a): source "tariff" отсюда перенесён в тест ниже — на самом «Старте» «входит в тариф» дополнение kassa-* не открывает.
+    // 2026-12-27 (решение владельца «слушать сервер»): "tariff" возвращён — активное на сервере дополнение открыто при любом source, и на «Старте».
     [Theory]
+    [InlineData("tariff")]
     [InlineData("addon")]
     [InlineData("trial")]
     [InlineData("key")]
@@ -100,17 +101,16 @@ public sealed class LabelEditorTariffTests : IDisposable
         TariffGate.LabelEditorAvailable.Should().BeTrue($"addon активен (source={source})");
     }
 
-    // 2026-12-26 (Б4): на «Старте» дополнение, включённое сервером «тарифом» / «по умолчанию» / «по старым условиям», редактор не открывает (StartPlanPolicy.IgnoresAddonSource).
+    // 2026-12-27 (решение владельца «слушать сервер»): прежнее правило Б4 (StartPlanPolicy.IgnoresAddonSource) снято — «по умолчанию» / «по старым условиям» тоже открывают.
     [Theory]
-    [InlineData("tariff")]
     [InlineData("default")]
     [InlineData("legacy")]
-    public void Start_with_addon_included_by_tariff_is_locked(string source)
+    public void Start_with_addon_included_by_tariff_is_open(string source)
     {
         SetPlan("Старт");
         LoadAddons("{\"code\":\"kassa-labeleditor\",\"active\":true,\"source\":\"" + source + "\"}");
 
-        TariffGate.LabelEditorAvailable.Should().BeFalse($"на «Старте» source={source} — не покупка");
+        TariffGate.LabelEditorAvailable.Should().BeTrue($"сервер включил дополнение (source={source}) — касса слушает сервер");
     }
 
     [Fact]

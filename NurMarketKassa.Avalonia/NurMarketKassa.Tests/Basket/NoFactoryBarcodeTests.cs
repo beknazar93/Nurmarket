@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Text.Json.Nodes;
 using FluentAssertions;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Models.Pos;
@@ -7,7 +9,7 @@ using NurMarketKassa.ViewModels.Main;
 namespace NurMarketKassa.Tests.Basket;
 
 /// <summary>2026-11-21 (просьба владельца): явная отметка «Без заводского штрихкода» — у хлеба на реальной базе внутренние 13-значные коды, по коду их не отличить.
-/// Хранение (общие настройки магазина + облачный ключ), автоотметка по коду нашего генератора, порядок каталога «отметка ИЛИ прежняя эвристика».</summary>
+/// Хранение (общие настройки магазина + облачный ключ; с 2026-12-27 — только на устройстве), автоотметка по коду нашего генератора, порядок каталога «отметка ИЛИ прежняя эвристика».</summary>
 [Collection("Wave5Database")]
 public sealed class NoFactoryBarcodeTests : IDisposable
 {
@@ -118,15 +120,28 @@ public sealed class NoFactoryBarcodeTests : IDisposable
         NoFactoryBarcodes.Refresh().Should().BeFalse("без изменений");
     }
 
+    // 2026-12-27 (бэкенд: ключ ~62 КБ у одного магазина при пределе 64 КБ, растёт с числом товаров): список — только этого устройства.
+    // В облако не уходит (нет в общих/личных ключах), а старая копия из облака не затирает локальный список.
     [Fact]
-    public void CloudKey_IsInCompanyKeys_AndPropertyExists()
+    public void CloudKey_IsDeviceLocal_NotSent_AndCloudCopyIgnored()
     {
         typeof(UserPreferences).GetProperty(NoFactoryBarcodes.CloudKey).Should().NotBeNull();
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "NurMarketKassa.Infrastructure", "Services", "SettingsCloudSync.cs")))
-            dir = dir.Parent;
-        dir.Should().NotBeNull();
-        File.ReadAllText(Path.Combine(dir!.FullName, "NurMarketKassa.Infrastructure", "Services", "SettingsCloudSync.cs")).Should().Contain("NoFactoryBarcodes.CloudKey");
+        const BindingFlags Priv = BindingFlags.NonPublic | BindingFlags.Static;
+        var sync = typeof(SettingsCloudSync);
+        var company = (string[])sync.GetField("CompanyKeys", Priv)!.GetValue(null)!;
+        var all = (string[])sync.GetField("AllKeys", Priv)!.GetValue(null)!;
+        SettingsCloudSync.DeviceLocalKeys.Should().Contain(NoFactoryBarcodes.CloudKey);
+        company.Should().NotContain(NoFactoryBarcodes.CloudKey, "в общий документ магазина не отправляется");
+        all.Should().NotContain(SettingsCloudSync.DeviceLocalKeys, "ни один ключ устройства не синхронизируется");
+
+        // Получение из облака: в документе лежит старая копия — локальный список не меняется.
+        UserPreferences.Instance.NoFactoryBarcodeIdsJson = "[\"local1\"]";
+        var server = new JsonObject { [NoFactoryBarcodes.CloudKey] = "[\"stale1\",\"stale2\"]" };
+        var apply = sync.GetMethod("Apply", Priv)!;
+        var applied = (List<string>)apply.Invoke(null, [server, company, new HashSet<string>()])!;
+
+        applied.Should().NotContain(NoFactoryBarcodes.CloudKey);
+        UserPreferences.Instance.NoFactoryBarcodeIdsJson.Should().Be("[\"local1\"]", "облачная копия не затирает список устройства");
     }
 
     [Fact]
