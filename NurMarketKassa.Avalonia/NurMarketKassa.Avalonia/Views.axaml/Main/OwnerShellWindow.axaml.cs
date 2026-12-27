@@ -262,6 +262,10 @@ public partial class OwnerShellWindow : Window, IMainShell
             // ABC — параллельно с загрузкой сводки: он считается локально и сервера не ждёт.
             _ = RefreshAbcAsync();
             await RefreshAsync().ConfigureAwait(true);
+            // 2026-12-27 (утечка UI-прогона, цепочка RentalDueNotifier.Changed → закрытое OwnerShellWindow): окно закрыли, пока шла первая сводка, — Closed уже отписал
+            // и остановил всё, а подписки и таймеры ниже включились бы после него и держали закрытое окно навсегда (и опрашивали сервер). Закрыто — ничего не запускаем.
+            if (_cts.IsCancellationRequested)
+                return;
             _timer.Start();
             StartTelegramBot();
             _telegramTimer.Start();

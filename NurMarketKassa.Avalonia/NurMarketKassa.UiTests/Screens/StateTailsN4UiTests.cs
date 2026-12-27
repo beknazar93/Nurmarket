@@ -155,6 +155,9 @@ public sealed class NumberFormatRatchetTests
     private static readonly System.Text.RegularExpressions.Regex InAxaml = new(
         @"StringFormat=[^""]*\{0:(?:[FN]\d|0[0#,.]*)\}", System.Text.RegularExpressions.RegexOptions.Compiled);
 
+    private static readonly System.Text.RegularExpressions.Regex GuidFormat = new(
+        @"Guid\.NewGuid\(\)\.ToString\(\s*""[NnDd]""\s*\)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
     private static readonly string ListPath = Path.Combine(Snapshots.PngSnapshot.BaselineDir, "..", "known-number-formats.txt");
 
     private static string AppDir => Path.GetFullPath(Path.Combine(Snapshots.PngSnapshot.BaselineDir, "..", "..", "..", "NurMarketKassa.Avalonia"));
@@ -179,6 +182,9 @@ public sealed class NumberFormatRatchetTests
                     // журнал — не экран
                     if (isCode && (line.Contains("PosLogger.Log(", StringComparison.Ordinal) || line.Contains("LogFailure(", StringComparison.Ordinal)))
                         continue;
+                    // 2026-12-27: Guid.ToString("N") — идентификатор, а не число на экране (ложная сработка на ключе перевода денег)
+                    if (isCode)
+                        line = GuidFormat.Replace(line, "");
                     count += (isCode ? InCode : InAxaml).Matches(line).Count;
                 }
                 if (count > 0)

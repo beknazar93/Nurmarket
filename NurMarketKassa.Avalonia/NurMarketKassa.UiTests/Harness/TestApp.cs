@@ -43,6 +43,9 @@ internal static class HeadlessRootServices
 
     private static object? CurrentLocator() => typeof(AvaloniaLocator).GetProperty("CurrentMutable", Any)?.GetValue(null);
 
+    /// <summary>2026-12-27: текущая область служб (у каждого теста своя) — чтобы отличать объекты прошлых тестов от объектов этого (CatalogListFixture).</summary>
+    internal static object? CurrentScope() => CurrentLocator();
+
     /// <summary>При загрузке сборки тестов ни одной области ещё нет — текущий локатор и есть корневой.</summary>
     [ModuleInitializer]
     internal static void CaptureRoot() => _root = CurrentLocator();
@@ -62,6 +65,10 @@ internal static class HeadlessRootServices
                 return;
             BindConstant(typeof(IFontManagerImpl), fonts);
             BindConstant(typeof(ITextShaperImpl), shaper);
+            // 2026-12-26 (утечка памяти UI-прогона: testhost рос до 12 ГБ; снимок кучи — 2 890 GlyphTypefaceImpl при 3 живых окнах): FontManager.Current
+            // создаётся и кладётся в ТЕКУЩУЮ область служб — у каждого теста своя область, значит свой FontManager и заново загруженные шрифты
+            // (~15 на тест, с неуправляемыми данными Skia). Один общий FontManager в корневой области — шрифты грузятся один раз на весь прогон.
+            BindConstant(typeof(Avalonia.Media.FontManager), Avalonia.Media.FontManager.Current);
             // 2026-11-21 (PlatformNotSupportedException в Dispatcher.PushFrame, 1 мс, в случайных тестах: 3 раза за ~10 полных прогонов): Dispatcher.UIThread создаётся при первом обращении
             // и берёт IDispatcherImpl из ТЕКУЩЕЙ области служб; если не нашёл — делает NullDispatcherImpl, у которого PushFrame бросает PlatformNotSupportedException. Headless кладёт реализацию
             // только в область теста, и фоновая задача прежнего теста, обратившаяся к Dispatcher.UIThread в промежутке между сбросом диспетчера и настройкой платформы нового теста

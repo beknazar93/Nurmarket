@@ -59,9 +59,26 @@ public static class CatalogListFixture
         return tile;
     }
 
+    private static readonly List<(object? Scope, CatalogPanelView View, CatalogPanelViewModel Vm)> Live = new();
+
+    private static void ReleaseLeftovers()
+    {
+        var scope = HeadlessRootServices.CurrentScope();
+        foreach (var old in Live.Where(l => !ReferenceEquals(l.Scope, scope)).ToList())
+        {
+            try { old.View.DataContext = null; } catch { /* окно прошлого теста */ }
+            old.Vm.Dispose();
+            Live.Remove(old);
+        }
+    }
+
     /// <summary>Окно шириной <paramref name="width"/> с панелью каталога; вкладка — «Все товары» (0) или «Весовые» (1).</summary>
     public static Built Create(double width, double height = 700, int tab = 0, Action<CatalogProductTileVm>? onSelected = null, Action<List<CatalogProductTileVm>>? tweakItems = null)
     {
+        // 2026-12-27 (утечка UI-прогона: статическое NoFactoryBarcodes.Changed держало 32 модели каталога с их окнами и отрисовкой Skia): многие тесты не вызывают
+        // Dispose у Built (а ScreenCatalog берёт только .Window), модель остаётся подписанной на статические события навсегда. Модели ПРОШЛЫХ тестов (другая область служб)
+        // отписываем здесь; окно закрыли — модель отписывается сама.
+        ReleaseLeftovers();
         var vm = new CatalogPanelViewModel(new FakeCache(), new InlineDispatcher(), new Online(), onSelected); // 2026-11-20: onSelected — проверка «нажатие по плитке кладёт товар в чек» (просмотр фото)
         var items = new List<CatalogProductTileVm>
         {
@@ -77,6 +94,8 @@ public static class CatalogListFixture
         vm.SelectedTabIndex = tab;
         var view = new CatalogPanelView { DataContext = vm };
         var window = new Window { Width = width, Height = height, SizeToContent = SizeToContent.Manual, Content = view };
+        window.Closed += (_, _) => vm.Dispose();
+        Live.Add((HeadlessRootServices.CurrentScope(), view, vm));
         return new Built(window, view, vm);
     }
 }

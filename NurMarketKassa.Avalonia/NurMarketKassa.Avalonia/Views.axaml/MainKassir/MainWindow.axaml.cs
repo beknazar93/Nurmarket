@@ -355,7 +355,15 @@ public partial class MainWindow : Window
                 (name, price) => _viewModel.Basket.AddCustomItem(name, price, 1, false));
             _ = window.ShowDialog(this);
         };
-        NurMarketKassa.AvaloniaHost.Views.Main.Controls.BasketExtraActions.OpenRentals ??= _viewModel.SideMenu.NavigateRentalAction;
+        // 2026-12-27 (утечка UI-прогона: статическое OpenRentals держало закрытое окно кассы): было «??=» — после смены кассира (новое окно) «Прокат» из «Ещё»
+        // вёл в меню старого, закрытого окна. Теперь ставит каждое окно (действие берётся в момент нажатия) и снимает своё при закрытии.
+        Action openRentals = () => _viewModel.SideMenu.NavigateRentalAction?.Invoke();
+        NurMarketKassa.AvaloniaHost.Views.Main.Controls.BasketExtraActions.OpenRentals = openRentals;
+        Closed += (_, _) =>
+        {
+            if (NurMarketKassa.AvaloniaHost.Views.Main.Controls.BasketExtraActions.OpenRentals == openRentals)
+                NurMarketKassa.AvaloniaHost.Views.Main.Controls.BasketExtraActions.OpenRentals = null;
+        };
         // 2026-11-13: «Ремонт и сервис» и «Trade-in / скупка» — подключаемые функции Маркетплейса (MainWindow.ServiceDesk.cs).
         _viewModel.SideMenu.NavigateRepairAction ??= NavigateRepair;
         _viewModel.SideMenu.NavigateTradeInAction ??= NavigateTradeIn;
