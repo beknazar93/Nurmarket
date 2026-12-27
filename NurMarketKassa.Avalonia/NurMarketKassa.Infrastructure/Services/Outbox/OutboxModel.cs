@@ -258,6 +258,14 @@ public static class OutboxText
 
     public static string RemoveConfirm => Tr.T("Эти данные не попадут на сервер. Убрать?", "Бул маалыматтар серверге түшпөйт. Алып салалыбы?", "This data will not reach the server. Remove?", "Bu veriler sunucuya ulaşmayacak. Kaldırılsın mı?", "Bu ma'lumotlar serverga tushmaydi. Olib tashlansinmi?");
 
+    /// <summary>2026-12-28 (аудит денег/остатков, п. 4): подтверждение для внесения/изъятия с отказом «смена закрыта» — его вносят на сайте вручную.</summary>
+    public static string RemoveCashEnteredManuallyConfirm => Tr.T(
+        "Операция внесена вручную на сайте — убрать из очереди? Касса больше не будет её отправлять.",
+        "Операция сайтка кол менен киргизилди — кезектен алып салалыбы? Касса аны мындан ары жөнөтпөйт.",
+        "The operation was entered manually on the website — remove it from the queue? The till will no longer send it.",
+        "İşlem web sitesine elle girildi — kuyruktan kaldırılsın mı? Kasa artık onu göndermeyecek.",
+        "Operatsiya saytga qo'lda kiritildi — navbatdan olib tashlansinmi? Kassa uni boshqa yubormaydi.");
+
     public static string Removed => Tr.T("Запись убрана из очереди.", "Жазуу кезектен алынды.", "The item was removed from the queue.", "Kayıt kuyruktan kaldırıldı.", "Yozuv navbatdan olib tashlandi.");
 
     public static string RemoveFailed => Tr.T("Убрать не получилось — запись изменилась. Обновите список.", "Алып салуу мүмкүн болгон жок — жазуу өзгөрдү. Тизмени жаңыртыңыз.", "Could not remove — the item has changed. Refresh the list.", "Kaldırılamadı — kayıt değişti. Listeyi yenileyin.", "Olib tashlab bo'lmadi — yozuv o'zgargan. Ro'yxatni yangilang.");

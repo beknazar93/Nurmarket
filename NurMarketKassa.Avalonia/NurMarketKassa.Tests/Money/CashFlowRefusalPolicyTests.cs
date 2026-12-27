@@ -26,6 +26,54 @@ public sealed class CashFlowRefusalPolicyTests
         CashFlowRefusalPolicy.Classify(new HttpRequestException("сеть")).Should().Be(CashFlowRefusal.None);
     }
 
+    // 2026-12-28 (аудит денег/остатков, п. 6): 400 без кода со словами already/closed/«закрыт» раньше считался «смена закрыта» — вставали все операции смены.
+    [Theory]
+    [InlineData("""{"source_id":["cash flow with this source id already exists."]}""", "cash flow with this source id already exists.")]
+    [InlineData("""{"source_id":["Движение денег с таким source id уже существует."]}""", "ошибка")]
+    [InlineData(null, "Cash flow with this source id already exists.")]
+    [InlineData("""{"code":"duplicate_source_id","detail":"x"}""", "x")]
+    public void DuplicateSourceId_IsAlreadyRecorded_NotShiftClosed(string? json, string message)
+    {
+        CashFlowRefusalPolicy.Classify(Api(400, json, message)).Should().Be(CashFlowRefusal.AlreadyRecorded, "дубликат по source_id — операция уже записана");
+        CashFlowRefusalPolicy.CodeOf(CashFlowRefusal.AlreadyRecorded).Should().BeNull("это не отказ — отметки отказа нет");
+    }
+
+    [Theory]
+    [InlineData("Касса закрыта")]
+    [InlineData("Cashbox is closed")]
+    [InlineData("Period already exists")]
+    [InlineData("Сумма закрытия смены указана неверно")]
+    [InlineData("Смена: сумма закрытия неверна")]
+    public void NoCode_UnrelatedClosedOrAlreadyWords_AreNotShiftClosed(string text)
+    {
+        CashFlowRefusalPolicy.Classify(Api(400, $$"""{"detail":"{{text}}"}""", text)).Should().Be(CashFlowRefusal.Rejected, $"«{text}» — не про закрытую смену");
+    }
+
+    [Theory]
+    [InlineData("Смена уже закрыта.")]
+    [InlineData("Смена закрыта")]
+    [InlineData("Смена не открыта. Сначала откройте смену")]
+    [InlineData("У вас нет открытой смены в этой кассе.")]
+    [InlineData("Shift is closed")]
+    [InlineData("Shift already closed")]
+    [InlineData("Shift is not open")]
+    [InlineData("No open shift for this cashbox")]
+    public void NoCode_ExactShiftPhrases_AreShiftClosed(string text)
+    {
+        CashFlowRefusalPolicy.Classify(Api(400, $$"""{"detail":"{{text}}"}""", text)).Should().Be(CashFlowRefusal.ShiftClosed);
+    }
+
+    [Theory]
+    [InlineData("shift_already_closed")]
+    [InlineData("already_closed")]
+    [InlineData("shift_is_closed")]
+    [InlineData("closed")]
+    [InlineData("shift_not_open")]
+    public void ShiftClosedCodes_StillRecognized(string code)
+    {
+        CashFlowRefusalPolicy.Classify(Api(400, $$"""{"code":"{{code}}","detail":"Операция недоступна"}""")).Should().Be(CashFlowRefusal.ShiftClosed);
+    }
+
     [Fact]
     public void Forbidden_BacksOffToSixHours_NotEveryMinute()
     {

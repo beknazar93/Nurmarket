@@ -27,18 +27,23 @@ public static class ShiftCloseRetry
             || message.Contains("не найден", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>2026-12-10 (жалоба бэкенда: закрытие смены, которую сервер уже закрыл — в полночь или по таймауту 24 ч, — повторялось каждые секунды, 400 ~3000 раз в день): прямые признаки
-    /// «смена уже не открыта» в тексте ответа — «закрыта», «Смена не открыта», «already», «closed», «not open», «no open shift», коды shift_closed / shift_not_open / no_open_shift.
-    /// «Не найден» сюда НЕ входит: «Касса не найдена» не значит, что смена закрыта — такие ответы сверяются со списком открытых смен (См-6).</summary>
+    /// «смена уже не открыта» в тексте ответа. «Не найден» сюда НЕ входит: «Касса не найдена» не значит, что смена закрыта — такие ответы сверяются со списком открытых смен (См-6).</summary>
+    /// <remarks>2026-12-28 (аудит денег/остатков, п. 6): раньше хватало ОТДЕЛЬНЫХ слов «закрыт» / «already» / «closed» — ложные срабатывания: «… with this source id already exists»
+    /// (дубликат, т. е. операция УЖЕ записана) и «Касса закрыта» считались «смена закрыта», и внесения/изъятия всей смены вставали навсегда.
+    /// Теперь — только фразы про СМЕНУ: «смена (уже) закрыта», «смена не открыта», «нет открытой смены», «shift (is/already) closed», «shift is not open», «no open shift» и коды в тексте.</remarks>
     internal static bool SaysShiftClosed(string? message) =>
         !string.IsNullOrWhiteSpace(message)
-        && (message.Contains("закрыт", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("already", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("не открыт", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("closed", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("not open", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("no open", StringComparison.OrdinalIgnoreCase)
+        && (ShiftClosedPhrase.IsMatch(message)
             || message.Contains("shift_not_open", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("no_open_shift", StringComparison.OrdinalIgnoreCase));
+            || message.Contains("no_open_shift", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("shift_closed", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("shift_already_closed", StringComparison.OrdinalIgnoreCase));
+
+    // 2026-12-28 (п. 6): «смен…» и в пределах одной части фразы (без точки/запятой) «закрыт(а/о/ы)» или «не открыт(а/о/ы)» — «закрытия» (сумма закрытия) не в счёт;
+    // «нет открытой смены»; по-английски — «shift … closed / not open», «no open shift».
+    private static readonly System.Text.RegularExpressions.Regex ShiftClosedPhrase = new(
+        @"смен\w*[^.!?\n,;:]{0,30}?(?:закрыт[аоы]?|не\s+открыт[аоы]?)\b|нет\s+открыт\w*\s+смен|\bshift\b[^.!?\n,;:]{0,30}?\b(?:closed|not\s+open(?:ed)?)\b|\bno\s+open(?:ed)?\s+shifts?\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>2026-12-10: ответ на закрытие смены — отказ 400/404 (смена не принимает закрытие). 429/5xx/сеть сюда не входят — они повторяются с паузой как раньше.</summary>
     internal static bool IsCloseRefusalOfMissingShift(ApiException ex) =>

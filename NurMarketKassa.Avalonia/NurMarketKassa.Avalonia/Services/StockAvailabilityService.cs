@@ -100,22 +100,27 @@ public static class StockAvailabilityService
             return true;
         // 2026-12-26 (живая проверка 1.18.15: продажа в минус выключена по умолчанию): товар — часть ОТКРЫТОЙ туши, остаток ведётся у туши, а не у карточки —
         //   нулевой остаток карточки не блокирует, пока у открытых туш хватает веса (вес неизвестен — решает сервер, как и при проведении чека: NegativeStockPolicy «туша»).
-        if (CarcassCovers(productId, qtyToAdd + GetCurrentCartQuantity(productId, cart)))
+        // 2026-12-28 (аудит денег/остатков, п. 1): вес считается по ВСЕМ частям этих туш в чеке (раньше — только этого товара), то же правило — перед оплатой (EvaluateCurrentCart).
+        if (CarcassStockRule.Covers(productId, qtyToAdd, CartLinesInStockUnits(cart)))
             return true;
 
         var available = GetAvailableToAdd(productId, cart, excludeDeferredEntryId, additionalReserved);
         return NegativeStockPolicy.HasStock(available, qtyToAdd, isService: false, PieceOptionOf(productId)); // 2026-12-22 (В-1): допуск полштуки у товара из пачки
     }
 
-    /// <summary>2026-12-26: у открытых туш этого товара хватает веса на <paramref name="neededKg"/> (или вес туши сервер не прислал). Открытых туш нет — false (проверяется остаток карточки).</summary>
-    public static bool CarcassCovers(string productId, double neededKg)
+    /// <summary>2026-12-28 (аудит денег/остатков, п. 1): строки чека (товар, количество в единицах остатка) — для общего правила туш <see cref="CarcassStockRule.Covers"/>.</summary>
+    private static List<(string ProductId, double Kg)> CartLinesInStockUnits(ICartService cart)
     {
-        var carcasses = ServerCarcasses.ForProduct(productId);
-        if (carcasses.Count == 0)
-            return false;
-        if (carcasses.Any(c => c.RemainingKg is null))
-            return true;
-        return carcasses.Sum(c => c.RemainingKg ?? 0m) + 0.0005m >= (decimal)neededKg;
+        var lines = new List<(string, double)>();
+        if (!cart.HasCart)
+            return lines;
+        foreach (var it in CartDisplayHelper.EnumerateItems(cart.Root))
+        {
+            var productId = CartDisplayHelper.TryProductId(it);
+            if (!string.IsNullOrEmpty(productId))
+                lines.Add((productId, CartDisplayHelper.LineQuantityInStockUnits(it, ResolveTile(productId))));
+        }
+        return lines;
     }
 
     /// <summary>2026-12-22 (приёмка Fable В-1): упаковка товара «поштучно из упаковки» — для допуска хвоста округления сервера (<see cref="NegativeStockPolicy.Tolerance"/>).</summary>
@@ -163,10 +168,15 @@ public static class StockAvailabilityService
             return Array.Empty<(string, StockLineStatus)>();
 
         var issues = new List<(string, StockLineStatus)>();
+        List<(string ProductId, double Kg)>? lines = null;
         foreach (var it in CartDisplayHelper.EnumerateItems(cart.Root))
         {
             var productId = CartDisplayHelper.TryProductId(it);
             if (string.IsNullOrEmpty(productId) || IsService(productId))
+                continue;
+            // 2026-12-28 (аудит денег/остатков, п. 1): часть открытой туши — то же правило, что при добавлении (CanAddQuantity): вес всех частей этих туш в чеке ≤ остатка туш.
+            //   Раньше здесь смотрелся только остаток карточки (у части он 0) — «Оплатить» показывало «не хватает товара» на то, что добавилось без вопросов.
+            if (CarcassStockRule.IsCarcassPart(productId) && CarcassStockRule.Covers(productId, 0, lines ??= CartLinesInStockUnits(cart)))
                 continue;
 
             var qty = CartDisplayHelper.LineQuantityInStockUnits(it, ResolveTile(productId));

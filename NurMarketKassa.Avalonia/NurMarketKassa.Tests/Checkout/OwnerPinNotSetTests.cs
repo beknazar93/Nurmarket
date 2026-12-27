@@ -51,6 +51,33 @@ public sealed class OwnerPinNotSetTests
         h.Prompts.Errors.Should().BeEmpty();
     }
 
+    // 2026-12-28 (аудит денег/остатков, п. 7): без связи has_pin не спрашиваем — окно PIN сразу; при связи ждём не дольше предела (2 с), потом окно PIN как раньше.
+    [Fact]
+    public async Task HasPin_Offline_NoWait_NoRequest()
+    {
+        var called = false;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var got = await SyncService.OwnerPinIsSetCoreAsync(async ct => { called = true; await Task.Delay(Timeout.Infinite, ct); return true; },
+            offline: true, TimeSpan.FromSeconds(30));
+        got.Should().BeNull("нет связи — окно PIN как раньше");
+        called.Should().BeFalse("сервер не спрашиваем");
+        sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task HasPin_SlowServer_GivesUpAfterTimeout_ReturnsNull()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        (await SyncService.OwnerPinIsSetCoreAsync(async ct => { await Task.Delay(Timeout.Infinite, ct); return false; }, false, TimeSpan.FromMilliseconds(150)))
+            .Should().BeNull("ответа нет — окно PIN как раньше (сервер всё равно проверит PIN)");
+        (await SyncService.OwnerPinIsSetCoreAsync(async _ => { await Task.Delay(Timeout.Infinite); return false; }, false, TimeSpan.FromMilliseconds(150)))
+            .Should().BeNull("и запрос, не слушающий отмену, не держит кассира");
+        sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+        (await SyncService.OwnerPinIsSetCoreAsync(_ => Task.FromResult<bool?>(false), false, TimeSpan.FromSeconds(2))).Should().BeFalse();
+        (await SyncService.OwnerPinIsSetCoreAsync(_ => Task.FromResult<bool?>(true), false, TimeSpan.FromSeconds(2))).Should().BeTrue();
+        SyncService.OwnerPinCheckTimeout.Should().Be(TimeSpan.FromSeconds(2), "при обычной связи кассир ждёт не больше 2 с (было 5)");
+    }
+
     [Theory]
     [InlineData("""{"require_pin":false,"has_pin":false}""", false)]
     [InlineData("""{"require_pin":true,"has_pin":true}""", true)]

@@ -974,7 +974,7 @@ public sealed class OutboxWindow : Window
         var detail = $"«{item.KindLabel}» {item.Title}" + (item.Amount is { } a ? " — " + MoneyText.Som(a) : "") + (string.IsNullOrWhiteSpace(item.Reason) ? "" : "\n" + item.Reason);
         var ok = await PosConfirmDialog.ShowModalAsync(this,
             T("Убрать из очереди", "Кезектен алып салуу", "Remove from queue", "Kuyruktan kaldır", "Navbatdan olib tashlash"),
-            OutboxText.RemoveConfirm + "\n\n" + detail,
+            (item.Kind == OutboxKind.CashOperation ? OutboxText.RemoveCashEnteredManuallyConfirm : OutboxText.RemoveConfirm) + "\n\n" + detail, // 2026-12-28 (аудит денег/остатков, п. 4)
             T("Убрать", "Алып салуу", "Remove", "Kaldır", "Olib tashlash"),
             T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish"),
             PosConfirmAccent.Danger).ConfigureAwait(true);

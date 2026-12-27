@@ -11,6 +11,8 @@ public enum CashFlowRefusal
     ShiftClosed,
     /// <summary>Другой постоянный отказ 4xx (400/404/409/422).</summary>
     Rejected,
+    /// <summary>2026-12-28 (аудит денег/остатков, п. 6): 400/409 «движение с этим source_id уже есть» — операция УЖЕ записана на сервере (ответ на прошлую попытку потерялся): это успех, не отказ.</summary>
+    AlreadyRecorded,
 }
 
 /// <summary>2026-12-26 (логи сервера, жалоба бэкенда п. 2): у кассира выключено право «Менять: кассы», POST construction/cashflows/ отвечает 403, а касса повторяла его
@@ -33,6 +35,9 @@ public static class CashFlowRefusalPolicy
     {
         if (ex is not ApiException api)
             return CashFlowRefusal.None;
+        // 2026-12-28 (аудит денег/остатков, п. 6): дубликат по source_id проверяется ПЕРВЫМ — раньше «already exists» в тексте считалось «смена закрыта».
+        if (api.StatusCode is 400 or 409 && IsDuplicateSourceId(api))
+            return CashFlowRefusal.AlreadyRecorded;
         return api.StatusCode switch
         {
             403 => CashFlowRefusal.Forbidden,
@@ -40,6 +45,38 @@ public static class CashFlowRefusalPolicy
             400 or 404 or 409 or 422 => CashFlowRefusal.Rejected,
             _ => CashFlowRefusal.None,
         };
+    }
+
+    /// <summary>2026-12-28 (аудит денег/остатков, п. 6): сервер сказал, что движение с этим source_id (id операции на кассе) уже есть — DRF «… with this source id already exists»
+    /// в поле source_id или в тексте, или коды duplicate / duplicate_source_id / source_id_exists / already_exists. Идемпотентность по source_id — та же, что сверка перед отправкой.</summary>
+    public static bool IsDuplicateSourceId(ApiException api)
+    {
+        var code = ShiftCloseRetry.ServerCode(api);
+        if (code is "duplicate" or "duplicate_source_id" or "source_id_exists" or "source_id_duplicate" or "already_exists")
+            return true;
+        static bool SaysExists(string? text) =>
+            !string.IsNullOrWhiteSpace(text)
+            && (text.Contains("already exist", StringComparison.OrdinalIgnoreCase) || text.Contains("уже существ", StringComparison.OrdinalIgnoreCase));
+        static bool MentionsSource(string? text) =>
+            !string.IsNullOrWhiteSpace(text)
+            && (text.Contains("source id", StringComparison.OrdinalIgnoreCase) || text.Contains("source_id", StringComparison.OrdinalIgnoreCase));
+        try
+        {
+            if (api.Payload is { ValueKind: System.Text.Json.JsonValueKind.Object } p && p.TryGetProperty("source_id", out var field))
+            {
+                var raw = field.ValueKind == System.Text.Json.JsonValueKind.String ? field.GetString() : field.GetRawText();
+                if (SaysExists(raw))
+                    return true;
+            }
+            var all = api.Payload is { ValueKind: System.Text.Json.JsonValueKind.Object or System.Text.Json.JsonValueKind.Array } body ? body.GetRawText() : null;
+            if (MentionsSource(all) && SaysExists(all))
+                return true;
+        }
+        catch (InvalidOperationException)
+        {
+            // тело не читается — судим по тексту
+        }
+        return MentionsSource(api.Message) && SaysExists(api.Message);
     }
 
     public static string? CodeOf(CashFlowRefusal r) => r switch

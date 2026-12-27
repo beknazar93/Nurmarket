@@ -193,6 +193,16 @@ public sealed class CashTransferAttempt
         Key = _newKey();
     }
 
+    /// <summary>2026-12-28 (аудит денег/остатков, п. 3): продолжить незавершённый перевод после перезапуска кассы — тот же запрос и ТОТ ЖЕ ключ повтора
+    /// (из <see cref="CashTransferUnfinishedStore"/>), поля заморожены. Раньше ключ жил только в памяти — после падения повтор уходил новым ключом.</summary>
+    public static CashTransferAttempt Resume(string key, CashTransferRequest pending, Func<string>? newKey = null)
+    {
+        var a = new CashTransferAttempt(newKey) { Key = key };
+        a.OnSent(pending);
+        a.OnUnknown();
+        return a;
+    }
+
     public string Key { get; private set; }
 
     /// <summary>Ответа на прошлую отправку нет — менять поля нельзя, только «Повторить» тем же ключом.</summary>

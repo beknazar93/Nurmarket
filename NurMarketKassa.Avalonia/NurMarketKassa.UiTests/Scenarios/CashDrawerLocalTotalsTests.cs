@@ -57,4 +57,26 @@ public sealed class CashDrawerLocalTotalsTests : IDisposable
         ShiftCashOperationsStore.NetForShift(shift).Should().Be(0m, "внесено 1 000 и изъято 1 000 — «Касса:» в шапке не меняется");
         ShiftCashOperationsStore.LoadAll().Where(o => o.Id == deposit.Id || o.Id == withdrawal.Id).Should().HaveCount(2);
     }
+
+    // 2026-12-28 (аудит денег/остатков, п. 2): перевод денег пишется в журнал смены сразу «отправленным» — ни одного мгновения в неотправленных,
+    // иначе фоновая отправка (ShiftCashFlowSync.PushPendingAsync) успевала отправить его на сервер вторым движением.
+    [Fact]
+    public void Transfer_AppendSynced_NeverPending_AndNotCountedTwice()
+    {
+        var shift = Guid.NewGuid().ToString();
+        PosApp.ActiveShiftId = shift;
+        var withdrawal = new CashOperationModel { Id = "transfer-" + Guid.NewGuid().ToString("N"), Type = "Изъятие", Kind = CashOperationKind.Withdrawal, Amount = 700m, Cashier = "тест", Comment = "Перевод №tr-1" };
+        var deposit = new CashOperationModel { Id = "transfer-" + Guid.NewGuid().ToString("N"), Type = "Внесение", Kind = CashOperationKind.Deposit, Amount = 300m, Cashier = "тест", Comment = "Перевод №tr-2" };
+        _ops.AddRange([withdrawal.Id, deposit.Id]);
+
+        ShiftCashOperationsStore.AppendSynced(withdrawal, "tr-1", "cash_transfer_out");
+        ShiftCashOperationsStore.AppendSynced(deposit, "tr-2", ShiftCashOperationsStore.ShiftDrawerInflowKind);
+
+        ShiftCashOperationsStore.PendingAll().Should().NotContain(p => p.Id == withdrawal.Id || p.Id == deposit.Id, "перевод уже учтён сервером — отправлять нечего");
+        ShiftCashOperationsStore.PendingForShift(shift).Should().BeEmpty();
+        ShiftCashOperationsStore.PendingShiftIds().Should().NotContain(shift);
+        ShiftCashOperationsStore.NetForShift(shift).Should().Be(0m, "сервер уже учёл перевод в expected_cash — местная запись не вычитается и не прибавляется второй раз");
+        ShiftCashOperationsStore.SumsForShift(shift).Should().Be((300m, 700m), "в журнале смены перевод виден");
+        FluentActions.Invoking(() => ShiftCashOperationsStore.AppendSynced(Op("Изъятие", 1m), " ", null)).Should().Throw<ArgumentException>();
+    }
 }

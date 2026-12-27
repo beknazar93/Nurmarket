@@ -98,6 +98,9 @@ public sealed class CashOperationsOutboxSource : IOutboxSource
             var withdrawal = NurMarketKassa.Models.CashOperationModel.ResolveKind(o.Type) == NurMarketKassa.Models.CashOperationKind.Withdrawal;
             var offlineShift = (o.ShiftId ?? "").StartsWith("offline-", StringComparison.OrdinalIgnoreCase);
             var refusalReason = refusals.TryGetValue(o.Id, out var refused) ? CashFlowRefusalPolicy.ReasonText(refused.Code) : null;
+            // 2026-12-28 (аудит денег/остатков, п. 4): «смена закрыта» — текст велит внести операцию на сайте; после этого владелец/админ может убрать строку
+            //   (права и подтверждение — OutboxService.Remove и окно «Неотправленное»). Остальные отказы (нет права) не убираются — их чинят правами и «Повторить».
+            var shiftClosed = refused is not null && string.Equals(refused.Code, CashFlowRefusalPolicy.ShiftClosedCode, StringComparison.Ordinal);
             return new OutboxItem
             {
                 Source = SourceName,
@@ -117,6 +120,7 @@ public sealed class CashOperationsOutboxSource : IOutboxSource
                 Owner = o.UserId,
                 CanSend = Guid.TryParse(o.ShiftId, out _),
                 CanRetry = refusalReason is not null && Guid.TryParse(o.ShiftId, out _), // 2026-12-26: у записи с ошибкой кнопка «Повторить» (не «Отправить»)
+                CanRemove = shiftClosed,
             };
         }).ToList();
     }
@@ -132,7 +136,17 @@ public sealed class CashOperationsOutboxSource : IOutboxSource
     // 2026-12-26 (логи сервера, п. 2): «Повторить» у операции с отказом сервера — операция остаётся, затем SendAsync с manual: true (мимо паузы).
     public bool Retry(string id) => ShiftCashOperationsStore.PendingAll().Any(o => string.Equals(o.Id, id, StringComparison.OrdinalIgnoreCase));
 
-    public bool Remove(string id, string who) => false;
+    // 2026-12-28 (аудит денег/остатков, п. 4): убрать можно только операцию с отказом «смена закрыта» (её внесли на сайте вручную) — она остаётся в журнале смены
+    //   с отметкой «внесена вручную» и больше не отправляется. Кто и когда — журнал кассы (здесь и OutboxService.Audit).
+    public bool Remove(string id, string who)
+    {
+        var op = ShiftCashOperationsStore.PendingAll().FirstOrDefault(o => string.Equals(o.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (op.Id is null || !ShiftCashOperationsStore.MarkEnteredManually(id))
+            return false;
+        PosLogger.Log($"Неотправленное: {op.Type} {op.Amount.ToString("0.00", CultureInfo.InvariantCulture)} (операция {op.Id}, смена {op.ShiftId ?? "—"}) — сервер отказал «смена закрыта», " +
+                      $"операция внесена на сайте вручную, убрана из очереди. Кто: {who}.", "INFO");
+        return true;
+    }
 
     public string? ExportText(string id)
     {

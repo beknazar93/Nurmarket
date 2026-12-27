@@ -230,6 +230,19 @@ public static class ShiftCashFlowSync
                         created = await PosApp.ShiftApi.ConstructionCashFlowCreateAsync(body, cts.Token).ConfigureAwait(false);
                     }
                 }
+                catch (ApiException ex) when (CashFlowRefusalPolicy.Classify(ex) == CashFlowRefusal.AlreadyRecorded)
+                {
+                    // 2026-12-28 (аудит денег/остатков, п. 6): «движение с этим source_id уже есть» — операция УЖЕ записана (ответ на прошлую попытку потерялся
+                    //   или параллельная отправка успела раньше). Это успех: отмечаем записанной (id движения — сверкой по source_id), второго движения нет.
+                    //   Раньше слово «already» в тексте считалось «смена закрыта» — и вставали все операции смены.
+                    IReadOnlyList<(string Id, string? SourceKind)>? again = null;
+                    try { again = await NurCrmReportsApi.CashFlowsBySourceIdAsync(op.Id, cts.Token).ConfigureAwait(false); }
+                    catch (Exception lookup) when (lookup is not OperationCanceledException) { /* id движения не узнали — отметим без него */ }
+                    (string Id, string? SourceKind) row = again is { Count: > 0 } ? again[0] : ("?", sourceKind);
+                    ShiftCashOperationsStore.MarkSynced(op.Id, string.IsNullOrEmpty(row.Id) ? "?" : row.Id, string.IsNullOrEmpty(row.SourceKind) ? sourceKind : row.SourceKind);
+                    PosLogger.Log($"{op.Type} {op.Amount:0.00}: сервер ответил, что движение с этим source_id уже есть ({ex.StatusCode}: {ex.Message}) — операция уже записана, второй раз не отправляется.", "SHIFT");
+                    continue;
+                }
                 catch (ApiException ex) when (CashFlowRefusalPolicy.Classify(ex) is var refusal and not CashFlowRefusal.None)
                 {
                     // 2026-12-26 (логи сервера, п. 2): постоянный отказ — операцию не удаляем, ставим отметку и паузу; 403 (нет права «Менять: кассы») и

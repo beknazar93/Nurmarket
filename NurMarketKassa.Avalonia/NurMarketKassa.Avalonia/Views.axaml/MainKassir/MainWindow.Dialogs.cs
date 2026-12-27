@@ -649,7 +649,10 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
             var note = Tr.T("Перевод", "Которуу", "Transfer", "Transfer", "O'tkazma")
                        + (string.IsNullOrWhiteSpace(transferId) ? "" : " №" + transferId)
                        + (string.IsNullOrWhiteSpace(request.Comment) ? "" : " — " + request.Comment!.Trim());
-            ShiftCashOperationsStore.Append(new CashOperationModel
+            // 2026-12-28 (аудит денег/остатков, п. 2): запись сразу «отправленная» — одной записью файла (раньше Append + MarkSynced: в промежутке
+            //   ShiftCashFlowSync.PushPendingAsync мог отправить перевод на сервер вторым движением денег). Файл занят — исключение ниже, записи нет.
+            // Внесение — с видом «движение ящика смены»: сервер включил его в expected_cash (NetForShift его не прибавит второй раз).
+            ShiftCashOperationsStore.AppendSynced(new CashOperationModel
             {
                 Id = opId,
                 Type = isWithdrawal ? "Изъятие" : "Внесение", // ключевые слова для ResolveKind — по-русски, как у остальных записей журнала
@@ -657,15 +660,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
                 Amount = amount,
                 Cashier = PosApp.CurrentUserId ?? "",
                 Comment = note,
-            });
-            // Внесение — с видом «движение ящика смены»: сервер включил его в expected_cash (NetForShift его не прибавит второй раз).
-            ShiftCashOperationsStore.MarkSynced(opId, string.IsNullOrWhiteSpace(transferId) ? opId : transferId!, isWithdrawal ? "cash_transfer_out" : ShiftCashOperationsStore.ShiftDrawerInflowKind);
-            if (ShiftCashOperationsStore.PendingAll().Any(o => string.Equals(o.Id, opId, StringComparison.OrdinalIgnoreCase)))
-            {
-                // Отметка не записалась (файл занят) — убираем запись, иначе ShiftCashFlowSync отправил бы перевод на сервер вторым движением.
-                ShiftCashOperationsStore.Remove(opId);
-                return;
-            }
+            }, string.IsNullOrWhiteSpace(transferId) ? opId : transferId!, isWithdrawal ? "cash_transfer_out" : ShiftCashOperationsStore.ShiftDrawerInflowKind);
             PosLogger.Log($"Перевод денег: записан в журнал смены как {(isWithdrawal ? "изъятие" : "внесение")} {amount:0.00} (перевод {transferId ?? "без id"}).", "INFO");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
