@@ -643,6 +643,10 @@ public sealed class AvaloniaCatalogCacheService : ICatalogCacheService
                     || OfflineModeHelper.SellLocally || ServerOutageMonitor.IsOutage || IsFullSyncRunning())
                     continue;
 
+                // 2026-12-27: отметки «18+» товаров (is_adult) — своим курсором и фоном, такт ленты каталога не ждёт.
+                if (_catalogApi is ICatalogFeedApi adultFeed)
+                    AdultProductFlags.ScheduleSync(adultFeed, _settings.ApiBaseUrl);
+
                 // 2026-10-30: такт — через общий замок (TickFeedAsync): «Обновить» окон тоже читает ленту.
                 var result = await TickFeedAsync(feed, CancellationToken.None).ConfigureAwait(false);
 
