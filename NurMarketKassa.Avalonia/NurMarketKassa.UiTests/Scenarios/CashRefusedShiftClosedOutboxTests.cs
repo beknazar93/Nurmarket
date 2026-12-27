@@ -1,4 +1,5 @@
 ﻿using FluentAssertions;
+using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
 using Xunit;
