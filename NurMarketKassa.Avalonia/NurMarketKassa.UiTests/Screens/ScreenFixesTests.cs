@@ -135,7 +135,7 @@ public sealed class ScreenFixesTests
 
         static int BadgeCount(CatalogPanelView view) =>
             view.GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "TableListBox").GetVisualDescendants().OfType<TextBlock>()
-                .Count(t => t.IsEffectivelyVisible && (t.Text == "Весовой" || t.Text == "Штучный" || t.Text == "Шт. + поштучно"));
+                .Count(t => t.IsEffectivelyVisible && (t.Text == "Весовой" || t.Text == "Штучный" || t.Text == "Штучный + Поштучно"));
     }
 
     // ───────────── 2. приёмка при 1024: поле скана и «Очистить» читаемы ─────────────
