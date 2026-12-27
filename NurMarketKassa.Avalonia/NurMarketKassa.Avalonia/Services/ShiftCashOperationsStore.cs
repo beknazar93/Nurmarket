@@ -52,13 +52,27 @@ public static class ShiftCashOperationsStore
                 .OrderBy(o => o.CreatedAt)
                 .ToList();
 
-    public static void Append(CashOperationModel operation)
+    public static void Append(CashOperationModel operation) => Append(operation, null, null);
+
+    /// <summary>2026-12-28 (аудит денег/остатков, п. 2): запись, УЖЕ учтённая сервером (перевод денег), — одной записью файла сразу с отметкой ServerFlowId.
+    /// Раньше было Append (неотправленная) + MarkSynced: между ними фоновый ShiftCashFlowSync.PushPendingAsync мог взять её из PendingAll
+    /// и отправить на сервер вторым движением денег. Файл занят — исключение, ничего не записано (лучше без строки в журнале, чем двойное движение).</summary>
+    public static void AppendSynced(CashOperationModel operation, string serverFlowId, string? serverSourceKind)
+    {
+        if (string.IsNullOrWhiteSpace(serverFlowId))
+            throw new ArgumentException("serverFlowId", nameof(serverFlowId));
+        Append(operation, serverFlowId, serverSourceKind);
+    }
+
+    private static void Append(CashOperationModel operation, string? serverFlowId, string? serverSourceKind)
     {
         lock (FileLock)
         {
             var list = LoadStored(forWrite: true);
             list.Insert(0, new StoredCashOperation
             {
+                ServerFlowId = serverFlowId,
+                ServerSourceKind = serverSourceKind,
                 Id = operation.Id,
                 CreatedAt = operation.CreatedAt,
                 Type = operation.Type,
