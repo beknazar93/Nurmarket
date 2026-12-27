@@ -52,6 +52,7 @@ public static class ShiftCloseRetry
         if (ServerCode(ex) is { } code)
             // 2026-12-26 (логи сервера: close/ смены, закрытой в ноябре, — 401 раз за день, ответ 400): и короткие коды already_closed / shift_is_closed / closed —
             // раньше любой другой код ответа решал «не закрыта», и запись очереди жила, пока список открытых смен не ответит.
+            // 2026-12-27 (бэкенд подтвердил): точный ответ на закрытие закрытой смены — 400 code "shift_already_closed" (+ closed_at, close_reason); короткие коды — запасные.
             return code is "shift_already_closed" or "shift_closed" or "shift_not_open" or "no_open_shift" or "already_closed" or "shift_is_closed" or "closed";
         if (SaysShiftClosed(ex.Message))
             return true;
