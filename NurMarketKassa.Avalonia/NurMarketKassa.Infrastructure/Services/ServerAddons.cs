@@ -146,7 +146,7 @@ public static class ServerAddons
             var code = CodePrefix + slug;
             foreach (var item in snap.Items)
                 if (string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase))
-                    return IsActive(item) && !StartPlanPolicy.IgnoresAddonSource(item.Source); // 2026-12-26 (Б4): на «Старте» «входит в тариф» (source tariff/default/legacy) не открывает
+                    return IsActive(item); // 2026-12-27 (решение владельца «слушать сервер»): активное дополнение открыто при любом source (tariff/default/legacy тоже), и на «Старте»
             return false;
         }
         catch
