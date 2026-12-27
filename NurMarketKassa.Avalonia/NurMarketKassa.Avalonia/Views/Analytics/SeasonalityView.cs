@@ -231,11 +231,11 @@ public sealed class SeasonalityView : UserControl
                 $"Oylar bo'yicha tushum — NurCRM serverining so'nggi 12 oylik yakunlari («Xulosa» oylikdagidek). {current} — {today:dd.MM} gacha, oy hali tugamagan. Quyidagi tovarlar — shu kompyuterga yuklangan do'kon sotuvlari bo'yicha, {since} dan beri.");
         if (productsFromServer)
             _note.Text = Tr.T(
-                $"Выручка по месяцам и товары ниже — продажи магазина на сервере NurCRM за последние 12 месяцев. {current} — по {today:dd.MM}, месяц ещё не закончился.",
-                $"Айлар боюнча түшүм жана төмөнкү товарлар — NurCRM серверидеги дүкөндүн акыркы 12 айдагы сатуулары. {current} — {today:dd.MM} чейин, ай бүтө элек.",
-                $"Revenue by month and the products below are the shop's sales on the NurCRM server over the last 12 months. {current} is up to {today:dd.MM}, the month is not over yet.",
-                $"Aylara göre ciro ve aşağıdaki ürünler — NurCRM sunucusundaki mağaza satışları, son 12 ay. {current} — {today:dd.MM} tarihine kadar, ay henüz bitmedi.",
-                $"Oylar bo'yicha tushum va quyidagi tovarlar — NurCRM serveridagi do'kon sotuvlari, so'nggi 12 oy. {current} — {today:dd.MM} gacha, oy hali tugamagan.");
+                $"Выручка по месяцам и товары ниже — продажи магазина на сервере NurCRM за последние 12 месяцев. {current} — по {today:dd.MM}, месяц ещё не закончился (в списке товаров не учитывается).",
+                $"Айлар боюнча түшүм жана төмөнкү товарлар — NurCRM серверидеги дүкөндүн акыркы 12 айдагы сатуулары. {current} — {today:dd.MM} чейин, ай бүтө элек (товарлар тизмесинде эсепке алынбайт).",
+                $"Revenue by month and the products below are the shop's sales on the NurCRM server over the last 12 months. {current} is up to {today:dd.MM}, the month is not over yet (not counted in the product list).",
+                $"Aylara göre ciro ve aşağıdaki ürünler — NurCRM sunucusundaki mağaza satışları, son 12 ay. {current} — {today:dd.MM} tarihine kadar, ay henüz bitmedi (ürün listesinde sayılmaz).",
+                $"Oylar bo'yicha tushum va quyidagi tovarlar — NurCRM serveridagi do'kon sotuvlari, so'nggi 12 oy. {current} — {today:dd.MM} gacha, oy hali tugamagan (tovarlar ro'yxatida hisoblanmaydi).");
     }
 
     /// <summary>Столбики выручки магазина по месяцам. Месяцы без истории показаны пустой

@@ -1510,6 +1510,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             NurMarketKassa.Services.Api.SalesApiService.InvalidateReportCache();
             NurMarketKassa.Services.CategoryAnalyticsData.InvalidateCache(); // 2026-12-22: и отчёт «По категориям»
             _seasonalityLoaded = false;
+            _seasonProductsCache = null; // 2026-12-28: «Обновить» — и товары сезонности заново
             await LoadDataAsync(_historyFrom, _historyTo, forceRefresh: true);
         }
 

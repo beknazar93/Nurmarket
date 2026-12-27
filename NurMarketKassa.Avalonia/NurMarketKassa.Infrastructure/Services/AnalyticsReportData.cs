@@ -728,17 +728,26 @@ public sealed class AnalyticsReportData
     /// из 12 последних месяцев (вкладка «Товары» сайта, tab=products, без ограничения числа строк). Нужна программе владельца: своих продаж
     /// у неё нет, и таблица по истории «этой кассы» была пуста. months — начало месяца и товары за него; null — сервер за месяц не ответил
     /// («неизвестно», не ноль). Месяцы до первой продажи магазина — тоже «неизвестно».</summary>
-    public static SeasonalityReport BuildSeasonalityFromServer(IReadOnlyList<(DateTime MonthStart, IReadOnlyList<ServerFigures.Product>? Products)> months)
+    public static SeasonalityReport BuildSeasonalityFromServer(IReadOnlyList<(DateTime MonthStart, IReadOnlyList<ServerFigures.Product>? Products)> months, DateTime? today = null)
     {
         var monthCovered = new bool[12];
         var shopMonth = new double[12];
         var byProduct = new Dictionary<string, (string Name, double[] ByMonth)>(StringComparer.OrdinalIgnoreCase);
         DateTime? first = null, last = null;
         var started = false;
+        // 2026-12-28: текущий месяц не закончился — это не «месяц с историей»: иначе товар, который в нём ещё не продавали, считался бы «тихим»
+        var now = today ?? ServerClock.Today;
+        var currentMonth = new DateTime(now.Year, now.Month, 1);
+        var currentSales = false;
         foreach (var (monthStart, products) in months.OrderBy(m => m.MonthStart))
         {
             if (products is null)
                 continue;
+            if (monthStart >= currentMonth)
+            {
+                currentSales |= products.Any(p => p.Revenue > 0);
+                continue;
+            }
             var revenue = products.Sum(p => (double)p.Revenue);
             if (revenue > 0)
                 started = true;
@@ -762,7 +771,9 @@ public sealed class AnalyticsReportData
 
         if (!started)
             return new SeasonalityReport(null, null, 0, 0, false,
-                Tr.T("За последние 12 месяцев продаж на сервере нет.", "Акыркы 12 айда серверде сатуулар жок.", "No sales on the server in the last 12 months.", "Son 12 ayda sunucuda satış yok.", "So'nggi 12 oyda serverda sotuvlar yo'q."),
+                currentSales
+                    ? Tr.T("Полных месяцев с продажами пока нет: текущий месяц ещё не закончился.", "Сатуусу бар толук ай азырынча жок: учурдагы ай бүтө элек.", "No full month with sales yet: the current month is not over.", "Henüz satışlı tam bir ay yok: içinde bulunulan ay bitmedi.", "Sotuvli to'liq oy hali yo'q: joriy oy tugamagan.")
+                    : Tr.T("За последние 12 месяцев продаж на сервере нет.", "Акыркы 12 айда серверде сатуулар жок.", "No sales on the server in the last 12 months.", "Son 12 ayda sunucuda satış yok.", "So'nggi 12 oyda serverda sotuvlar yo'q."),
                 shopMonth, monthCovered, []);
 
         var coveredMonths = monthCovered.Count(c => c);
