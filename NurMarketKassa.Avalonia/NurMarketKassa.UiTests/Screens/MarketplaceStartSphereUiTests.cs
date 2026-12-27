@@ -48,7 +48,7 @@ public sealed class MarketplaceStartSphereUiTests : IDisposable
     private readonly string? _account = UserPreferences.Instance.LastDataAccountKey;
     private readonly string _sphere = UserPreferences.Instance.MarketSphere;
     private readonly string? _detail = UserPreferences.Instance.MarketSphereDetail;
-    private readonly string? _plan = UserPreferences.Instance.LastKnownPlanName;
+    private readonly IDisposable _plan = SavedPlan.Keep(); // 2026-12-27 (Б1): имя, код и ключ компании тарифа и ключ данных ПК
     private readonly bool _estimate = UserPreferences.Instance.EstimateEnabled;
     private readonly bool _rental = UserPreferences.Instance.RentalEnabled;
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "nurmarket-tests", "start-sphere-ui-" + Guid.NewGuid().ToString("N")[..8]);
@@ -78,10 +78,10 @@ public sealed class MarketplaceStartSphereUiTests : IDisposable
         PublicModules.SetForTests(null);
         LastCompanyProp.SetValue(null, _company);
         var p = UserPreferences.Instance;
+        _plan.Dispose();
         p.LastDataAccountKey = _account;
         p.MarketSphere = _sphere;
         p.MarketSphereDetail = _detail;
-        p.LastKnownPlanName = _plan;
         p.EstimateEnabled = _estimate;
         p.RentalEnabled = _rental;
         try { Directory.Delete(_dir, true); } catch { /* временная папка */ }
@@ -92,7 +92,7 @@ public sealed class MarketplaceStartSphereUiTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
-        UserPreferences.Instance.LastKnownPlanName = "Старт";
+        SavedPlan.Set("Старт"); // 2026-12-27 (Б1): сохранённый тариф — имя, код и ключ этой компании
         var items = new LocalMarketplaceCatalogSource(_ => { }).GetItems();
         var repair = items.Single(i => i.Id == "repair");
         repair.StatusText.Should().Be("+300 сом/мес", "на «Старте» всё платное: цена вместо «Входит в вашу сферу»");
@@ -107,7 +107,7 @@ public sealed class MarketplaceStartSphereUiTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
-        UserPreferences.Instance.LastKnownPlanName = "Стандарт";
+        SavedPlan.Set("Стандарт");
         var items = new LocalMarketplaceCatalogSource(_ => { }).GetItems();
         items.Single(i => i.Id == "repair").StatusText.Should().Be("Входит в вашу сферу");
         items.Single(i => i.Id == "module:serials").StatusText.Should().Be("Входит в вашу сферу");

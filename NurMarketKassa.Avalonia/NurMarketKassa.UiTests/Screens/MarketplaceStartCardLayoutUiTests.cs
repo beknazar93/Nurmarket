@@ -21,7 +21,7 @@ namespace NurMarketKassa.UiTests.Screens;
 public sealed class MarketplaceStartCardLayoutUiTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "nurmarket-tests", "start-card-" + Guid.NewGuid().ToString("N")[..8]);
-    private readonly string? _plan = UserPreferences.Instance.LastKnownPlanName;
+    private readonly IDisposable _plan = SavedPlan.Keep(); // 2026-12-27 (Б1): имя, код и ключ компании тарифа и ключ данных ПК
     private IDisposable? _fixture;
 
     public MarketplaceStartCardLayoutUiTests() => TestHost.Ensure();
@@ -29,7 +29,7 @@ public sealed class MarketplaceStartCardLayoutUiTests : IDisposable
     public void Dispose()
     {
         _fixture?.Dispose();
-        UserPreferences.Instance.LastKnownPlanName = _plan;
+        _plan.Dispose();
         ModalShell.WorkingAreaForTests = null;
         try { Directory.Delete(_dir, true); } catch { /* временная папка */ }
     }
@@ -43,8 +43,8 @@ public sealed class MarketplaceStartCardLayoutUiTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiShot.Setup(theme, lang);
-        UserPreferences.Instance.LastKnownPlanName = "Старт";
         _fixture = TariffBuilderFixture.Apply(_dir, "condition", "repair");
+        SavedPlan.Set("Старт"); // 2026-12-27 (Б1): после фикстуры — она меняет ключ данных ПК, а сохранённый тариф действует только для этой компании
         ModalShell.WorkingAreaForTests = new Size(width, height);
         var window = new MarketplaceWindow();
         try

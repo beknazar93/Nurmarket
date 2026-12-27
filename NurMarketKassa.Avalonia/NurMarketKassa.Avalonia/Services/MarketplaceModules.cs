@@ -55,7 +55,8 @@ internal static class MarketplaceModules
                 ? T("Входит в вашу сферу", "Сиздин чөйрөгө кирет", "Included in your sphere", "Alanınıza dahil", "Sohangizga kiradi")
                 : T("Включено", "Күйгүзүлгөн", "Enabled", "Etkin", "Yoqilgan")
             : c.Price is { } p
-                ? p.Label
+                // 2026-12-27: модуль сферы на «Старте» с 26.12 (Б4, «default» на «Старте» не включает) обычно выключен — цена та же «+N сом/мес», что у включённого (SphereIsPaid), а не «N сом/мес»
+                ? c.SphereIsPaid ? PlanMatrix.PaidLabel(c.Monthly) : p.Label
                 : T("Не включено", "Күйгүзүлгөн эмес", "Not enabled", "Etkin değil", "Yoqilmagan");
 
     private static string Day(DateTimeOffset d) => d.ToLocalTime().ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);

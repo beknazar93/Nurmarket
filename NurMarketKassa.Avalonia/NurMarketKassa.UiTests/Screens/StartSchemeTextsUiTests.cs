@@ -17,7 +17,7 @@ public sealed class StartSchemeTextsUiTests : IDisposable
 {
     private static readonly PropertyInfo LastCompanyProp = typeof(CompanyInfoService).GetProperty(nameof(CompanyInfoService.LastCompany))!;
     private readonly object? _company = LastCompanyProp.GetValue(null);
-    private readonly string? _plan = UserPreferences.Instance.LastKnownPlanName;
+    private readonly IDisposable _plan = SavedPlan.Keep(); // 2026-12-27 (Б1): имя, код и ключ компании тарифа и ключ данных ПК
 
     public StartSchemeTextsUiTests()
     {
@@ -28,7 +28,7 @@ public sealed class StartSchemeTextsUiTests : IDisposable
     public void Dispose()
     {
         LastCompanyProp.SetValue(null, _company);
-        UserPreferences.Instance.LastKnownPlanName = _plan;
+        _plan.Dispose();
     }
 
     private static List<TextBlock> OwnerSubtitles(DebtPaymentSettingsCard card) =>
@@ -39,7 +39,7 @@ public sealed class StartSchemeTextsUiTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
-        UserPreferences.Instance.LastKnownPlanName = "Старт";
+        SavedPlan.Set("Старт"); // 2026-12-27 (Б1): сохранённый тариф — имя, код и ключ этой компании
         var card = new DebtPaymentSettingsCard();
         var subs = OwnerSubtitles(card);
         subs.Should().ContainSingle();
@@ -52,7 +52,7 @@ public sealed class StartSchemeTextsUiTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
-        UserPreferences.Instance.LastKnownPlanName = "Стандарт";
+        SavedPlan.Set("Стандарт");
         var card = new DebtPaymentSettingsCard();
         OwnerSubtitles(card).Single().IsVisible.Should().BeTrue();
         card.GetLogicalDescendants().OfType<CheckBox>().Should().OnlyContain(c => c.IsVisible);
