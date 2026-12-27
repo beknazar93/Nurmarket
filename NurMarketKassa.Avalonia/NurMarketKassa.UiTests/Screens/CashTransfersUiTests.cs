@@ -198,6 +198,61 @@ public sealed class CashTransfersUiTests
         }
     }
 
+    /// <summary>2026-12-28 (аудит денег/остатков, п. 3): ответа не было, касса упала/перезапущена (память окна пуста) — новое окно берёт незавершённый перевод из файла
+    /// и повторяет его ТЕМ ЖЕ ключом; ответ сервера очищает файл.</summary>
+    [AvaloniaFact]
+    public void Unfinished_transfer_survives_restart_and_repeats_with_same_key()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new StubApi();
+        api.Answers.Enqueue(() => throw new System.Net.Http.HttpRequestException("обрыв"));
+        api.Answers.Enqueue(() => new CashTransferResult(null, true));
+        var ctx = new CashTransferContext(false, "sh-1", "cb-1", "Касса филиала номер 1");
+        var memory = typeof(CashTransferWindow).GetField("s_unfinished", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var first = new CashTransferWindow(api, ctx, () => "key-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (UiShot.Render(first)) { }
+            UiShot.Settle(10);
+            Named<TextBox>(first, "TransferAmount").Text = "4200";
+            UiShot.Settle(4);
+            UiDrive.Click(first, Named<Button>(first, "TransferSend"));
+            UiShot.Settle(8);
+        }
+        finally
+        {
+            first.Close();
+            UiShot.Pump();
+        }
+
+        memory.SetValue(null, null); // «перезапуск»: в памяти незавершённого перевода больше нет
+        CashTransferUnfinishedStore.TryLoad(PosApp.CurrentUserId).Should().NotBeNull("перевод без ответа сохранён в файле");
+
+        var second = new CashTransferWindow(api, ctx, () => "key-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (UiShot.Render(second)) { }
+            UiShot.Settle(10);
+            var send = Named<Button>(second, "TransferSend");
+            send.Content.Should().Be(CashTransferText.RepeatSame);
+            Named<TextBox>(second, "TransferAmount").IsEnabled.Should().BeFalse();
+            UiDrive.Click(second, send);
+            UiShot.Settle(8);
+            api.Sent.Should().HaveCount(2);
+            api.Sent[1].Key.Should().Be(api.Sent[0].Key, "после перезапуска — тот же ключ, второго перевода не будет");
+            api.Sent[1].Req.Amount.Should().Be(4200m);
+            api.Sent[1].Req.ToCashbox.Should().Be("safe-1");
+        }
+        finally
+        {
+            second.Close();
+            UiShot.Pump();
+        }
+
+        CashTransferUnfinishedStore.TryLoad(PosApp.CurrentUserId).Should().BeNull("сервер ответил — файл очищен");
+        memory.SetValue(null, null);
+    }
+
     [AvaloniaTheory]
     [MemberData(nameof(Langs))]
     public void History_fits_and_void_only_for_owner(AppLanguage lang)

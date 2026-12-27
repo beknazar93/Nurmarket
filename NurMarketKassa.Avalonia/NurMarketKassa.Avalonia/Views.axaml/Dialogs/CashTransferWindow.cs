@@ -81,6 +81,16 @@ public sealed class CashTransferWindow : Window
             _resumed = true;
             ctx = ctx with { Prefill = unfinished };
         }
+        else if (CashTransferUnfinishedStore.TryLoad(PosApp.CurrentUserId) is { } saved)
+        {
+            // 2026-12-28 (аудит денег/остатков, п. 3): незавершённый перевод пережил перезапуск/падение кассы — тот же запрос и ТОТ ЖЕ ключ из файла.
+            _attempt = CashTransferAttempt.Resume(saved.Key, saved.Request, newKey);
+            _resumed = true;
+            ctx = ctx with { Prefill = saved.Request };
+            s_unfinished = _attempt;
+            s_unfinishedUser = PosApp.CurrentUserId;
+            PosLogger.Log($"Перевод денег: найден незавершённый перевод {saved.Request.Amount:0.00} — повтор только тем же ключом.", "INFO");
+        }
         else
             _attempt = new CashTransferAttempt(newKey);
         _ctx = ctx;
@@ -327,12 +337,14 @@ public sealed class CashTransferWindow : Window
         _attempt.OnSent(request);
         s_unfinished = _attempt; // 2026-12-26 (аудит кассы, п.3): до успеха или явного отказа сервера
         s_unfinishedUser = PosApp.CurrentUserId;
+        var sentKey = _attempt.Key; // 2026-12-28 (п. 3): при отказе OnRejected меняет ключ — файл чистим по ключу, с которым ушёл запрос
+        CashTransferUnfinishedStore.Save(sentKey, request, PosApp.CurrentUserId); // 2026-12-28 (аудит денег/остатков, п. 3): ДО отправки — переживёт падение кассы
         CashTransferError? error = null;
         try
         {
             Result = await _api.CreateAsync(request, _attempt.Key).ConfigureAwait(true);
             _attempt.OnSuccess();
-            ForgetUnfinished();
+            ForgetUnfinished(sentKey);
             SentAmount = request.Amount;
             SentRequest = request;
             PosLogger.Log($"Перевод денег: проведён{(Result.Replayed ? " (повтор, сервер вернул прежний)" : "")}, {request.Amount:0.00}.", "INFO");
@@ -347,7 +359,7 @@ public sealed class CashTransferWindow : Window
             else
             {
                 _attempt.OnRejected();
-                ForgetUnfinished();
+                ForgetUnfinished(sentKey);
             }
         }
         finally
@@ -359,8 +371,9 @@ public sealed class CashTransferWindow : Window
             await HandleErrorAsync(error).ConfigureAwait(true);
     }
 
-    private void ForgetUnfinished()
+    private void ForgetUnfinished(string sentKey)
     {
+        CashTransferUnfinishedStore.Clear(sentKey); // 2026-12-28 (аудит денег/остатков, п. 3): сервер ответил — файл незавершённого перевода больше не нужен
         if (ReferenceEquals(s_unfinished, _attempt))
             s_unfinished = null;
     }
