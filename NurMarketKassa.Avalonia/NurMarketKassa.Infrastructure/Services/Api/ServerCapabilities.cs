@@ -153,6 +153,8 @@ public static class ServerCapabilities
     public const string ProductChangesCodes = "product_changes_codes";
     /// <summary>2026-12-24 (ответ бэкенда к №19): products/list/?ids=uuid,… — карточки пачкой до 100. Без признака параметр не слать (старый сервер вернёт весь каталог).</summary>
     public const string ProductsListIds = "products_list_ids";
+    /// <summary>2026-12-27 (ответ Умара 26–27.12): признак «18+» товара (<c>is_adult</c>) в products/changes/?extra=codes и в списке товаров (<see cref="NurMarketKassa.Services.AdultProductFlags"/>).</summary>
+    public const string ProductChangesAdult = "product_changes_adult";
     /// <summary>2026-12-25 (ответ бэкенда #0019a): сервер понимает настройку магазина settings/stock/ negative_sale_pin — продажа в минус кассиром только по PIN владельца/админа.</summary>
     public const string NegativeSalePin = "negative_sale_pin";
 
