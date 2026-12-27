@@ -384,10 +384,10 @@ public sealed class LiveFix1226UiTests
         }
     }
 
-    // ---------------------------------------------------------------- К1: Маркетплейс в кассе — почти по размеру окна кассы; статус плитки сокращается «…»
+    // ---------------------------------------------------------------- К1: Маркетплейс в кассе — почти по размеру окна кассы; длинный статус плитки переносится (2026-12-28: раньше сокращался «…» и цена читалась не вся)
 
     [AvaloniaFact]
-    public void Marketplace_window_fits_the_till_window_and_tile_status_is_trimmed_with_ellipsis()
+    public void Marketplace_window_fits_the_till_window_and_long_tile_status_wraps()
     {
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         var owner = new Window();
@@ -419,7 +419,8 @@ public sealed class LiveFix1226UiTests
             using var _ = UiShot.Render(host, new UiSize(300, 100));
             var text = line.GetVisualDescendants().OfType<TextBlock>().Single();
             text.Bounds.Width.Should().BeLessThanOrEqualTo(141, "статус не шире плитки");
-            text.TextLayout.TextLines.Should().ContainSingle().Which.HasCollapsed.Should().BeTrue("длинный статус сокращён многоточием, а не обрезан краем");
+            text.TextLayout.TextLines.Count.Should().BeInRange(2, 3, "длинный статус переносится");
+            text.TextLayout.TextLines.Should().OnlyContain(l => !l.HasCollapsed, "и виден целиком, без многоточия");
         }
         finally
         {

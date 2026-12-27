@@ -28,7 +28,7 @@ public sealed class TypeBadgeTextConverter : IValueConverter
         if (vm.IsWeighted)
             return Tr.T("Весовой", "Салмактуу", "By weight", "Tartılı", "Vaznli");
         if (vm.HasPieceOption)
-            return Tr.T("Штучный + Поштучно", "Даана + Пачкадан даана", "Piece + from pack", "Adet + Paketten adet", "Dona + Paketdan dona");
+            return Tr.T("Штучный + Поштучно", "Даана + Пачкадан даана", "Piece + from pack", "Adet + Paketten adet", "Dona + Paketdan dona"); // 2026-12-28: формулировка владельца; не помещается — значок ужимает текст целиком (Viewbox), без «…»
         return Tr.T("Штучный", "Даана", "Piece", "Adet", "Dona");
     }
 

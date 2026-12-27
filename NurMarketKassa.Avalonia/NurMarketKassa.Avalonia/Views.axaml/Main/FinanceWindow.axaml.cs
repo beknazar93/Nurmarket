@@ -630,7 +630,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 var monthProducts = await FetchServerMonthProductsAsync(today, cts.Token).ConfigureAwait(true);
                 if (!cts.IsCancellationRequested && monthProducts != null)
                 {
-                    var serverReport = AnalyticsReportData.BuildSeasonalityFromServer(monthProducts);
+                    var serverReport = AnalyticsReportData.BuildSeasonalityFromServer(monthProducts, today);
                     _seasonalityView.Show(serverReport);
                     if (months != null)
                         _seasonalityView.ShowServerMonths(months, today, null, productsFromServer: true);

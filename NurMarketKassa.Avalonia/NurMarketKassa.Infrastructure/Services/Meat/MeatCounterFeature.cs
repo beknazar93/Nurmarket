@@ -45,7 +45,7 @@ public static class MeatCounterFeature
     {
         try
         {
-            if (Environment.GetEnvironmentVariable("NURMARKET_MEAT_COUNTER") == "1")
+            if (DebugFlags.IsOn("NURMARKET_MEAT_COUNTER"))
                 return true;
             // 2026-12-20 (владелец: «пока пусть локально делает и пусть проверяет сама»): сервер модуль не знает — решает локальная установка из Маркетплейса.
             if (!ServerKnowsModule)

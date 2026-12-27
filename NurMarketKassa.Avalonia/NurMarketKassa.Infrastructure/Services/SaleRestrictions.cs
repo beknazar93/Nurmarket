@@ -25,7 +25,7 @@ public static class SaleRestrictionFeature
                 return forced;
             try
             {
-                return Environment.GetEnvironmentVariable("NURMARKET_SALE_RULES") == "1" || FuncModuleAccess.IsOn(FuncModuleIds.KassaPlus);
+                return DebugFlags.IsOn("NURMARKET_SALE_RULES") || FuncModuleAccess.IsOn(FuncModuleIds.KassaPlus);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {

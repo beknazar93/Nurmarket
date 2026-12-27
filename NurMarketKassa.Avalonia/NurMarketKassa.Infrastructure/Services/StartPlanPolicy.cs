@@ -11,7 +11,8 @@ public static class StartPlanPolicy
     private static bool? _override;
 
     /// <summary>Флаг правила «Старта». По умолчанию включён; NURMARKET_KEEP_LEGACY=1 — выключен (льгота снова действует).</summary>
-    public static bool Enabled => _override ?? !string.Equals(Environment.GetEnvironmentVariable("NURMARKET_KEEP_LEGACY"), "1", StringComparison.Ordinal);
+    // 2026-12-28: переменная среды открывала платное и в выпускной сборке — действует только в отладочной
+    public static bool Enabled => _override ?? !DebugFlags.IsOn("NURMARKET_KEEP_LEGACY");
 
     /// <summary>Только для тестов.</summary>
     internal static void SetForTests(bool? value) => _override = value;

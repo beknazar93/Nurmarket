@@ -164,8 +164,14 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
         /// <summary>2026-12-26 (живая проверка владельца: «не работает сезонность»): товары за каждый из 12 последних месяцев с сервера
         /// (вкладка «Товары» сайта — все проданные товары месяца). null у месяца — сервер не ответил; null целиком — не ответил ни за один.</summary>
+        // 2026-12-28: 12 запросов по месяцам — не при каждом открытии вкладки: ответ на тот же день и аккаунт хранится 10 минут
+        private static (string Key, DateTime At, List<(DateTime MonthStart, IReadOnlyList<AnalyticsReportData.ServerFigures.Product> Products)> Data)? _seasonProductsCache;
+
         private static async Task<List<(DateTime MonthStart, IReadOnlyList<AnalyticsReportData.ServerFigures.Product> Products)>> FetchServerMonthProductsAsync(DateTime today, CancellationToken ct)
         {
+            var cacheKey = (NurMarketKassa.Services.UserPreferences.Instance.LastDataAccountKey ?? "") + "|" + today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (_seasonProductsCache is { } cached && cached.Key == cacheKey && DateTime.UtcNow - cached.At < TimeSpan.FromMinutes(10))
+                return cached.Data;
             var monthStart = new DateTime(today.Year, today.Month, 1);
             var result = new List<(DateTime MonthStart, IReadOnlyList<AnalyticsReportData.ServerFigures.Product> Products)>();
             using var gate = new SemaphoreSlim(3);
@@ -199,6 +205,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }).ToList();
             foreach (var r in await Task.WhenAll(tasks).ConfigureAwait(true))
                 result.Add(r);
+            if (result.Count == 12 && result.All(r => r.Products != null))
+                _seasonProductsCache = (cacheKey, DateTime.UtcNow, result); // неполный ответ не запоминаем — повторим при следующем открытии
             return any ? result : null;
         }
 

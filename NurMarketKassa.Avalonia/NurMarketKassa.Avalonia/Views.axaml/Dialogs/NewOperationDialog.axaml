@@ -188,7 +188,9 @@
 
       <StackPanel Spacing="6">
         <StackPanel Orientation="Horizontal" Spacing="3">
-          <TextBlock Text="{DynamicResource newOperation.commentLabel}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
+          <TextBlock x:Name="CommentLabel" Text="{DynamicResource newOperation.commentLabel}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
+          <!-- 2026-12-28: комментарий обязателен — подпись без «(необязательно)». -->
+          <TextBlock x:Name="CommentLabelRequired" IsVisible="False" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
           <TextBlock x:Name="CommentStar" Text="*" IsVisible="False" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushDanger}"/>
         </StackPanel>
         <TextBox x:Name="CommentBox"

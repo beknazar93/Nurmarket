@@ -848,14 +848,16 @@
                                                                     Classes.badge-weighted="{Binding IsWeighted}"
                                                                     Classes.badge-bundle="{Binding IsBundle}"
                                                                     Background="{DynamicResource BrushBadgePieceBg}">
-                                                                <TextBlock Text="{Binding , Converter={x:Static conv:TypeBadgeTextConverter.Instance}}"
-                                                                           FontSize="{DynamicResource NurFontMicro}"
-                                                                           FontWeight="SemiBold"
-                                                                           Classes.badge-weighted="{Binding IsWeighted}"
-                                                                           Classes.badge-bundle="{Binding IsBundle}"
-                                                                           Foreground="{DynamicResource BrushBadgePieceFg}"
-                                                                           TextTrimming="CharacterEllipsis"
-                                                                           VerticalAlignment="Center"/>
+                                                                <!-- 2026-12-28: было «Штучный + П…» — узкому значку текст ужимается целиком, без многоточия. -->
+                                                                <Viewbox StretchDirection="DownOnly">
+                                                                    <TextBlock Text="{Binding , Converter={x:Static conv:TypeBadgeTextConverter.Instance}}"
+                                                                               FontSize="{DynamicResource NurFontMicro}"
+                                                                               FontWeight="SemiBold"
+                                                                               Classes.badge-weighted="{Binding IsWeighted}"
+                                                                               Classes.badge-bundle="{Binding IsBundle}"
+                                                                               Foreground="{DynamicResource BrushBadgePieceFg}"
+                                                                               VerticalAlignment="Center"/>
+                                                                </Viewbox>
                                                             </Border>
                                                         </Panel>
                                                         <!-- 2026-11-20 (ТЗ «Автозапчасти», АЗ6): значок состояния детали («ОРИГ», «АНАЛОГ», «Б/У») — справа внизу обложки; только в сфере «Автозапчасти» (иначе HasPartBadge = false). -->

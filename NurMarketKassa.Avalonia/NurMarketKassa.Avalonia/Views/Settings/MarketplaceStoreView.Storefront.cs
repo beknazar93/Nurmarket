@@ -775,7 +775,7 @@ public sealed partial class MarketplaceStoreView
                 LineHeight = 15,
                 TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxLines = 3,
+                MaxLines = item.TileStatusLine.Length > LongStatusLength ? 2 : 3, // 2026-12-28: длинной цене нужно место внизу
                 Margin = new Thickness(0, 2, 0, 2),
                 VerticalAlignment = VerticalAlignment.Top,
             };
@@ -867,13 +867,17 @@ public sealed partial class MarketplaceStoreView
         return item.KindLabel;
     }
 
+    /// <summary>2026-12-28: строка состояния длиннее этого на плитке в одну строку не помещается.</summary>
+    private const int LongStatusLength = 18;
+
     /// <summary>Нижняя строка плитки: цена или состояние. «Установлено/Включено» — значок галочки и зелёный текст, «Скоро» — предупреждающий цвет.</summary>
     public static Control BuildStatusLine(MarketplaceItem item)
     {
         var line = item.TileStatusLine;
         var check = line.StartsWith('✓');
         var isPrice = item.Price is not null && string.IsNullOrEmpty(item.StatusText) && !item.IsComingSoon;
-        var oneLine = check || !isPrice;
+        // 2026-12-28: «+300 сом/мес · Оплат…», «Бесплатно на всех…» — длинная строка переносится (до трёх строк), а не обрезается
+        var oneLine = line.Length <= LongStatusLength && (check || !isPrice);
         var text = new TextBlock
         {
             Text = line.TrimStart('✓', ' '),
@@ -882,7 +886,7 @@ public sealed partial class MarketplaceStoreView
             // 2026-12-18: статусы — в одну строку с многоточием; цена по-прежнему может занять две строки.
             TextWrapping = oneLine ? TextWrapping.NoWrap : TextWrapping.Wrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxLines = oneLine ? 1 : 2,
+            MaxLines = oneLine ? 1 : 3,
             LineHeight = 16,
             VerticalAlignment = oneLine ? VerticalAlignment.Center : VerticalAlignment.Bottom,
         };

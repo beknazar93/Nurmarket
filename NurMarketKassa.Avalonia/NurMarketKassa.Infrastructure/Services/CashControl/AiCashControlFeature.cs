@@ -46,7 +46,7 @@ public static class AiCashControlFeature
     {
         try
         {
-            if (Environment.GetEnvironmentVariable("NURMARKET_AI_CASH_CONTROL") == "1")
+            if (DebugFlags.IsOn("NURMARKET_AI_CASH_CONTROL"))
                 return true;
             return CompanyModules.IsOn(ModuleIds.AiCashControl, false) || FuncModuleAccess.IsOn(ModuleIds.AiCashControl);
         }

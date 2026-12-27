@@ -21,7 +21,7 @@ public static class ReceivingBulkFeature
                 return forced;
             try
             {
-                return Environment.GetEnvironmentVariable("NURMARKET_BULK_RECEIVING") == "1" || FuncModuleAccess.IsOn(FuncModuleIds.Purchasing);
+                return DebugFlags.IsOn("NURMARKET_BULK_RECEIVING") || FuncModuleAccess.IsOn(FuncModuleIds.Purchasing);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
