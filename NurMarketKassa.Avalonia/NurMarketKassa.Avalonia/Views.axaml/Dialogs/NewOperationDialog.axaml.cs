@@ -144,6 +144,10 @@ public partial class NewOperationDialog : Window
         var article = CashArticles.Find(!_isDeposit, _articleKey);
         var required = article?.CommentRequired == true;
         CommentStar.IsVisible = required;
+        // 2026-12-28 (живая проверка): было «Комментарий (необязательно) *» при обязательном комментарии
+        CommentLabel.IsVisible = !required;
+        CommentLabelRequired.IsVisible = required;
+        CommentLabelRequired.Text = Tr.T("Комментарий", "Комментарий", "Comment", "Açıklama", "Izoh");
         CommentBox.Watermark = required
             ? (_isDeposit
                 ? Tr.T("Обязательно: откуда эти деньги", "Милдеттүү: бул акча кайдан", "Required: where this money comes from",

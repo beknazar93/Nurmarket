@@ -170,7 +170,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         public int Low { get; init; }
         public int Out { get; init; }
         public double Share { get; init; }
-        public string UnitsText => MoneyText.Qty(Units);
+        public string UnitsText => MoneyText.Weight(Units, "#,0.###"); // 2026-12-28: с разрядами, как на плитке «Единиц на складе»
         public string ValueText => MoneyText.Som(Value);
         public string PurchaseText => MoneyText.Som(Purchase);
         public string ShareText => MoneyText.Weight(Share, "0.#") + " %";
@@ -189,7 +189,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         /// <summary>2026-12-23 (аудит владельца №4): у товара есть закупка — иначе «—», а не «0,00 сом».</summary>
         public bool PurchaseKnown { get; init; }
         public string StockText { get; init; } = "";
-        public string MinText => MoneyText.Qty(Min);
+        public string MinText => MoneyText.Weight(Min, "#,0.###");
         public string PriceText => MoneyText.PriceSom((double)Price);
         public string ValueText => MoneyText.Som(Value);
         public string PurchaseText => PurchaseKnown ? MoneyText.Som(Purchase) : "—";
@@ -206,7 +206,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         Purchase = r.PurchaseValue ?? 0,
         PurchaseKnown = r.PurchaseValue is not null && (r.PurchasePrice is > 0m || r.Quantity <= 0), // 2026-12-23 (аудит владельца №4): нет закупки — «—»
         // 2026-12-21 (баг «5.75 шт»): товар «поштучно из упаковки» — остаток в упаковках, пишем «5 уп. + 3 шт»; Quantity (сортировка, суммы) не меняется.
-        StockText = PackStockText.Applies(r.PackSize) ? PackStockText.Format(r.Quantity, r.PackSize) : MoneyText.Qty(r.Quantity) + (r.Unit.Length > 0 ? " " + r.Unit : ""),
+        StockText = PackStockText.Applies(r.PackSize) ? PackStockText.Format(r.Quantity, r.PackSize) : MoneyText.Weight(r.Quantity, "#,0.###") + (r.Unit.Length > 0 ? " " + r.Unit : ""),
     };
 
     // ------------------------------------------------------------------ расчёт и показ

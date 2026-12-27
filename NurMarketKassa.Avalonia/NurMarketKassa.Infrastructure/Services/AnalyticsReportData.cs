@@ -579,6 +579,11 @@ public sealed class AnalyticsReportData
         _ => 3,
     };
 
+    /// <summary>2026-12-28: «этой кассы» — только в кассе; у владельца история общая по магазину.</summary>
+    private static string NoLocalSalesText() => AppMode.IsOwner
+        ? Tr.T("Продажи магазина на этот компьютер пока не загружены.", "Дүкөндүн сатуулары бул компьютерге азырынча жүктөлө элек.", "Shop sales have not been downloaded to this computer yet.", "Mağaza satışları bu bilgisayara henüz indirilmedi.", "Do'kon sotuvlari bu kompyuterga hali yuklanmagan.")
+        : Tr.T("Продаж в истории этой кассы пока нет.", "Бул кассанын тарыхында сатуулар азырынча жок.", "There are no sales in this till's history yet.", "Bu kasanın geçmişinde henüz satış yok.", "Bu kassa tarixida hozircha sotuv yo'q.");
+
     /// <summary>Считает сезонность по всей локальной истории продаж.
     ///
     /// Главная ловушка этого отчёта — короткая история. Если касса работает три месяца, то
@@ -594,7 +599,7 @@ public sealed class AnalyticsReportData
         {
             return new SeasonalityReport(
                 null, null, 0, 0, false,
-                Tr.T("Продаж в истории этой кассы пока нет.", "Бул кассанын тарыхында сатуулар азырынча жок.", "There are no sales in this till's history yet.", "Bu kasanın geçmişinde henüz satış yok.", "Bu kassa tarixida hozircha sotuv yo'q."), // 2026-12-23 (аудит владельца №4, дизайн): мимо перевода
+                NoLocalSalesText(), // 2026-12-23 (аудит владельца №4, дизайн): мимо перевода
                 new double[12], new bool[12], []);
         }
 
@@ -603,7 +608,7 @@ public sealed class AnalyticsReportData
         {
             return new SeasonalityReport(
                 null, null, 0, 0, false,
-                Tr.T("Продаж в истории этой кассы пока нет.", "Бул кассанын тарыхында сатуулар азырынча жок.", "There are no sales in this till's history yet.", "Bu kasanın geçmişinde henüz satış yok.", "Bu kassa tarixida hozircha sotuv yo'q."), // 2026-12-23 (аудит владельца №4, дизайн): мимо перевода
+                NoLocalSalesText(), // 2026-12-23 (аудит владельца №4, дизайн): мимо перевода
                 new double[12], new bool[12], []);
         }
 
@@ -621,11 +626,15 @@ public sealed class AnalyticsReportData
         var coveredMonths = monthCovered.Count(c => c);
 
         // 2026-12-23 (аудит владельца №4): сезонность — по истории продаж ЭТОЙ кассы (не по серверу), месяцы разных лет складываются — так и пишем
-        var history = Tr.T("По истории продаж этой кассы, месяцы разных лет сложены. ", "Ушул кассанын сатуу тарыхы боюнча, ар кайсы жылдардын айлары кошулган. ", "From this till's sales history; the same months of different years are added up. ", "Bu kasanın satış geçmişine göre; farklı yılların aynı ayları toplanır. ", "Shu kassa sotuv tarixi bo'yicha, turli yillarning oylari qo'shilgan. ")
+        // 2026-12-28: в программе владельца своих чеков нет — локальная история догружена с сервера (и не вся), «этой кассы» вводило в заблуждение
+        var source = AppMode.IsOwner
+            ? Tr.T("По продажам магазина, загруженным на этот компьютер (это не вся история), месяцы разных лет сложены. ", "Ушул компьютерге жүктөлгөн дүкөндүн сатуулары боюнча (бул бүт тарых эмес), ар кайсы жылдардын айлары кошулган. ", "From the shop sales downloaded to this computer (not the full history); the same months of different years are added up. ", "Bu bilgisayara indirilen mağaza satışlarına göre (geçmişin tamamı değil); farklı yılların aynı ayları toplanır. ", "Shu kompyuterga yuklangan do'kon sotuvlari bo'yicha (bu butun tarix emas), turli yillarning oylari qo'shilgan. ")
+            : Tr.T("По истории продаж этой кассы, месяцы разных лет сложены. ", "Ушул кассанын сатуу тарыхы боюнча, ар кайсы жылдардын айлары кошулган. ", "From this till's sales history; the same months of different years are added up. ", "Bu kasanın satış geçmişine göre; farklı yılların aynı ayları toplanır. ", "Shu kassa sotuv tarixi bo'yicha, turli yillarning oylari qo'shilgan. ");
+        var history = source
             + Tr.T("История", "Тарых", "History", "Geçmiş", "Tarix")
             + $": {first:dd.MM.yyyy} — {last:dd.MM.yyyy}, "
             + Tr.T("продажи есть в", "сатуулар", "sales in", "satışlar", "sotuvlar")
-            + $" {coveredMonths} " + Tr.T("мес.", "айда болгон", "months", "ayı kapsıyor", "oyda bo'lgan") + ". ";
+            + $" {coveredMonths} " + Tr.T("мес.", "айда болгон", "months", "ayı kapsıyor", "oyda bo'lgan").TrimEnd('.') + ". "; // 2026-12-28: было «3 мес..»
         return BuildSeasonalityCore(
             lines.GroupBy(l => l.ProductId, StringComparer.OrdinalIgnoreCase).Select(group =>
             {
@@ -760,7 +769,7 @@ public sealed class AnalyticsReportData
         var history = Tr.T("По продажам магазина на сервере NurCRM за последние 12 месяцев", "NurCRM сервериндеги дүкөндүн акыркы 12 айдагы сатуулары боюнча", "From the shop's sales on the NurCRM server over the last 12 months", "NurCRM sunucusundaki mağaza satışlarına göre, son 12 ay", "NurCRM serveridagi do'kon sotuvlari bo'yicha, so'nggi 12 oy")
             + $": {first:dd.MM.yyyy} — {last:dd.MM.yyyy}, "
             + Tr.T("продажи есть в", "сатуулар", "sales in", "satışlar", "sotuvlar")
-            + $" {coveredMonths} " + Tr.T("мес.", "айда болгон", "months", "ayı kapsıyor", "oyda bo'lgan") + ". ";
+            + $" {coveredMonths} " + Tr.T("мес.", "айда болгон", "months", "ayı kapsıyor", "oyda bo'lgan").TrimEnd('.') + ". "; // 2026-12-28: было «3 мес..»
         return BuildSeasonalityCore(byProduct.Values.Select(v => (v.Name, v.ByMonth)), monthCovered, shopMonth, first, last, history);
     }
 
