@@ -45,7 +45,7 @@ public static class AiProcurementFeature
     {
         try
         {
-            if (Environment.GetEnvironmentVariable("NURMARKET_AI_PROCUREMENT") == "1")
+            if (DebugFlags.IsOn("NURMARKET_AI_PROCUREMENT"))
                 return true;
             return CompanyModules.IsOn(ModuleIds.AiProcurement, false) || FuncModuleAccess.IsOn(ModuleIds.AiProcurement);
         }
