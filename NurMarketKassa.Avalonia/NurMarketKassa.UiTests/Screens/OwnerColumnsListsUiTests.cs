@@ -136,6 +136,50 @@ public sealed class OwnerColumnsListsUiTests : IDisposable
         }
     }
 
+    /// <summary>2026-12-28: «Старт» без пакета долгов — переключение колонок не возвращает «Долг» и телефон ничем не перекрыт.</summary>
+    [AvaloniaFact]
+    public async Task Clients_Columns_Start_Without_Debts_Keeps_Debt_Hidden()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        OwnerColumnPrefs.ResetForTests();
+        IsOwnerProp.SetValue(null, true);
+        var lastCompany = typeof(CompanyInfoService).GetProperty("LastCompany", BindingFlags.Public | BindingFlags.Static)!;
+        var company = CompanyInfoService.LastCompany;
+        var packs = UserPreferences.Instance.UnlockedPacks.ToList();
+        ClientsWindow? window = null;
+        try
+        {
+            lastCompany.SetValue(null, new CompanyDto { Id = "fake-company-1", SubscriptionPlanName = "Старт", Features = new List<string>() });
+            UserPreferences.Instance.UnlockedPacks.Clear();
+            TariffGate.CanUseDebts.Should().BeFalse();
+            window = TestHost.Services.GetRequiredService<ClientsWindow>();
+            using var _ = UiShot.Render(window, new UiSize(1366, 768));
+            UiShot.Settle(10, 30);
+            var head = window.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "ClientsHeadGrid");
+            var debt = head.Children.OfType<TextBlock>().Single(t => Grid.GetColumn(t) == 2);
+            var panel = OpenMenu(window.ClientsColumnsButton!);
+            var bonus = panel.Children.OfType<CheckBox>().Single(b => Equals(b.Tag, "bonus"));
+            bonus.IsChecked = false;
+            UiShot.Settle(6);
+            bonus.IsChecked = true;
+            UiShot.Settle(6);
+            debt.IsVisible.Should().BeFalse("без пакета долгов колонки «Долг» нет");
+            foreach (var row in window.GetVisualDescendants().OfType<Grid>().Where(g => g.Parent is Button b && b.Classes.Contains("client-row")))
+                row.Children.Where(c => Grid.GetColumn(c) == 2).Should().OnlyContain(c => !c.IsVisible, "«—» не налезает на телефон");
+            head.ColumnDefinitions[2].Width.Value.Should().BeGreaterThan(0, "телефон растянут и на место долга");
+            ((Flyout)window.ClientsColumnsButton!.Flyout!).Hide();
+        }
+        finally
+        {
+            window?.Close();
+            UiShot.Pump();
+            lastCompany.SetValue(null, company);
+            UserPreferences.Instance.UnlockedPacks.Clear();
+            UserPreferences.Instance.UnlockedPacks.AddRange(packs);
+        }
+    }
+
     [AvaloniaFact]
     public async Task Clients_No_Columns_Button_In_Kassa()
     {

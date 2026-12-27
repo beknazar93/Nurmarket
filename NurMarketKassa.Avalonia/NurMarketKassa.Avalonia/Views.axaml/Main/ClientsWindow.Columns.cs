@@ -65,13 +65,17 @@ public partial class ClientsWindow
     }
 
     private bool ClientColumnShown(int col) =>
-        _clientsColumnsButton is null || col is 0 or 2 || !OwnerColumnPrefs.IsHidden(ClientsColumnsKey, ClientColumnKeys[col]);
+        col == 2 ? TariffGate.CanUseDebts // 2026-12-28: без пакета долгов ячейки «Долг» не включаем — они перебивали привязку и налезали на телефон
+        : _clientsColumnsButton is null || col is 0 || !OwnerColumnPrefs.IsHidden(ClientsColumnsKey, ClientColumnKeys[col]);
+
+    /// <summary>2026-12-28: колонка «Долг» без пакета долгов остаётся по ширине — в неё растянут телефон (ColumnSpan); убирается вместе с телефоном.</summary>
+    private bool ClientColumnTakesRoom(int col) => ClientColumnShown(col) || (col == 2 && ClientColumnShown(1));
 
     private void ApplyClientGrid(Grid grid)
     {
         if (grid.ColumnDefinitions.Count != ClientColumnWidths.Length)
             return;
-        var widths = string.Join(",", Enumerable.Range(0, ClientColumnWidths.Length).Select(i => ClientColumnShown(i) ? ClientColumnWidths[i] : "0"));
+        var widths = string.Join(",", Enumerable.Range(0, ClientColumnWidths.Length).Select(i => ClientColumnTakesRoom(i) ? ClientColumnWidths[i] : "0"));
         grid.ColumnDefinitions = new ColumnDefinitions(widths);
         foreach (var child in grid.Children)
             child.IsVisible = ClientColumnShown(Grid.GetColumn(child));
