@@ -1,7 +1,6 @@
 ﻿using FluentAssertions;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
-using NurMarketKassa.Services.Outbox;
 using Xunit;
 
 namespace NurMarketKassa.UiTests.Scenarios;
