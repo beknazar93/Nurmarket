@@ -295,6 +295,34 @@ public static class ShiftCashOperationsStore
         PosDataEvents.RaiseSalesChanged();
     }
 
+    /// <summary>2026-12-28 (аудит денег/остатков, п. 4): отметка «внесена на сайте вручную» для операции, которую сервер отклонил «смена закрыта» (только её).
+    /// Запись остаётся в журнале смены (история), но уходит из неотправленных: ServerFlowId = <see cref="EnteredManuallyFlowId"/>, повторно не отправляется.
+    /// true — отмечено; false — записи нет, она не с отказом «смена закрыта» или файл занят.</summary>
+    public static bool MarkEnteredManually(string id)
+    {
+        lock (FileLock)
+        {
+            List<StoredCashOperation> list;
+            try { list = LoadStored(forWrite: true); }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+            var entry = list.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (entry is null || !string.IsNullOrEmpty(entry.ServerFlowId) || !string.Equals(entry.RefusalCode, CashFlowRefusalPolicy.ShiftClosedCode, StringComparison.Ordinal))
+                return false;
+            entry.ServerFlowId = EnteredManuallyFlowId;
+            entry.ServerSourceKind = EnteredManuallyFlowId;
+            entry.RefusalCode = null;
+            try { SaveStored(list); }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+        PosDataEvents.RaiseSalesChanged();
+        return true;
+    }
+
+    /// <summary>2026-12-28: метка вместо id движения сервера — операция внесена владельцем на сайте вручную (см. <see cref="MarkEnteredManually"/>).</summary>
+    public const string EnteredManuallyFlowId = "entered_manually";
+
     /// <summary>2026-12-26 (логи сервера, п. 2): отметка отказа сервера по операции (код <see cref="CashFlowRefusalPolicy"/>, когда, сколько раз подряд, для кого).</summary>
     public sealed record RefusalState(string? Code, int Attempts, DateTime? RefusedAtUtc, string? UserId, string? ServerText);
 
