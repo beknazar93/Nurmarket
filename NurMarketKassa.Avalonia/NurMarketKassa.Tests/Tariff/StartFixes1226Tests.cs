@@ -223,26 +223,42 @@ public sealed class StartFixes1226Tests : IDisposable
     private static CompanyModulesSnapshot Company(string id, string source) =>
         CompanyModulesSnapshot.Parse(Json("{\"profile\":\"grocery\",\"modules\":[\"" + id + "\"],\"items\":[{\"id\":\"" + id + "\",\"enabled\":true,\"source\":\"" + source + "\"}]}"))!;
 
+    // 2026-12-28 (решение владельца «слушать сервер» и для модулей компании): правило Б4 снято — включённый сервером платный модуль открыт на «Старте» при любом source.
     [Theory]
-    [InlineData("default", false)]
-    [InlineData("legacy", false)]
-    [InlineData("purchased", true)]
-    [InlineData("added", true)]
-    [InlineData("trial", true)]
-    public void B4_PaidCompanyModule_OnStart_OnlyPurchaseOpens(string source, bool open)
+    [InlineData("default")]
+    [InlineData("legacy")]
+    [InlineData("tariff")]
+    [InlineData("purchased")]
+    [InlineData("added")]
+    [InlineData("trial")]
+    public void B4_PaidCompanyModule_OnStart_ServerEnabledOpens(string source)
     {
-        foreach (var id in new[] { ModuleIds.MeatCounter, ModuleIds.Repair, ModuleIds.TradeIn })
+        SetPlan("start", "Старт");
+        StartPlanPolicy.StrictStart.Should().BeTrue();
+        foreach (var id in PaidModules)
+            CompanyModules.Decide(Company(id, source), id, false, false, profileInSync: true).Should().BeTrue($"{id}/{source}");
+    }
+
+    [Fact]
+    public void B4_PaidCompanyModule_OnStart_DisabledOrRemovedStaysClosed()
+    {
+        SetPlan("start", "Старт");
+        foreach (var id in PaidModules)
         {
-            CompanyModules.Decide(Company(id, source), id, false, false, profileInSync: true, strictStart: true).Should().Be(open, $"{id}/{source}");
-            CompanyModules.Decide(Company(id, source), id, false, false, profileInSync: true, strictStart: false).Should().BeTrue("не «Старт» — как раньше");
+            var off = CompanyModulesSnapshot.Parse(Json("{\"profile\":\"grocery\",\"modules\":[],\"items\":[{\"id\":\"" + id + "\",\"enabled\":false,\"source\":\"default\"}]}"))!;
+            CompanyModules.Decide(off, id, false, false, profileInSync: true).Should().BeFalse($"{id}: выключен на сервере");
+            CompanyModules.Decide(Company(id, "removed"), id, true, true, profileInSync: true).Should().BeFalse($"{id}: убран владельцем");
         }
     }
+
+    private static readonly string[] PaidModules = { ModuleIds.MeatCounter, ModuleIds.Repair, ModuleIds.TradeIn, ModuleIds.AiCashControl, ModuleIds.AiProcurement };
 
     [Fact]
     public void B4_SphereBaseModule_OnStart_DefaultStillOn()
     {
-        CompanyModules.Decide(Company(ModuleIds.Variants, "default"), ModuleIds.Variants, false, false, profileInSync: true, strictStart: true)
-            .Should().BeTrue("базовые модули сферы правило не трогает");
+        SetPlan("start", "Старт");
+        CompanyModules.Decide(Company(ModuleIds.Variants, "default"), ModuleIds.Variants, false, false, profileInSync: true)
+            .Should().BeTrue("базовые модули сферы открыты");
     }
 
     [Fact]

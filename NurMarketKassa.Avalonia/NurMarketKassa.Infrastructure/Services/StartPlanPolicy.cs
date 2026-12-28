@@ -36,23 +36,14 @@ public static class StartPlanPolicy
 
     internal static bool IsIgnored(FuncModule m, bool ignoreLegacy, bool ignoreFree) => (ignoreLegacy && IsLegacy(m)) || (ignoreFree && ServerSaysFree(m));
 
-    // 2026-12-26 (аудит «Старта», Б4): правило «на «Старте» бесплатное с сервера и льготу не принимаем» действовало только для users/func-modules/. Платные модули из users/company/modules/
-    // («Мясной отдел», «Ремонт», Trade-in, ИИ-контроль кассы, ИИ-закупщик) и дополнения kassa-* с source "tariff" открывались по признаку «входит в тариф» на любом тарифе. Теперь на самом
-    // «Старте» их открывает только то, что владелец купил, добавил сам или взял на пробу (purchased / added / trial). (Правило для kassa-* снято 27.12 — см. ниже.)
-    // Модули сферы (варианты, упаковки, дробное количество и т. п.) — базовые и бесплатные, их правило не трогает.
-    /// <summary>Платные модули Маркетплейса из users/company/modules/, к которым на «Старте» применяется правило <see cref="AcceptedOnStart"/>.</summary>
-    public static readonly string[] PaidCompanyModules = { ModuleIds.MeatCounter, ModuleIds.Repair, ModuleIds.TradeIn, ModuleIds.AiCashControl, ModuleIds.AiProcurement };
-
-    /// <summary>Источник модуля, который на «Старте» считается покупкой: куплено, добавлено владельцем, проба.</summary>
+    /// <summary>Источник модуля, который на «Старте» считается покупкой: куплено, добавлено владельцем, проба (для модулей-функций, см. FuncModuleAccess).</summary>
     public static bool AcceptedOnStart(string? source) =>
         source is not null && (source.Equals("purchased", StringComparison.OrdinalIgnoreCase) || source.Equals("added", StringComparison.OrdinalIgnoreCase)
                                || source.Equals("trial", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Платный модуль компании (users/company/modules/) на этом тарифе не принимается: строго «Старт», модуль платный, источник — не покупка.</summary>
-    public static bool IgnoresCompanyModule(string id, string? source) => IgnoresCompanyModule(id, source, StrictStart);
-
-    internal static bool IgnoresCompanyModule(string id, string? source, bool strictStart) =>
-        strictStart && Array.Exists(PaidCompanyModules, m => m.Equals(id, StringComparison.OrdinalIgnoreCase)) && !AcceptedOnStart(source);
+    // 2026-12-28 (решение владельца «слушать сервер» и для модулей компании): правило Б4 для платных модулей из users/company/modules/ («Мясной отдел», «Ремонт», Trade-in,
+    // ИИ-контроль кассы, ИИ-закупщик — на «Старте» открывала только покупка, добавление или проба) снято: сервер прислал модуль включённым — касса открывает его при любом source
+    // (см. CompanyModules.Decide). Убранный владельцем (removed) и неактивный на сервере по-прежнему закрыты.
 
     // 2026-12-27 (решение владельца 27.12 «слушать сервер»): правило Б4 для дополнений kassa-* (IgnoresAddonSource — «входит в тариф» / «по умолчанию» / «по старым условиям»
     // на «Старте» не открывает) снято: если сервер прислал дополнение активным, касса его открывает при любом source. Неактивное на сервере платное по-прежнему закрыто.

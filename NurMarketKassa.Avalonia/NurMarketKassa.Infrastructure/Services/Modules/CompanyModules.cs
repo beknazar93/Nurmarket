@@ -265,20 +265,18 @@ public static class CompanyModules
         var entry = Current();
         if (entry is null)
             return profileDefault || explicitLocal;
-        return Decide(entry.Snap, id, profileDefault, explicitLocal, ProfilesMatch(entry.Snap.Profile, MarketSpheres.Profile.Id), StartPlanPolicy.StrictStart);
+        return Decide(entry.Snap, id, profileDefault, explicitLocal, ProfilesMatch(entry.Snap.Profile, MarketSpheres.Profile.Id));
     }
 
-    /// <summary>Чистое правило <see cref="IsOn"/> (для тестов). <paramref name="strictStart"/> — тариф «Старт» (<see cref="StartPlanPolicy.StrictStart"/>).</summary>
-    internal static bool Decide(CompanyModulesSnapshot snap, string id, bool profileDefault, bool explicitLocal, bool profileInSync, bool strictStart = false)
+    /// <summary>Чистое правило <see cref="IsOn"/> (для тестов).</summary>
+    internal static bool Decide(CompanyModulesSnapshot snap, string id, bool profileDefault, bool explicitLocal, bool profileInSync)
     {
         var item = snap.Item(id);
         if (item is null)
             return snap.IsEnabled(id) || profileDefault || explicitLocal; // сервер модуль в items не прислал — только modules[] или прежнее
         if (item.Source == "removed")
             return false;
-        // 2026-12-26 (аудит «Старта», Б4): на «Старте» платный модуль («Мясной отдел», «Ремонт», Trade-in…) с source "default"/"legacy" не открывается — только купленный, добавленный или проба.
-        if (StartPlanPolicy.IgnoresCompanyModule(id, item.Source, strictStart))
-            return false;
+        // 2026-12-28 (решение владельца «слушать сервер» и для модулей компании): отдельного правила «Старта» здесь нет — включённое сервером открыто при любом source.
         // 2026-11-22: сервер ответил про модуль (есть запись в items) — он единственный источник; старый местный признак (EstimateEnabled / RentalEnabled в user-settings.json)
         // больше не удерживает функцию включённой, когда сервер говорит «выкл» (у не-Строймага оставались «Смета» и «Прокат»). Местный признак — только когда ответа по модулю нет (выше и в IsOn).
         if (profileInSync)
