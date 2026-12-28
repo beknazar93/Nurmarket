@@ -40,6 +40,8 @@ public sealed class CashTransferWindow : Window
     private readonly TextBox _comment = new() { Name = "TransferComment", MinHeight = 44, TextWrapping = TextWrapping.Wrap, MaxLength = 250 };
     private readonly TextBlock _available = new ThemedText("NurFontCaption") { Name = "TransferAvailable", TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _status = new ThemedText("NurFontSmall") { Name = "TransferStatus", TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    // 2026-12-28 (живая проверка): список «Куда» был пустым и серым без объяснения
+    private readonly TextBlock _noTargets = new ThemedText("NurFontCaption") { Name = "TransferNoTargets", TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _send = new() { Name = "TransferSend", MinHeight = 44 };
     private readonly Button _cancel = new() { Name = "TransferCancel", MinHeight = 44, IsCancel = true };
 
@@ -125,6 +127,7 @@ public sealed class CashTransferWindow : Window
         form.Children.Add(Field(CashTransferText.From, _from));
         form.Children.Add(_available);
         form.Children.Add(Field(CashTransferText.To, _to));
+        form.Children.Add(_noTargets);
         _shiftBox.Children.Add(_shiftLabel);
         _shiftBox.Children.Add(_shift);
         form.Children.Add(_shiftBox);
@@ -248,6 +251,14 @@ public sealed class CashTransferWindow : Window
         if (idx < 0 && _ctx.IsOwnerOrAdmin)
             idx = _toList.FindIndex(c => c.IsSafe);
         _to.SelectedIndex = idx;
+        _noTargets.Text = _ctx.IsOwnerOrAdmin
+            ? Tr.T("Перевести некуда: в компании нет другой кассы или сейфа. Добавьте кассу на сайте NurCRM.", "Которууга жер жок: компанияда башка касса же сейф жок. NurCRM сайтынан касса кошуңуз.",
+                "Nowhere to transfer to: the company has no other cash desk or safe. Add one on the NurCRM website.", "Aktarılacak yer yok: şirkette başka kasa veya kasa dairesi yok. NurCRM sitesinden kasa ekleyin.",
+                "O'tkazadigan joy yo'q: kompaniyada boshqa kassa yoki seyf yo'q. NurCRM saytida kassa qo'shing.")
+            : Tr.T("Перевести некуда: нет сейфа или кассы, куда кассиру можно переводить. Обратитесь к владельцу.", "Которууга жер жок: кассир которо турган сейф же касса жок. Ээсине кайрылыңыз.",
+                "Nowhere to transfer to: there is no safe or cash desk a cashier may transfer to. Ask the owner.", "Aktarılacak yer yok: kasiyerin aktarabileceği kasa dairesi veya kasa yok. Sahibine başvurun.",
+                "O'tkazadigan joy yo'q: kassir o'tkaza oladigan seyf yoki kassa yo'q. Egasiga murojaat qiling.");
+        _noTargets.IsVisible = _toList.Count == 0;
         _filling = false;
         HideShiftChoice();
         UpdateState();

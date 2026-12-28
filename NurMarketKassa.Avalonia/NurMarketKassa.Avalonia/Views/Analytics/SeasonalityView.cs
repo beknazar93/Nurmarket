@@ -270,7 +270,7 @@ public sealed class SeasonalityView : UserControl
             {
                 // 2026-10-20: незаконченный месяц — с «…», чтобы не читался как полный.
                 Text = covered
-                    ? value.ToString("N0", CultureInfo.CurrentCulture) + (m == partialMonth ? "…" : "")
+                    ? MoneyText.Compact(value) + (m == partialMonth ? "…" : "") // 2026-12-28: «102 378 53:» не влезало в столбик 62
                     : Tr.T("нет", "жок", "none", "yok", "yo'q"),
                 Foreground = ThemeInk.Soft,
                 TextAlignment = TextAlignment.Center,

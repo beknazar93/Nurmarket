@@ -63,6 +63,7 @@ public sealed class CashRefusedShiftClosedOutboxTests : IDisposable
         ShiftCashOperationsStore.PendingAll().Should().NotContain(p => p.Id == op.Id, "больше не отправляется");
         ShiftCashOperationsStore.LoadAll().Should().Contain(o => o.Id == op.Id, "в журнале смены операция остаётся");
         ShiftCashOperationsStore.SumsForShift(shift).Withdrawals.Should().Be(1500m);
+        ShiftCashOperationsStore.NetForShift(shift).Should().Be(-1500m, "2026-12-28: изъятие «внесена вручную» в местном итоге смены вычитается — как и внесение прибавляется");
         _audit.Should().Contain(a => a.Contains("УБРАНО") && a.Contains("Владелец"), "кто и когда — в журнал кассы");
     }
 

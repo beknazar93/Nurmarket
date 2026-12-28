@@ -116,7 +116,8 @@ public static class ShiftCashOperationsStore
             .Aggregate(0m, (sum, x) => CashOperationModel.ResolveKind(x.Type) switch
             {
                 CashOperationKind.Deposit when !IsServerDrawerInflow(x) => sum + x.Amount,
-                CashOperationKind.Withdrawal when string.IsNullOrEmpty(x.ServerFlowId) => sum - x.Amount,
+                // 2026-12-28 (повторный аудит кассы): «внесена вручную» на сайте — в ожидаемый остаток смены сервер её не включил, как и внесение выше: считаем одинаково
+                CashOperationKind.Withdrawal when string.IsNullOrEmpty(x.ServerFlowId) || x.ServerFlowId == EnteredManuallyFlowId => sum - x.Amount,
                 _ => sum,
             })
             // 2026-10-06: поправка на ошибку сервера после обмена (завышает остаток на сумму возвращённого) —

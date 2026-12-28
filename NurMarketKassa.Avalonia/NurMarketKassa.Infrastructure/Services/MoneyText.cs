@@ -113,6 +113,12 @@ public static class MoneyText
     /// <summary>2026-12-05: счётчик (товаров, позиций) для плиток — целое с разрядами: «15 517».</summary>
     public static string Count(long value) => value.ToString("#,0", Format);
 
+    /// <summary>2026-12-28 (живая проверка, сезонность): короткая сумма для узких столбиков — до миллиона «102 378», дальше «102,4 млн».</summary>
+    public static string Compact(double value) =>
+        double.IsNaN(value) || double.IsInfinity(value) ? NotANumber
+        : Math.Abs(value) < 1_000_000 ? Count((long)Math.Round(value))
+        : (Math.Round(value / 1_000_000, 1)).ToString("#,0.#", Format) + "\u00A0" + Tr.T("млн", "млн", "M", "mn", "mln");
+
     public static string Currency => Tr.T("сом", "сом", "som", "som", "so'm");
 
     /// <summary>2026-12-24 (аудит владельца №12, п. 10): доля в процентах по правилу языка — «12 %» (неразрывный пробел), в английском «12%», в турецком «%12»;
