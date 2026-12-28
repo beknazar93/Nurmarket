@@ -176,7 +176,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
             var result = new List<(DateTime MonthStart, IReadOnlyList<AnalyticsReportData.ServerFigures.Product> Products)>();
             using var gate = new SemaphoreSlim(3);
             var any = false;
-            var tasks = Enumerable.Range(0, 12).Select(async back =>
+            // 2026-12-28 (повторный аудит владельца): текущий месяц не входит в расчёт (не закончился) — берём его и ещё 12 полных, иначе колонка этого месяца у товаров всегда пуста
+            var tasks = Enumerable.Range(0, 13).Select(async back =>
             {
                 var start = monthStart.AddMonths(-back);
                 var end = back == 0 ? today.Date : start.AddMonths(1).AddDays(-1);
@@ -205,7 +206,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }).ToList();
             foreach (var r in await Task.WhenAll(tasks).ConfigureAwait(true))
                 result.Add(r);
-            if (result.Count == 12 && result.All(r => r.Products != null))
+            if (result.Count == 13 && result.All(r => r.Products != null))
                 _seasonProductsCache = (cacheKey, DateTime.UtcNow, result); // неполный ответ не запоминаем — повторим при следующем открытии
             return any ? result : null;
         }
