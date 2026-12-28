@@ -11,6 +11,7 @@ using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
+using NurMarketKassa.Services.Billing;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Settings;
 
@@ -122,6 +123,14 @@ public partial class AccountView : UserControl
         try
         {
             var status = await CompanyInfoService.RefreshAsync(App.AuthApi).ConfigureAwait(true);
+            try
+            {
+                await CurrentPlanPrice.RefreshAsync(App.GetRequiredService<BillingApi>(), force: true).ConfigureAwait(true); // 2026-12-28: цена тарифа магазина
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"Цена тарифа: служба оплаты недоступна: {ex.Message}", "DEBUG");
+            }
             RenderCompany(CompanyInfoService.LastCompany);
             LoadingOrErrorText.IsVisible = status is null && CompanyInfoService.LastCompany is null;
             if (LoadingOrErrorText.IsVisible)
@@ -166,10 +175,13 @@ public partial class AccountView : UserControl
             : string.IsNullOrWhiteSpace(company.SubscriptionPlanName)
                 ? Tr.T("Не определён", "Аныкталган эмес", "Not defined", "Tanımlanmamış", "Aniqlanmagan")
                 : company.SubscriptionPlanName;
-        PlanPriceText.Text = string.IsNullOrWhiteSpace(company.SubscriptionPlanPrice)
+        // 2026-12-28: цена этого магазина — из billing/config (subscription_plan.price отдаёт базовую, «Старт Обычный» 1 300 вместо 1 600); нет — как раньше.
+        var ownPrice = CurrentPlanPrice.For(ServerCapabilities.Plan?.Code ?? TariffGate.PlanCodeByName(company.SubscriptionPlanName))
+            ?.ToString(CultureInfo.InvariantCulture) ?? company.SubscriptionPlanPrice;
+        PlanPriceText.Text = string.IsNullOrWhiteSpace(ownPrice)
             ? ""
             // 2026-10-20, живая проверка: «3500.00 сом / мес.» — сумма видом кассы: «3 500,00 сом / мес.».
-            : $"{PlanPriceShown(company.SubscriptionPlanPrice)} {Tr.T("/ мес.", "/ ай", "/ mo.", "/ ay", "/ oy")}";
+            : $"{PlanPriceShown(ownPrice)} {Tr.T("/ мес.", "/ ай", "/ mo.", "/ ay", "/ oy")}";
         // 2026-11-21 (ответ Умара 21.11): «Мини» — 14 дней пробного при регистрации (public/tariffs trial_days), показываем рядом с тарифом.
         if (ServerCapabilities.Plan is { Code: "mini" } && TariffApi.CachedCatalog?.Plan("mini")?.TrialDays is { } trialDays)
         {

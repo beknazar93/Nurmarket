@@ -12,6 +12,7 @@ using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
+using NurMarketKassa.Services.Billing;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Settings;
 
@@ -38,6 +39,23 @@ public sealed class TariffStrip : Border
 
     /// <summary>Открыть диалог «Своё»; по умолчанию — окно TariffCustomWindow поверх окна Маркетплейса. Для проверок подменяется.</summary>
     public Func<Task>? OpenDialog { get; set; }
+
+    /// <summary>2026-12-28: откуда брать цену тарифа магазина (billing/config); для проверок подменяется.</summary>
+    public IBillingApi? Billing { get; set; }
+
+    private async Task LoadOwnPriceAsync()
+    {
+        try
+        {
+            await CurrentPlanPrice.RefreshAsync(Billing ?? App.GetRequiredService<BillingApi>()).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Цена тарифа: служба оплаты недоступна: {ex.Message}", "DEBUG");
+        }
+        if (_attached)
+            Refresh();
+    }
 
     public TariffStrip(ITariffApi api)
     {
@@ -117,6 +135,7 @@ public sealed class TariffStrip : Border
         PublicModules.Changed += OnDraftChanged; // цены и названия пришли позже — перерисовать
         TariffGate.PacksChanged += OnPlanChanged; // 2026-12-20: тариф пришёл позже — «загрузка…» заменяется названием
         Refresh();
+        LoadOwnPriceAsync().FireAndForget("TariffStrip: цена тарифа");
         if (TariffDraft.HasChanges)
             _debounce.Start();
     }
@@ -182,7 +201,8 @@ public sealed class TariffStrip : Border
             name = UserPreferences.Instance.LastKnownPlanName;
         var catalog = TariffApi.CachedCatalog;
         var code = TariffCustomRules.ResolvePlanCode(catalog, name);
-        var price = code is null ? null : catalog?.Plan(code)?.Price;
+        // 2026-12-28: сначала цена этого магазина (billing/config), каталог public/tariffs отдаёт базовую («Старт Обычный» 1 300 вместо 1 600).
+        var price = CurrentPlanPrice.For(code) ?? (code is null ? null : catalog?.Plan(code)?.Price);
         var head = Tr.T("Ваш тариф: ", "Тарифиңиз: ", "Your plan: ", "Tarifeniz: ", "Tarifingiz: ");
         if (string.IsNullOrWhiteSpace(name))
             return head + (DateTime.UtcNow - _attachedAt > LoadingTimeout

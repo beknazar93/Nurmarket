@@ -39,7 +39,8 @@ public static class CartReceiptTextBuilder
             // одной строки "Дата: ...". Кассир — из текущей сессии (PosApp.CurrentUserDisplayName,
             // тот же источник, что уже используют аудит/история списаний).
             var prefs = UserPreferences.Instance;
-            var store = prefs.StoreName ?? "MARKET PLUS";
+            var head = ReceiptSample.HeaderOverride ?? ReceiptHeader.From(prefs); // 2026-12-28: пробная печать — из полей настроек
+            var store = head.StoreName ?? "MARKET PLUS";
             var compact = ReceiptStyle.IsCompact; // 2026-12-04: вид чека «Компактный» (CompactReceipt); false — чек строка в строку как раньше
 
             // 2026-10-16, решение владельца: чек нефискальный — заголовок «Товарный чек» вместо
@@ -50,18 +51,19 @@ public static class CartReceiptTextBuilder
 
             Mark(ReceiptTemplate.Store);
             if (compact)
-                CompactReceipt.StoreHeader(sb, prefs, W);
+                CompactReceipt.StoreHeader(sb, head, W);
             else
             {
-                if (prefs.ShowStoreName)
-                    Line($"Маркет - {store}");
+                if (head.ShowStoreName)
+                    foreach (var nameLine in ReceiptLineLayout.WrapCenter($"Маркет - {store}", W))
+                        Line(nameLine); // 2026-12-28: название по центру (как в предпросмотре), а не слева
 
-                if (prefs.ShowInn && !string.IsNullOrWhiteSpace(prefs.StoreInn))
-                    Line($"ИНН: {prefs.StoreInn.Trim()}");
+                if (head.ShowInn && !string.IsNullOrWhiteSpace(head.StoreInn))
+                    Line($"ИНН: {head.StoreInn.Trim()}");
 
-                if (prefs.ShowAddress && !string.IsNullOrWhiteSpace(prefs.StoreAddress))
+                if (head.ShowAddress && !string.IsNullOrWhiteSpace(head.StoreAddress))
                 {
-                    foreach (var addrLine in ReceiptLineLayout.WrapCenter(prefs.StoreAddress.Trim(), W))
+                    foreach (var addrLine in ReceiptLineLayout.WrapCenter(head.StoreAddress.Trim(), W))
                         Line(addrLine);
                 }
             }
@@ -69,9 +71,9 @@ public static class CartReceiptTextBuilder
             Mark(ReceiptTemplate.Meta);
             var cashierName = PosApp.CurrentUserDisplayName;
             var receiptNo = TryReceiptNumber(root);
-            var printedNo = prefs.ShowReceiptNumber && !string.IsNullOrEmpty(receiptNo) ? PrettyReceiptNumber(receiptNo) : null;
+            var printedNo = head.ShowReceiptNumber && !string.IsNullOrEmpty(receiptNo) ? PrettyReceiptNumber(receiptNo) : null;
             if (compact)
-                CompactReceipt.Meta(sb, printedNo, prefs.ShowDate ? receiptTime ?? DateTime.Now : null, cashierName, W);
+                CompactReceipt.Meta(sb, printedNo, head.ShowDate ? receiptTime ?? DateTime.Now : null, cashierName, W);
             else if (!string.IsNullOrWhiteSpace(cashierName))
                 Line($"Кассир - {cashierName.Trim()}");
 
@@ -84,7 +86,7 @@ public static class CartReceiptTextBuilder
             if (!compact && printedNo != null)
                 Line($"Чек №: {printedNo}");
 
-            if (!compact && prefs.ShowDate)
+            if (!compact && head.ShowDate)
             {
                 var now = receiptTime ?? DateTime.Now;
                 Line($"Дата - {now:dd.MM.yyyy}");

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
@@ -214,7 +215,7 @@ public static class WinUsbPrinterPort
         // WinUsb_WritePipe с overlapped=NULL на таком хендле — штатный, задокументированный
         // синхронный режим, а не баг. Флаг вернул. Реальная причина зависаний — запись в
         // застрявшую (STALL) конечную точку без сброса и без таймаута, обе причины устранены
-        // ниже (WinUsb_ResetPipe + внешний таймаут в LptReceiptPrinterService).
+        // ниже (WinUsb_ResetPipe после ошибки записи + внешний таймаут в LptReceiptPrinterService).
         using var fileHandle = CreateFile(
             device.NativePath,
             GENERIC_WRITE | GENERIC_READ,
@@ -235,7 +236,7 @@ public static class WinUsbPrinterPort
 
         using (winUsbHandle)
         {
-            var discovered = DiscoverBulkOutEndpoints(winUsbHandle);
+            var discovered = DiscoverBulkOutEndpoints(winUsbHandle, out var packetSizes);
             IReadOnlyList<byte> endpoints = discovered.Count == 0
                 ? FallbackEndpoints
                 : discovered.Concat(FallbackEndpoints.Except(discovered)).ToArray();
@@ -243,61 +244,97 @@ public static class WinUsbPrinterPort
             Exception? lastError = null;
             foreach (var endpointId in endpoints)
             {
-                // 2026-09-07: конечная точка часто застревает в состоянии STALL после
-                // предыдущей неудачной/оборванной записи (в реальном логе — "код 31",
-                // ERROR_GEN_FAILURE, классический симптом застрявшего bulk-эндпоинта) и
-                // остаётся такой между запусками процесса, т.к. физическое устройство не
-                // сбрасывается при простом переоткрытии хендла. WinUsb_ResetPipe снимает
-                // STALL перед записью — без этого повторные попытки продолжали бы падать
-                // с той же ошибкой независимо от FILE_FLAG_OVERLAPPED-фикса выше.
-                WinUsb_ResetPipe(winUsbHandle, endpointId);
                 var timeout = transferTimeoutMs;
                 if (!WinUsb_SetPipePolicy(winUsbHandle, endpointId, PipeTransferTimeout, sizeof(uint), ref timeout))
                     PosLogger.Log($"WinUSB 0x{endpointId:X2}: тайм-аут канала не установлен (код {Marshal.GetLastWin32Error()}).", "PRINTER");
 
-                if (TryWriteOnce(winUsbHandle, endpointId, payload, out var written, out var writeErr))
-                {
-                    if (written != payload.Length)
+                // 2026-12-28 (XP-N160II, VID_1FC9&PID_2016): сброс канала перед КАЖДОЙ отправкой стоил принтеру первых 64 байт —
+                // начало чека пропадало, шли кракозябры. Теперь сброс только после неудачной записи (эта или прошлая отправка).
+                var recoveryKey = $"{device.NativePath}|{endpointId}";
+                var result = WriteWithRecovery(
+                    payload,
+                    packetSizes.TryGetValue(endpointId, out var packet) ? packet : DefaultPacketSize,
+                    NeedsReset.ContainsKey(recoveryKey),
+                    buffer =>
                     {
-                        lastError = new InvalidOperationException(
-                            $"Передано {written} из {payload.Length} байт через 0x{endpointId:X2}.");
-                        continue;
-                    }
+                        var ok = TryWriteOnce(winUsbHandle, endpointId, buffer, out var n, out var err);
+                        if (!ok)
+                            PosLogger.Log($"WinUSB write via 0x{endpointId:X2} failed: код {err}", "PRINTER");
+                        return (ok, n, err);
+                    },
+                    () => WinUsb_ResetPipe(winUsbHandle, endpointId));
 
+                if (result.Sent)
+                {
+                    NeedsReset.TryRemove(recoveryKey, out _);
                     PosLogger.Log(
-                        $"WinUSB VID_{vendorId:X4}&PID_{productId:X4} (0x{endpointId:X2}): отправлено {written} байт",
+                        $"WinUSB VID_{vendorId:X4}&PID_{productId:X4} (0x{endpointId:X2}): отправлено {payload.Length} байт{(result.AfterReset ? " после сброса точки" : "")}",
                         "PRINTER");
                     return;
                 }
 
-                PosLogger.Log($"WinUSB write via 0x{endpointId:X2} failed: код {writeErr}", "PRINTER");
+                NeedsReset[recoveryKey] = true;
 
                 // Тайм-аут — принтер жив, но не забирает данные. Другая конечная точка и повтор тут не
                 // помогут, а только растянут ожидание кассира.
-                if (writeErr == ErrorSemTimeout)
+                if (result.Error == ErrorSemTimeout)
                     throw new PrinterPortService.PrinterStalledException(
                         $"Принтер VID_{vendorId:X4}&PID_{productId:X4} не принял данные за {transferTimeoutMs / 1000} с — нет бумаги, открыта крышка или завис.");
 
-                // Один раз пробуем снять STALL и повторить запись на ТОЙ ЖЕ точке, прежде
-                // чем переходить к следующей — это именно то, что реально помогает при
-                // ERROR_GEN_FAILURE, в отличие от простого перебора конечных точек.
-                if (WinUsb_ResetPipe(winUsbHandle, endpointId) &&
-                    TryWriteOnce(winUsbHandle, endpointId, payload, out written, out writeErr) &&
-                    written == payload.Length)
-                {
-                    PosLogger.Log(
-                        $"WinUSB VID_{vendorId:X4}&PID_{productId:X4} (0x{endpointId:X2}): отправлено {written} байт после сброса точки",
-                        "PRINTER");
-                    return;
-                }
-
-                lastError = new InvalidOperationException($"WinUsb_WritePipe(0x{endpointId:X2}) ошибка {writeErr}.");
+                lastError = new InvalidOperationException(result.Error == 0
+                    ? $"Передано не всё ({result.Written} из {payload.Length} байт) через 0x{endpointId:X2}."
+                    : $"WinUsb_WritePipe(0x{endpointId:X2}) ошибка {result.Error}.");
             }
 
             throw new InvalidOperationException(
                 $"Не удалось записать данные на VID_{vendorId:X4}&PID_{productId:X4} ни через одну конечную точку.",
                 lastError);
         }
+    }
+
+    private const int DefaultPacketSize = 64;
+
+    /// <summary>2026-12-28: точки, куда прошлая отправка не прошла, — перед следующей их нужно сбросить (зависший канал, код 31).</summary>
+    private static readonly ConcurrentDictionary<string, bool> NeedsReset = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Итог записи: дошло ли всё, был ли сброс канала, код ошибки Windows (0 — ошибки нет, но передано не всё).</summary>
+    internal readonly record struct WriteResult(bool Sent, bool AfterReset, int Error, uint Written);
+
+    /// <summary>2026-12-28: запись с восстановлением. Обычная отправка — без сброса канала. Сброс — только если прошлая отправка
+    /// не прошла (<paramref name="resetFirst"/>) или не прошла эта; после сброса весь блок целиком идёт заново с пустым пакетом впереди.</summary>
+    internal static WriteResult WriteWithRecovery(
+        byte[] payload, int packetSize, bool resetFirst,
+        Func<byte[], (bool Ok, uint Written, int Error)> write, Func<bool> reset)
+    {
+        var afterReset = resetFirst && reset();
+        var buffer = afterReset ? PadAfterReset(payload, packetSize) : payload;
+        var (ok, written, error) = write(buffer);
+        // Один раз снимаем STALL и повторяем на той же точке (тайм-аут повтором не лечится).
+        if (!ok && error != ErrorSemTimeout && reset())
+        {
+            afterReset = true;
+            buffer = PadAfterReset(payload, packetSize);
+            (ok, written, error) = write(buffer);
+        }
+
+        return new WriteResult(ok && written == buffer.Length, afterReset, ok ? 0 : error, written);
+    }
+
+    /// <summary>2026-12-28: после WinUsb_ResetPipe часть принтеров выбрасывает первый пакет. Впереди — один пустой пакет (нули принтер
+    /// пропускает), поэтому ESC @ и кодовая таблица не теряются. У этикеток (TSPL/ZPL — не начинаются с команды ESC/FS/GS) пакет
+    /// кончается переводом строки, чтобы нули не слились с первой командой, если принтер их всё же принял.</summary>
+    internal static byte[] PadAfterReset(byte[] payload, int packetSize)
+    {
+        var size = packetSize > 0 ? packetSize : DefaultPacketSize;
+        var result = new byte[size + payload.Length];
+        if (payload.Length > 0 && payload[0] is not (0x10 or 0x1B or 0x1C or 0x1D))
+        {
+            result[size - 2] = (byte)'\r';
+            result[size - 1] = (byte)'\n';
+        }
+
+        Buffer.BlockCopy(payload, 0, result, size, payload.Length);
+        return result;
     }
 
     private static bool TryWriteOnce(SafeWinUsbHandle winUsbHandle, byte endpointId, byte[] payload, out uint written, out int win32Error)
@@ -310,9 +347,10 @@ public static class WinUsbPrinterPort
     /// <summary>Спрашивает у самого устройства реальные bulk OUT конечные точки через
     /// WinUsb_QueryInterfaceSettings/WinUsb_QueryPipe, вместо угадывания 0x01/0x02 — на
     /// части термопринтеров реальный endpoint отличается, и печать через него не проходит.</summary>
-    private static List<byte> DiscoverBulkOutEndpoints(SafeWinUsbHandle winUsbHandle)
+    private static List<byte> DiscoverBulkOutEndpoints(SafeWinUsbHandle winUsbHandle, out Dictionary<byte, int> packetSizes)
     {
         var result = new List<byte>();
+        packetSizes = new Dictionary<byte, int>(); // 2026-12-28: размер пакета — для пустого пакета после сброса канала
         try
         {
             if (!WinUsb_QueryInterfaceSettings(winUsbHandle, 0, out var ifaceDescriptor))
@@ -325,7 +363,10 @@ public static class WinUsbPrinterPort
 
                 var isOut = (pipe.PipeId & UsbEndpointDirectionInMask) == 0;
                 if (isOut && pipe.PipeType == UsbdPipeTypeBulk)
+                {
                     result.Add(pipe.PipeId);
+                    packetSizes[pipe.PipeId] = pipe.MaximumPacketSize;
+                }
             }
         }
         catch (Exception ex)

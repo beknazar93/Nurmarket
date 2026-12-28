@@ -57,6 +57,15 @@ internal static class ReceiptTextFormatter
                 continue;
             }
 
+            // 2026-12-28: строка, отцентрованная построителем («Товарный чек», название магазина, адрес), на бумаге уходила влево —
+            // отступы схлопывались ниже. Распознаём ровно отступ ReceiptLineLayout.Center.
+            var indent = line.Length - line.TrimStart().Length;
+            if (indent > 0 && indent == (width - line.Trim().Length) / 2)
+            {
+                output.Add(line.TrimEnd());
+                continue;
+            }
+
             if (ShouldCenter(line, width))
             {
                 foreach (var wrapped in WrapLine(line.Trim(), width))

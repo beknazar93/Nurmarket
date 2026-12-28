@@ -144,19 +144,6 @@ public static class ReceiptPdfPreviewService
             });
         }).GeneratePdf(outputPath);
     }
-
-
-
-    public static string BuildTextTestReceipt(GraphicReceiptSettings settings, string storeName)
-
-    {
-
-        var lines = TestReceiptLineBuilder.GetTestTextReceiptLines(settings, storeName);
-
-        return string.Join("\n", lines);
-
-    }
-
 }
 
 

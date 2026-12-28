@@ -569,12 +569,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 }
                 else
                 {
-                    var testText = ReceiptPdfPreviewService.BuildTextTestReceipt(contentSettings, storeName);
-                    // 2026-10-01: пробная печать — с шириной из полей, ещё до сохранения.
-                    var charWidth = ReceiptPaperProfile.GetCharWidth(ReadPaperWidthMmFromUi(ReceiptPaperWidthCombo));
-                    if (int.TryParse(ReceiptCharWidthBox.Text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var uiChars)
-                        && uiChars is >= ReceiptPaperProfile.MinCharWidth and <= ReceiptPaperProfile.MaxCharWidth)
-                        charWidth = uiChars;
+                    var (testText, charWidth) = BuildTextTestFromUi(); // 2026-12-28: тот же чек, что после продажи
                     var payload = EscPosTextReceiptPrinter.BuildEscPosPayload(cfg, testText, charWidth);
                     ReceiptPrintService.SendRawBytes(devicePath, payload, retry);
                     StatusText.Text = Tr.T(
@@ -722,8 +717,6 @@ namespace NurMarketKassa.AvaloniaHost.Views
             try
             {
                 var cfg = BuildReceiptSettingsFromUi();
-                var contentSettings = BuildGraphicSettingsFromUi(cfg.DevicePath);
-                var storeName = StoreNameBox.Text ?? string.Empty;
                 var encoding = (ReceiptEncCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "wpc1251";
                 int? escTable = null;
                 if (ReceiptTableCombo.SelectedItem is ComboBoxItem tableItem
@@ -732,7 +725,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     escTable = tableByte;
                 }
 
-                var testText = ReceiptPdfPreviewService.BuildTextTestReceipt(contentSettings, storeName);
+                var (rawText, charWidth) = BuildTextTestFromUi();
+                var testText = ReceiptSample.PreviewText(rawText, charWidth); // 2026-12-28: предпросмотр = то, что уйдёт на принтер
                 var tempPdfPath = Path.Combine(Path.GetTempPath(), $"test_pos_{Guid.NewGuid():N}.pdf");
 
                 ReceiptPdfPreviewService.GenerateTextReceiptPdf(tempPdfPath, testText, encoding, escTable);
@@ -755,6 +749,24 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     $"❌ Metin yazdırma hatası: {ServerOutageMonitor.PrintFailureText(ex)}",
                     $"❌ Matnli chop etishda xato: {ServerOutageMonitor.PrintFailureText(ex)}");
             }
+        }
+
+        /// <summary>2026-12-28: пробный чек текстового режима — настоящий чек продажи с ещё не сохранёнными полями страницы.</summary>
+        private (string Text, int CharWidth) BuildTextTestFromUi()
+        {
+            var paperMm = ReadPaperWidthMmFromUi(ReceiptPaperWidthCombo);
+            // 2026-10-01: пробная печать — с шириной из полей, ещё до сохранения.
+            var charWidth = ReceiptPaperProfile.GetCharWidth(paperMm);
+            if (int.TryParse(ReceiptCharWidthBox.Text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var uiChars)
+                && uiChars is >= ReceiptPaperProfile.MinCharWidth and <= ReceiptPaperProfile.MaxCharWidth)
+                charWidth = uiChars;
+            var name = StoreNameBox.Text?.Trim();
+            var header = new ReceiptHeader(
+                ShowStoreNameCheck.IsChecked == true, string.IsNullOrEmpty(name) ? null : name,
+                ShowInnCheck.IsChecked == true, UserPreferences.Instance.StoreInn,
+                ShowAddressCheck.IsChecked == true, StoreAddressBox.Text?.Trim(),
+                ShowReceiptNumberCheck.IsChecked == true, ShowDateCheck.IsChecked == true);
+            return (ReceiptSample.BuildTestPrint(header, paperMm, charWidth, _printView.TapeCard.Compact), charWidth);
         }
 
         private ReceiptPrinterSettings BuildReceiptSettingsFromUi()
