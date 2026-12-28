@@ -411,7 +411,8 @@
                     <!-- 2026-10-01, «проверка товаров не обновляется, выдаёт старые данные»: явное обновление с сервера. -->
                     <Button Grid.Column="3" x:Name="AuditRefreshButton" Classes="ghost" Margin="10,0,0,0" Click="AuditRefresh_Click"/>
                     <!-- 2026-10-21 (пакет 1, п. 111): «Обновить · 14:53» не походило на кнопку — время отдельно. -->
-                    <TextBlock Grid.Column="4" x:Name="AuditStampText" Classes="hint" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    <!-- 2026-12-29 (полный UI-прогон, 1024x600 ky): «00:33 абалы» переносилось на 2 строки и обрезалось по высоте — одна строка, лишнее многоточием -->
+                    <TextBlock Grid.Column="4" x:Name="AuditStampText" Classes="hint" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                 </Grid>
                 <Border Grid.Row="2" Classes="card" Padding="10">
                     <DataGrid x:Name="AuditGrid" AutoGenerateColumns="False" IsReadOnly="True" RowHeight="38">
