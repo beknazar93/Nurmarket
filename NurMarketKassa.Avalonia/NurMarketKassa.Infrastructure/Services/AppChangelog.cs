@@ -61,64 +61,71 @@ public static class AppChangelog
     // процент бонусов, настройки без повторов, остаток публикаций витрины, подписи по виду магазина); в AndroidLatest* — 5 общих.
     // 2026-12-20: 1.18.14 — сверху всех Latest* пункт «Мясной отдел ставится сам» (локальная установка из Маркетплейса, пока сервер не знает meat_counter); пункты 1.18.13 оставлены.
     // 2026-12-20: 1.18.13 — «Мясной отдел», ИИ-закупка, весы Rongta (N из M, постоянные PLU), штрих-коды без повторов, меню «Основное», окно оплаты.
+    // 2026-12-29: 1.18.15 — списки Latest* заменены: продажа в минус выключена по умолчанию, «Поделиться долгом», PIN на минус, чеки старше 7 суток без PIN,
+    // внесения/изъятия, «Касса Плюс» (переводы, 18+), «Старт», туши и печать, разделы владельца; AndroidLatest* не менялись.
     public static readonly string[] Latest =
     [
-        "«Мясной отдел» ставится сам: В Маркетплейсе нажмите «Установить» на карточке «Мясной отдел» — наборы, кнопки суммы и «Окупаемость» появятся сразу, без перезапуска и без звонка в поддержку. «Удалить» убирает их.",
-        "«Мясной отдел» — новый модуль Маркетплейса: Наборы «для плова», «для супа», «для шашлыка» кладутся в чек одним нажатием отдельными строками по текущим ценам; кнопки суммы 100–2000 сом при взвешивании; полоса «Окупаемость» туш над каталогом (с учётом расходов на тушу); у владельца — отчёт «Мясо», схема разделки туши, закрытие и удаление туш.",
-        "ИИ-закупка у владельца: Программа подсказывает, что и сколько заказать у каждого поставщика, объясняет «почему столько» и готовит черновик заказа. Ничего не отправляет без вас.",
-        "Весы Rongta: понятная отправка: Одна ошибочная строка больше не останавливает всю отправку — исправные товары уходят, а итог пишет «Отправлено N из M» и причину для каждого не ушедшего.",
-        "Постоянные номера PLU: У каждого товара свой номер на весах, номер чужого товара не занимается. Если на старой этикетке номер другого товара, касса спросит, какой товар добавить.",
-        "Штрих-коды без повторов: Новые штрих-коды проверяются по всем товарам и на сервере, поэтому не совпадают с кодами других товаров.",
-        "Меню «Основное» у владельца: Главные разделы на виду, остальные — в «Ещё»; переключатель «Всё меню» возвращает прежний вид.",
-        "Окно оплаты: Редкие способы оплаты убраны в «Ещё», окно стало проще.",
+        "Продажа в минус выключена по умолчанию: Нужна — включите в Настройки → Операции → «Продавать товар без остатка (в минус)».",
+        "Поделиться долгом: Значок рядом с именем клиента — один чек, несколько или весь долг в WhatsApp, Telegram или копированием.",
+        "PIN на продажу в минус: По желанию — только по PIN владельца или администратора. Если PIN не задан, касса не просит код, а объясняет, что сделать.",
+        "Чеки старше 7 суток: Если PIN владельца не задан, отправляются без PIN.",
+        "Смена и наличные: У внесений и изъятий видна причина отказа и есть «Повторить»; закрытие смены не зависает в очереди.",
+        "Касса Плюс: Переводы денег между кассами и в сейф, запреты продажи 18+ и по часам.",
+        "Тариф «Старт»: Включённые вам модули открываются, цена тарифа — ваша настоящая.",
+        "Туши и чек: Исправления в мясном отделе; принтер через WinUSB не теряет начало чека, название магазина по центру.",
+        "Владельцу: Плитка «Кассы», сезонность, свои колонки в списках.",
     ];
 
     public static readonly string[] LatestKy =
     [
-        "«Эт бөлүмү» өзү орнотулат: Маркетплейсте «Эт бөлүмү» карточкасында «Орнотуу» басыңыз — топтомдор, сумма баскычтары жана «Өзүн актоо» дароо пайда болот, кайра иштетпей жана колдоого чалбай. «Өчүрүү» аларды алып салат.",
-        "«Эт бөлүмү» — Маркетплейстин жаңы модулу: «палоо үчүн», «шорпо үчүн», «шашлык үчүн» топтомдору чекке бир басуу менен учурдагы баалар боюнча өзүнчө саптар болуп түшөт; таразалаганда 100–2000 сом сумма баскычтары; каталогдун үстүндө союштардын «Өзүн актоо» тилкеси (союшка кеткен чыгымдар менен); ээсинде — «Эт» отчёту, союшту бөлүү схемасы, союштарды жабуу жана өчүрүү.",
-        "Ээсинде ЖИ-сатып алуу: Программа ар бир жеткирүүчүдөн эмнени жана канча буйрутма кылууну сунуштайт, «эмне үчүн мынча» түшүндүрөт жана буйрутманын долбоорун даярдайт. Сизсиз эч нерсе жөнөтпөйт.",
-        "Rongta таразасы: түшүнүктүү жөнөтүү: Бир ката сап эми бүт жөнөтүүнү токтотпойт — туура товарлар кетет, ал эми жыйынтык «M ичинен N жөнөтүлдү» жана кетпеген ар бир товардын себебин жазат.",
-        "Туруктуу PLU номерлери: Ар бир товардын таразада өз номери бар, башка товардын номери ээленбейт. Эски этикеткада башка товардын номери болсо, касса кайсы товарды кошууну сурайт.",
-        "Штрихкоддор кайталанбайт: Жаңы штрихкоддор бардык товарлар жана сервер боюнча текшерилет, ошондуктан башка товарлардын коддору менен дал келбейт.",
-        "Ээсинде «Негизги» меню: Негизги бөлүмдөр көрүнүп турат, калгандары «Дагы» ичинде; «Бардык меню» которгучу мурунку көрүнүштү кайтарат.",
-        "Төлөм терезеси: Сейрек төлөм ыкмалары «Дагы» ичине алынды, терезе жөнөкөйлөдү.",
+        "Минуска сатуу демейки боюнча өчүрүлгөн: Керек болсо, Жөндөөлөр → Операциялар → «Калдыксыз товарды сатуу (минуска)» аркылуу күйгүзүңүз.",
+        "Карызды бөлүшүү: Кардардын атынын жанындагы белги — бир чекти, бир нечесин же бүт карызды WhatsApp, Telegram аркылуу же көчүрүп.",
+        "Минуска сатууга PIN: Кааласаңыз, ээсинин же администратордун PIN коду менен гана. PIN коюлбаса, касса код сурабайт, эмне кылуу керектигин түшүндүрөт.",
+        "7 суткадан эски чектер: Ээсинин PIN коду коюлбаса, PIN кодсуз жөнөтүлөт.",
+        "Смена жана накталай акча: Акча салуу жана алуунун баш тартуу себеби көрүнөт, «Кайталоо» бар; сменаны жабуу кезекте калбайт.",
+        "Касса Плюс: Кассалар ортосунда жана сейфке акча которуу, 18+ жана саат боюнча сатууга тыюу.",
+        "«Старт» тарифи: Сизге күйгүзүлгөн модулдар ачылат, тарифтин баасы — чыныгы баа.",
+        "Союштар жана чек: Эт бөлүмүндөгү оңдоолор; WinUSB принтери чектин башын жоготпойт, дүкөндүн аты ортодо.",
+        "Ээсине: «Кассалар» плиткасы, мезгилдүүлүк, тизмелерде өз мамычалар.",
     ];
 
     public static readonly string[] LatestEn =
     [
-        "“Meat counter” installs by itself: In the Marketplace press “Install” on the “Meat counter” card — sets, amount buttons and “Payback” appear at once, no restart and no call to support. “Remove” takes them away.",
-        "“Meat counter” — a new Marketplace module: Sets “for plov”, “for soup”, “for shashlik” go into the receipt with one tap as separate lines at current prices; amount buttons 100–2000 som when weighing; a carcass “Payback” bar above the catalog (including carcass expenses); for the owner — the “Meat” report, a carcass cutting diagram, closing and deleting carcasses.",
-        "AI purchasing for the owner: The program suggests what and how much to order from each supplier, explains “why this much” and prepares a draft order. Nothing is sent without you.",
-        "Rongta scales: clear sending: One bad line no longer stops the whole upload — good products are sent, and the result says “Sent N of M” with the reason for each product that was not sent.",
-        "Permanent PLU numbers: Every product keeps its own number on the scale, another product's number is never taken. If an old label has another product's number, the till asks which product to add.",
-        "Barcodes without duplicates: New barcodes are checked against all products and on the server, so they never match other products' codes.",
-        "“Main” menu for the owner: The main sections are in view, the rest are under “More”; the “Full menu” switch brings back the old view.",
-        "Payment window: Rare payment methods moved under “More”, the window is simpler.",
+        "Selling into negative stock is off by default: If you need it, turn it on in Settings → Operations → “Sell products without stock (into negative)”.",
+        "Share the debt: An icon next to the customer's name — one receipt, several or the whole debt via WhatsApp, Telegram or copy.",
+        "PIN for selling into negative: Optionally only with the owner's or administrator's PIN. If no PIN is set, the till does not ask for a code and explains what to do.",
+        "Receipts older than 7 days: If the owner has not set a PIN, they are sent without one.",
+        "Shift and cash: Cash in and out show why they were refused and have “Retry”; shift closing no longer gets stuck in the queue.",
+        "Till Plus: Money transfers between tills and to the safe, sales restrictions for 18+ and by hours.",
+        "“Start” plan: Modules enabled for you open, and the plan price is your real one.",
+        "Carcasses and receipts: Meat counter fixes; a WinUSB printer no longer loses the start of the receipt, the shop name is centred.",
+        "For the owner: The “Tills” tile, seasonality, your own list columns.",
     ];
 
     public static readonly string[] LatestTr =
     [
-        "«Et reyonu» kendiniz yüklenir: Marketplace'te «Et reyonu» kartında «Yükle»ye basın — setler, tutar düğmeleri ve «Geri dönüş» hemen görünür, yeniden başlatmadan ve desteği aramadan. «Kaldır» bunları kaldırır.",
-        "«Et reyonu» — yeni Marketplace modülü: «pilav için», «çorba için», «şaşlık için» setleri tek dokunuşla güncel fiyatlarla ayrı satırlar olarak fişe eklenir; tartımda 100–2000 som tutar düğmeleri; kataloğun üstünde karkas «Geri dönüş» şeridi (karkas giderleriyle); sahip için — «Et» raporu, karkas parçalama şeması, karkas kapatma ve silme.",
-        "Sahip için yapay zekâ ile satın alma: Program her tedarikçiden neyin ve ne kadar sipariş edileceğini önerir, «neden bu kadar» açıklar ve sipariş taslağı hazırlar. Sizsiz hiçbir şey göndermez.",
-        "Rongta teraziler: anlaşılır gönderim: Tek hatalı satır artık tüm gönderimi durdurmaz — sorunsuz ürünler gider, sonuç «M ürünün N tanesi gönderildi» ve gönderilmeyen her ürünün nedenini yazar.",
-        "Kalıcı PLU numaraları: Her ürünün terazide kendi numarası vardır, başka ürünün numarası alınmaz. Eski etikette başka ürünün numarası varsa kasa hangi ürünün ekleneceğini sorar.",
-        "Tekrarsız barkodlar: Yeni barkodlar tüm ürünlere ve sunucuya göre kontrol edilir, bu yüzden başka ürünlerin kodlarıyla çakışmaz.",
-        "Sahip için «Ana» menü: Ana bölümler görünür, diğerleri «Daha fazla» altında; «Tüm menü» anahtarı eski görünümü geri getirir.",
-        "Ödeme penceresi: Nadir ödeme yöntemleri «Daha fazla» altına taşındı, pencere sadeleşti.",
+        "Eksiye satış varsayılan olarak kapalı: Gerekiyorsa Ayarlar → İşlemler → «Stoksuz ürün sat (eksiye)» ile açın.",
+        "Borcu paylaş: Müşteri adının yanındaki simge — tek fiş, birkaç fiş veya tüm borç WhatsApp, Telegram ya da kopyalayarak.",
+        "Eksiye satış için PIN: İsterseniz yalnızca sahip veya yönetici PIN'i ile. PIN belirlenmemişse kasa kod istemez, ne yapılacağını açıklar.",
+        "7 günden eski fişler: Sahip PIN'i belirlenmemişse PIN'siz gönderilir.",
+        "Vardiya ve nakit: Para giriş-çıkışında ret nedeni görünür ve «Tekrarla» vardır; vardiya kapatma kuyrukta takılmaz.",
+        "Kasa Plus: Kasalar arasında ve emanete para transferi, 18+ ve saate göre satış yasağı.",
+        "«Start» tarifesi: Sizin için açılan modüller çalışır, tarife fiyatı gerçek fiyatınızdır.",
+        "Karkaslar ve fiş: Et reyonu düzeltmeleri; WinUSB yazıcı fişin başını kaybetmez, mağaza adı ortada.",
+        "Sahip için: «Kasalar» kutucuğu, mevsimsellik, listelerde kendi sütunlarınız.",
     ];
 
     public static readonly string[] LatestUz =
     [
-        "«Go'sht bo'limi» o'zi o'rnatiladi: Marketpleysda «Go'sht bo'limi» kartasida «O'rnatish»ni bosing — to'plamlar, summa tugmalari va «Qoplanish» darhol paydo bo'ladi, qayta ishga tushirmasdan va qo'llab-quvvatlashga qo'ng'iroq qilmasdan. «O'chirish» ularni olib tashlaydi.",
-        "«Go'sht bo'limi» — Marketpleysning yangi moduli: «palov uchun», «sho'rva uchun», «shashlik uchun» to'plamlari chekka bir bosishda joriy narxlar bo'yicha alohida qatorlar bo'lib tushadi; tortishda 100–2000 som summa tugmalari; katalog ustida tushalarning «Qoplanish» chizig'i (tushaga ketgan xarajatlar bilan); egasida — «Go'sht» hisoboti, tushani bo'lish sxemasi, tushalarni yopish va o'chirish.",
-        "Egasida sun'iy intellekt bilan xarid: Dastur har bir yetkazib beruvchidan nimani va qancha buyurtma qilishni taklif qiladi, «nega shuncha» tushuntiradi va buyurtma qoralamasini tayyorlaydi. Sizsiz hech narsa yubormaydi.",
-        "Rongta tarozilari: tushunarli yuborish: Bitta xato qator endi butun yuborishni to'xtatmaydi — to'g'ri tovarlar ketadi, natija esa «M tadan N tasi yuborildi» va yuborilmagan har bir tovar sababini yozadi.",
-        "Doimiy PLU raqamlari: Har bir tovarning tarozida o'z raqami bor, boshqa tovarning raqami egallanmaydi. Eski yorliqda boshqa tovar raqami bo'lsa, kassa qaysi tovarni qo'shishni so'raydi.",
-        "Takrorlanmaydigan shtrix-kodlar: Yangi shtrix-kodlar barcha tovarlar va server bo'yicha tekshiriladi, shuning uchun boshqa tovarlar kodlari bilan mos kelmaydi.",
-        "Egasida «Asosiy» menyu: Asosiy bo'limlar ko'rinib turadi, qolganlari «Yana» ichida; «Butun menyu» almashtirgichi oldingi ko'rinishni qaytaradi.",
-        "To'lov oynasi: Kam ishlatiladigan to'lov usullari «Yana» ichiga olindi, oyna soddalashdi.",
+        "Minusga sotish sukut bo'yicha o'chirilgan: Kerak bo'lsa, Sozlamalar → Operatsiyalar → «Qoldiqsiz mahsulotni sotish (minusga)» orqali yoqing.",
+        "Qarzni ulashish: Mijoz ismi yonidagi belgi — bitta chek, bir nechtasi yoki butun qarz WhatsApp, Telegram orqali yoki nusxalab.",
+        "Minusga sotish uchun PIN: Xohlasangiz, faqat egasi yoki administrator PIN kodi bilan. PIN o'rnatilmagan bo'lsa, kassa kod so'ramaydi, nima qilishni tushuntiradi.",
+        "7 kundan eski cheklar: Egasining PIN kodi o'rnatilmagan bo'lsa, PIN kodsiz yuboriladi.",
+        "Smena va naqd pul: Pul kiritish va olishda rad etish sababi ko'rinadi, «Takrorlash» bor; smenani yopish navbatda qolib ketmaydi.",
+        "Kassa Plus: Kassalar o'rtasida va seyfga pul o'tkazish, 18+ va soat bo'yicha sotish taqiqi.",
+        "«Start» tarifi: Sizga yoqilgan modullar ochiladi, tarif narxi — haqiqiy narxingiz.",
+        "Tushalar va chek: Go'sht bo'limidagi tuzatishlar; WinUSB printeri chek boshini yo'qotmaydi, do'kon nomi o'rtada.",
+        "Egasiga: «Kassalar» plitkasi, mavsumiylik, ro'yxatlarda o'z ustunlaringiz.",
     ];
 
     // 2026-10-05, владелец: «описание андройд выводи на андройд … не смешивай описание». На Android окно
