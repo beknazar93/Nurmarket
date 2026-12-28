@@ -9,7 +9,7 @@ namespace NurMarketKassa.AvaloniaHost.Services;
 internal static class LateAcceptPrompt
 {
     /// <summary>Спросить PIN и получить токен. null — отмена или отказ (текст причины уже показан через <paramref name="show"/>).</summary>
-    public static async Task<LatePinResult?> AskConfirmTokenAsync(SyncService sync, Action<string> show, string? infoText = null)
+    public static async Task<LatePinResult?> AskConfirmTokenAsync(SyncService sync, Action<string> show, string? infoText = null, bool passPinNotSet = false)
     {
         var prompts = App.GetRequiredService<IUserPrompts>();
         var info = infoText ?? InfoText(); // 2026-11-21: «Очистить неотправленные чеки» просит тот же PIN со своим пояснением (токен ей не нужен — важен сам факт проверки на сервере)
@@ -38,6 +38,9 @@ internal static class LateAcceptPrompt
                     info = verified.Message; // «PIN неверный. Осталось попыток: N.» — и вводим заново
                     break;
                 default:
+                    // 2026-12-28: для старых чеков «PIN не задан» — не отказ: вызывающий отправит без PIN (ApproveLateAsync). Возврат и очистка — как раньше.
+                    if (passPinNotSet && verified.PinNotSet)
+                        return verified;
                     show(verified.Message); // pin_not_set / блок 15 минут / нет связи / нет прав
                     return null;
             }

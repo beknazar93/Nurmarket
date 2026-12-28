@@ -622,16 +622,17 @@ public partial class IrregularReceiptsWindow : Window
         ? Tr.T("Возможно, уже проведён — сверьте в «Чеках»", "Өткөрүлүп калган болушу мүмкүн — «Чектерден» салыштырыңыз", "May already be posted — check “Receipts”", "Zaten işlenmiş olabilir — «Fişler»i kontrol edin", "Allaqachon o'tkazilgan bo'lishi mumkin — «Cheklar»ni tekshiring")
         : state == LateAcceptState.TooOld
         ? Tr.T("Старше 90 суток", "90 суткадан эски", "Older than 90 days", "90 günden eski", "90 kundan eski")
-        : Tr.T("Старше 7 суток — ждёт владельца", "7 суткадан эски — ээсин күтүүдө", "Older than 7 days — awaiting owner", "7 günden eski — sahibi bekleniyor", "7 kundan eski — egasini kutmoqda");
+        : Tr.T("Старше 7 суток — ждёт подтверждения", "7 суткадан эски — ырастоо күтүүдө", "Older than 7 days — awaiting confirmation", "7 günden eski — onay bekliyor", "7 kundan eski — tasdiqlashni kutmoqda");
 
     private static string LateHintText(OfflineSaleEntry sale)
     {
         var date = sale.CreatedAt.LocalDateTime.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
-        return Tr.T($"Чек будет проведён с датой продажи {date}; нужен PIN владельца.",
-            $"Чек сатуу датасы {date} менен өткөрүлөт; ээсинин PIN коду керек.",
-            $"The receipt will be posted with the sale date {date}; the owner PIN is required.",
-            $"Fiş {date} satış tarihiyle işlenecek; sahip PIN'i gerekli.",
-            $"Chek {date} sotuv sanasi bilan o'tkaziladi; egasining PIN kodi kerak.");
+        // 2026-12-28: без «нужен PIN» — PIN у компании может быть не задан, тогда чек уходит без него.
+        return Tr.T($"Чек будет проведён с датой продажи {date}.",
+            $"Чек сатуу датасы {date} менен өткөрүлөт.",
+            $"The receipt will be posted with the sale date {date}.",
+            $"Fiş {date} satış tarihiyle işlenecek.",
+            $"Chek {date} sotuv sanasi bilan o'tkaziladi.");
     }
 
     private bool _lateBusy;
@@ -662,7 +663,7 @@ public partial class IrregularReceiptsWindow : Window
         return string.Join("\n", lines);
     }
 
-    /// <summary>«Провести по PIN владельца»: показ чека → ввод PIN (3 попытки, затем пауза 30 с) → отправка с настоящей датой продажи и accept_late.
+    /// <summary>«Провести старый чек»: показ чека → ввод PIN, если он задан (3 попытки, затем пауза 30 с) → отправка с настоящей датой продажи и accept_late.
     /// PIN нигде не сохраняется и не пишется в журнал.</summary>
     private async void LateAccept_Click(object? sender, RoutedEventArgs e)
     {
@@ -689,6 +690,10 @@ public partial class IrregularReceiptsWindow : Window
                 return;
             }
 
+            // 2026-12-28 (владелец: «PIN не задан, а всё равно просит»): has_pin=false — ни окна PIN, ни слов про PIN, только подтверждение отправки.
+            var pinMissing = await sync.OwnerPinIsSetAsync().ConfigureAwait(true) == false;
+            var saleDate = sale.CreatedAt.LocalDateTime.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+
             // 1) Чек целиком — до PIN.
             if (await PosMessageBox.ShowModalAsync(this,
                     LateHintText(sale) + "\n\n" + LateReceiptSummary(sale)
@@ -697,50 +702,59 @@ public partial class IrregularReceiptsWindow : Window
                         "The money was taken at the till; the sale is not on the server yet. Post it if the data is correct.",
                         "Para kasada alındı; satış henüz sunucuda yok. Veriler doğruysa işleyin.",
                         "Pul kassada olingan; sotuv hali serverda yo'q. Ma'lumotlar to'g'ri bo'lsa o'tkazing."),
-                    Tr.T("Провести по PIN владельца", "Ээсинин PIN коду менен өткөрүү", "Post with the owner PIN", "Sahip PIN'iyle işle", "Egasining PIN i bilan o'tkazish"),
+                    pinMissing
+                        ? Tr.T($"Отправить чек с датой {saleDate}", $"Чекти {saleDate} датасы менен жөнөтүү", $"Send the receipt dated {saleDate}", $"{saleDate} tarihli fişi gönder", $"Chekni {saleDate} sanasi bilan yuborish")
+                        : Tr.T("Провести по PIN владельца", "Ээсинин PIN коду менен өткөрүү", "Post with the owner PIN", "Sahip PIN'iyle işle", "Egasining PIN i bilan o'tkazish"),
                     MessageBoxButton.YesNo, MessageBoxImage.Question,
-                    confirmText: Tr.T("Ввести PIN", "PIN киргизүү", "Enter PIN", "PIN gir", "PIN kiritish"),
+                    confirmText: pinMissing ? Tr.T("Отправить", "Жөнөтүү", "Send", "Gönder", "Yuborish") : Tr.T("Ввести PIN", "PIN киргизүү", "Enter PIN", "PIN gir", "PIN kiritish"),
                     cancelText: Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish")).ConfigureAwait(true) != MessageBoxResult.Yes)
                 return;
 
             // 2) PIN владельца (существующее окно ввода кода; сама проверка — на сервере).
-            var prompts = App.GetRequiredService<NurMarketKassa.Core.Contracts.IUserPrompts>();
-            string? token = null;
-            var info = Tr.T("Введите PIN владельца (не пароль от входа).", "Ээсинин PIN кодун киргизиңиз (кирүү сырсөзү эмес).", "Enter the owner PIN (not the login password).", "Sahip PIN'ini girin (giriş şifresi değil).", "Egasining PIN kodini kiriting (kirish paroli emas).");
-            while (token is null)
+            async Task<LatePinResult?> AskPinAsync()
             {
-                var wait = SyncService.LatePinLockSecondsLeft;
-                if (wait > 0)
+                var prompts = App.GetRequiredService<NurMarketKassa.Core.Contracts.IUserPrompts>();
+                var info = Tr.T("Введите PIN владельца (не пароль от входа).", "Ээсинин PIN кодун киргизиңиз (кирүү сырсөзү эмес).", "Enter the owner PIN (not the login password).", "Sahip PIN'ini girin (giriş şifresi değil).", "Egasining PIN kodini kiriting (kirish paroli emas).");
+                while (true)
                 {
-                    ShowMessage(Tr.T($"Слишком много неверных PIN. Подождите {wait} с и повторите.", $"PIN өтө көп жолу туура эмес киргизилди. {wait} с күтүп, кайталаңыз.", $"Too many incorrect PINs. Wait {wait} s and try again.", $"Çok fazla yanlış PIN. {wait} sn bekleyip tekrar deneyin.", $"PIN juda ko'p marta noto'g'ri kiritildi. {wait} s kutib, qayta urining."));
-                    return;
-                }
-                string? entered = null;
-                var granted = await prompts.ConfirmWithCodeAsync(
-                    Tr.T("PIN владельца", "Ээсинин PIN коду", "Owner PIN", "Sahip PIN'i", "Egasining PIN kodi"),
-                    info,
-                    code => { entered = code?.Trim(); return !string.IsNullOrEmpty(entered); }).ConfigureAwait(true);
-                if (!granted || string.IsNullOrEmpty(entered))
-                    return;
-                var verified = await sync.VerifyOwnerPinForLateAsync(entered).ConfigureAwait(true);
-                entered = null;
-                switch (verified.Status)
-                {
-                    case LatePinStatus.Ok:
-                        token = verified.Token;
-                        break;
-                    case LatePinStatus.Wrong:
-                        info = verified.Message;
-                        break;
-                    default:
-                        ShowMessage(verified.Message);
-                        return;
+                    var wait = SyncService.LatePinLockSecondsLeft;
+                    if (wait > 0)
+                    {
+                        ShowMessage(Tr.T($"Слишком много неверных PIN. Подождите {wait} с и повторите.", $"PIN өтө көп жолу туура эмес киргизилди. {wait} с күтүп, кайталаңыз.", $"Too many incorrect PINs. Wait {wait} s and try again.", $"Çok fazla yanlış PIN. {wait} sn bekleyip tekrar deneyin.", $"PIN juda ko'p marta noto'g'ri kiritildi. {wait} s kutib, qayta urining."));
+                        return null;
+                    }
+                    string? entered = null;
+                    var granted = await prompts.ConfirmWithCodeAsync(
+                        Tr.T("PIN владельца", "Ээсинин PIN коду", "Owner PIN", "Sahip PIN'i", "Egasining PIN kodi"),
+                        info,
+                        code => { entered = code?.Trim(); return !string.IsNullOrEmpty(entered); }).ConfigureAwait(true);
+                    if (!granted || string.IsNullOrEmpty(entered))
+                        return null;
+                    var verified = await sync.VerifyOwnerPinForLateAsync(entered).ConfigureAwait(true);
+                    entered = null;
+                    switch (verified.Status)
+                    {
+                        case LatePinStatus.Ok:
+                            return verified;
+                        case LatePinStatus.Wrong:
+                            info = verified.Message;
+                            break;
+                        default:
+                            if (verified.PinNotSet)
+                                return verified; // 2026-12-28: PIN не задан — отправим без него
+                            ShowMessage(verified.Message);
+                            return null;
+                    }
                 }
             }
 
+            var approval = await SyncService.ApproveLateAsync(pinMissing, AskPinAsync).ConfigureAwait(true);
+            if (approval is null)
+                return;
+
             // 3) Отправка с датой продажи и accept_late тем же ключом.
             ErrorText.IsVisible = false;
-            var result = await sync.SendLateAcceptedAsync(row.QueueId, token, PosApp.CurrentUserDisplayName).ConfigureAwait(true);
+            var result = await sync.SendLateAcceptedAsync(row.QueueId, approval.Token, PosApp.CurrentUserDisplayName, pinNotSet: approval.PinNotSet).ConfigureAwait(true);
             ShowMessage(result.Message);
             LoadRows();
         }
@@ -947,7 +961,7 @@ public partial class IrregularReceiptsWindow : Window
         public string MarkPostedText => Tr.T("Проведён на сервере", "Серверде өткөрүлгөн", "Posted on the server", "Sunucuda işlendi", "Serverda o'tkazilgan");
         public bool CanLateAcceptRow { get; set; }
         public bool CanLateAccept => CanLateAcceptRow;
-        public string LateAcceptText => Tr.T("Провести по PIN владельца", "Ээсинин PIN коду менен өткөрүү", "Post with the owner PIN", "Sahip PIN'iyle işle", "Egasining PIN i bilan o'tkazish");
+        public string LateAcceptText => Tr.T("Провести старый чек", "Эски чекти өткөрүү", "Post the old receipt", "Eski fişi işle", "Eski chekni o'tkazish"); // 2026-12-28: без «по PIN» — он может быть не задан
         public bool HasCart => !string.IsNullOrEmpty(Id) && !string.IsNullOrEmpty(CartJson) && CartJson != "{}";
         public bool CanView => HasCart || !string.IsNullOrWhiteSpace(RawNote);
         public bool CanSend => CanSendRow;

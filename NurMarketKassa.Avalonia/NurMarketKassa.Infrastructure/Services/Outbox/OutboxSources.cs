@@ -69,11 +69,11 @@ public sealed class SalesQueueOutboxSource : IOutboxBatchSource
 
         string? hint = null;
         if (failed && e.TooOldForServer)
-            hint = Tr.T("Чек старше 7 суток: сервер принимает такой только по PIN владельца — откройте «Некорректные чеки» и нажмите «Провести по PIN владельца».",
-                "Чек 7 суткадан эски: сервер аны ээсинин PIN-коду менен гана кабыл алат — «Туура эмес чектер» бөлүмүн ачып, «Ээсинин PIN-коду менен өткөрүү» баскычын басыңыз.",
-                "The receipt is older than 7 days: the server accepts it only with the owner's PIN — open “Irregular receipts” and press “Process with owner PIN”.",
-                "Fiş 7 günden eski: sunucu bunu yalnızca sahibin PIN'iyle kabul eder — «Hatalı fişler»i açıp «Sahip PIN'iyle işle»ye basın.",
-                "Chek 7 kundan eski: server uni faqat egasining PIN-kodi bilan qabul qiladi — «Noto'g'ri cheklar»ni ochib, «Egasining PIN-kodi bilan o'tkazish»ni bosing.");
+            hint = Tr.T("Чек старше 7 суток: сервер принимает такой только по подтверждению — откройте «Некорректные чеки» и нажмите «Провести старый чек».",
+                "Чек 7 суткадан эски: сервер аны ырастоо менен гана кабыл алат — «Туура эмес чектер» бөлүмүн ачып, «Эски чекти өткөрүү» баскычын басыңыз.",
+                "The receipt is older than 7 days: the server accepts it only after confirmation — open “Irregular receipts” and press “Post the old receipt”.",
+                "Fiş 7 günden eski: sunucu bunu yalnızca onayla kabul eder — «Hatalı fişler»i açıp «Eski fişi işle»ye basın.",
+                "Chek 7 kundan eski: server uni faqat tasdiqlash bilan qabul qiladi — «Noto'g'ri cheklar»ni ochib, «Eski chekni o'tkazish»ni bosing.");
         else if (failed && e.ReviewNeeded)
             hint = Tr.T("Чек не потерян: сверьте его с продажами на сервере. Если его там нет — «Повторить».", "Чек жоголгон жок: аны сервердеги сатуулар менен салыштырыңыз. Ал жерде жок болсо — «Кайталоо».",
                 "The receipt is not lost: compare it with the sales on the server. If it is not there — “Retry”.", "Fiş kaybolmadı: sunucudaki satışlarla karşılaştırın. Orada yoksa — «Tekrar dene».", "Chek yo'qolmagan: uni serverdagi sotuvlar bilan solishtiring. U yerda yo'q bo'lsa — «Qayta urinish».");

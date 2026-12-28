@@ -29,7 +29,11 @@ public enum LatePinStatus { Ok, Wrong, Locked, Error, Unavailable }
 // 2026-12-26 (логи сервера: 400 pin_not_set): PinNotSet — у владельца/админа PIN не задан; повтор с любым кодом бесполезен.
 public sealed record LatePinResult(LatePinStatus Status, string? Token, string Message, int? ExpiresInSeconds = null, bool PinNotSet = false);
 
-public sealed record LateAcceptResult(bool Ok, string Message, bool TokenRejected = false, bool SentWithWarnings = false);
+// 2026-12-28: PinRequired — чек слали без PIN (PIN владельца не задан), а сервер всё равно требует подтверждение: PIN не спрашиваем, остальные чеки не гоняем.
+public sealed record LateAcceptResult(bool Ok, string Message, bool TokenRejected = false, bool SentWithWarnings = false, bool PinRequired = false);
+
+/// <summary>2026-12-28: чем подтверждён старый чек: токеном PIN или ничем, когда PIN в компании не задан (PinNotSet).</summary>
+public sealed record LateApproval(string? Token, int? ExpiresInSeconds, bool PinNotSet);
 
 /// <summary>2026-11-19: итог пакетной отправки одним подтверждением. Remaining — сколько чеков не тронуто (кончился срок токена или он отклонён).</summary>
 public sealed record LateAcceptBatchResult(int Sent, int Failed, int Remaining, bool TokenExpired, string Message);
@@ -150,6 +154,50 @@ public sealed partial class SyncService
         }
     }
 
+    /// <summary>2026-12-28 (решение владельца: «если нет PIN — отправка старых чеков без PIN»): PIN не задан (has_pin=false — <paramref name="pinMissing"/>,
+    /// или verify ответил pin_not_set) — окно PIN не нужно, чек уходит без X-Confirm-Token. Иначе спрашиваем PIN (<paramref name="askPin"/>); null — отмена или отказ.</summary>
+    public static async Task<LateApproval?> ApproveLateAsync(bool pinMissing, Func<Task<LatePinResult?>> askPin)
+    {
+        if (pinMissing)
+            return new LateApproval(null, null, true);
+        var pin = await askPin().ConfigureAwait(true);
+        if (pin is null)
+            return null;
+        if (pin.PinNotSet)
+            return new LateApproval(null, null, true);
+        return pin.Status == LatePinStatus.Ok ? new LateApproval(pin.Token, pin.ExpiresInSeconds, false) : null;
+    }
+
+    /// <summary>2026-12-28: чек слали без PIN, а сервер всё равно не принял.</summary>
+    public static string ServerRequiresOwnerPinText() => Tr.T(
+        "Сервер требует PIN владельца для чеков старше 7 суток. Задайте PIN владельца в NurCRM (на сайте) и повторите. Чек и деньги сохранены в кассе.",
+        "Сервер 7 суткадан эски чектер үчүн ээсинин PIN кодун талап кылат. Ээсинин PIN кодун NurCRM'де (сайттан) коюп, кайталаңыз. Чек жана акча кассада сакталды.",
+        "The server requires the owner's PIN for receipts older than 7 days. Set the owner PIN in NurCRM (on the website) and try again. The receipt and the money are kept in the till.",
+        "Sunucu 7 günden eski fişler için sahip PIN'ini istiyor. Sahip PIN'ini NurCRM'de (sitede) belirleyip tekrar deneyin. Fiş ve para kasada saklandı.",
+        "Server 7 kundan eski cheklar uchun egasining PIN kodini talab qiladi. Egasining PIN kodini NurCRM'da (saytda) o'rnatib, qayta urining. Chek va pul kassada saqlandi.");
+
+    /// <summary>2026-12-28: отказ из-за отсутствия подтверждения (403, offline_too_old, коды PIN, accept_late), а не по другой причине (смена, ниже закупки, состав).</summary>
+    private static bool IsConfirmationRefusal(ApiException ex, OfflineSaleEntry entry)
+    {
+        if (BelowCostGuard.IsServerDenial(ex))
+            return false;
+        if (ex.StatusCode == 403 || IsOfflineTooOld(ex, entry))
+            return true;
+        if (ex.StatusCode != 400)
+            return false;
+        var raw = ex.Message;
+        try
+        {
+            if (ex.Payload is { } p)
+                raw += " " + p.GetRawText();
+        }
+        catch (InvalidOperationException)
+        {
+        }
+        return new[] { "pin_required", "pin_not_set", "confirm_required", "confirm_invalid", "accept_late" }
+            .Any(code => raw.Contains(code, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>Проверка PIN владельца на сервере. 3 неверных подряд — пауза 30 с. PIN нигде не пишется (ни в журнал, ни на диск).</summary>
     public async Task<LatePinResult> VerifyOwnerPinForLateAsync(string pin, CancellationToken ct = default)
     {
@@ -262,7 +310,8 @@ public sealed partial class SyncService
     /// <summary>Провести чек по подтверждению владельца: настоящая дата продажи (sold_at), accept_late, тот же ключ идемпотентности.
     /// Успех — чек убран из очереди. Отказ — понятное сообщение, чек остаётся «Требует проверки».</summary>
     /// <param name="confirmToken">2026-11-19: null — вошёл владелец/админ, сервер принимает accept_late без X-Confirm-Token (ответ Умара 19.11, п. 3); если он всё же откажет — TokenRejected, касса спросит PIN.</param>
-    public async Task<LateAcceptResult> SendLateAcceptedAsync(string entryId, string? confirmToken, string? approvedBy, CancellationToken ct = default)
+    /// <param name="pinNotSet">2026-12-28: PIN владельца не задан — чек уходит без токена по решению владельца; отказ сервера → «задайте PIN», без повторных окон.</param>
+    public async Task<LateAcceptResult> SendLateAcceptedAsync(string entryId, string? confirmToken, string? approvedBy, CancellationToken ct = default, bool pinNotSet = false)
     {
         if (!LateAcceptEnabled)
             return new LateAcceptResult(false, NoApiText());
@@ -304,6 +353,14 @@ public sealed partial class SyncService
             PosLogger.Log($"OFFLINE late-accept: чек {entry.Id} — нет ответа ({ex.GetType().Name}), чек остаётся в «Требует проверки».", "WARNING");
             return new LateAcceptResult(false, NoConnectionText());
         }
+        catch (ApiException ex) when (pinNotSet && IsConfirmationRefusal(ex, entry))
+        {
+            // 2026-12-28: без PIN сервер не принял — чек остаётся «Требует проверки» (фон такие не повторяет), PIN не спрашиваем: вводить нечего.
+            var refusal = ServerRequiresOwnerPinText();
+            PosLogger.Log($"OFFLINE late-accept: чек {entry.Id} без PIN (PIN владельца не задан) — отказ сервера {ex.StatusCode}, кассир {approvedBy ?? "—"}.", "WARNING");
+            OfflinePendingSalesStore.Update(entry.Id, e => { e.LastError = refusal; e.ReviewNeeded = true; });
+            return new LateAcceptResult(false, refusal, PinRequired: true);
+        }
         catch (ApiException ex)
         {
             var text = DescribeLateRefusal(ex, entry);
@@ -324,7 +381,11 @@ public sealed partial class SyncService
                 e.SyncedSaleId = saleId;
         });
         PosLogger.Log(
-            $"OFFLINE late-accept: чек {entry.Id} от {entry.CreatedAt:yyyy-MM-dd HH:mm} проведён по PIN владельца ({approvedBy ?? "—"}), продажа {saleId ?? "—"}, replayed={replayed}.",
+            // 2026-12-28: без «PIN:» — фильтр секретов журнала (SensitiveDataRedactor) вырезал бы всё после двоеточия.
+            (pinNotSet
+                ? $"OFFLINE late-accept: старый чек отправлен без PIN — PIN владельца не задан (кассир {approvedBy ?? "—"}) — чек {entry.Id} от {entry.CreatedAt:yyyy-MM-dd HH:mm}"
+                : $"OFFLINE late-accept: чек {entry.Id} от {entry.CreatedAt:yyyy-MM-dd HH:mm} проведён по PIN владельца ({approvedBy ?? "—"})")
+            + $", продажа {saleId ?? "—"}, replayed={replayed}.",
             "OFFLINE");
         // 2026-11-19 (ответ Умара 19.11, п. 4): чек ниже закупки / с нулевым остатком проводится; warnings below_cost / negative_stock + stock_negative — в журнал и в «Неотправленное».
         var withWarnings = false;
@@ -351,7 +412,7 @@ public sealed partial class SyncService
 
     /// <summary>2026-11-19: несколько чеков одним подтверждением (токен живёт 5 минут — expires_in). Идёт в переданном порядке (от старых к новым); когда срок токена на исходе (или сервер его отклонил) — останавливается:
     /// оставшиеся чеки не тронуты и ждут нового подтверждения. confirmToken == null (вошёл владелец/админ) — срок не ограничен.</summary>
-    public async Task<LateAcceptBatchResult> SendLateAcceptedBatchAsync(IReadOnlyList<string> entryIds, string? confirmToken, int? expiresInSeconds, string? approvedBy, CancellationToken ct = default)
+    public async Task<LateAcceptBatchResult> SendLateAcceptedBatchAsync(IReadOnlyList<string> entryIds, string? confirmToken, int? expiresInSeconds, string? approvedBy, CancellationToken ct = default, bool pinNotSet = false)
     {
         var issuedAt = DateTime.UtcNow;
         var ttl = TimeSpan.FromSeconds(Math.Clamp(expiresInSeconds ?? 300, 30, 900));
@@ -367,7 +428,7 @@ public sealed partial class SyncService
                 break;
             }
             ct.ThrowIfCancellationRequested();
-            var r = await SendLateAcceptedAsync(entryIds[index], confirmToken, approvedBy, ct).ConfigureAwait(false);
+            var r = await SendLateAcceptedAsync(entryIds[index], confirmToken, approvedBy, ct, pinNotSet).ConfigureAwait(false);
             if (r.Ok)
             {
                 sent++;
@@ -375,6 +436,11 @@ public sealed partial class SyncService
             }
             failed++;
             lastFailure = r.Message;
+            if (r.PinRequired)
+            {
+                index++;
+                break; // 2026-12-28: без PIN сервер откажет и остальным — не гоняем их
+            }
             if (r.TokenRejected)
             {
                 expired = true;
@@ -420,11 +486,11 @@ public sealed partial class SyncService
     public static string NeedsConfirmText(OfflineSaleEntry entry)
     {
         var date = entry.CreatedAt.LocalDateTime.ToString("dd.MM.yyyy HH:mm");
-        return Tr.T($"Старше 7 суток — нужно подтверждение (чек от {date}). Нажмите «Подтвердить отправку…» и введите PIN владельца или администратора. Чек и деньги сохранены.",
-            $"7 суткадан эски — ырастоо керек ({date} чеги). «Жөнөтүүнү ырастоо…» басып, ээсинин же администратордун PIN кодун киргизиңиз. Чек жана акча сакталды.",
-            $"Older than 7 days — confirmation needed (receipt from {date}). Press “Confirm sending…” and enter the owner's or administrator's PIN. The receipt and the money are kept.",
-            $"7 günden eski — onay gerekli ({date} tarihli fiş). «Göndermeyi onayla…»ya basıp sahibin veya yöneticinin PIN'ini girin. Fiş ve para saklandı.",
-            $"7 kundan eski — tasdiqlash kerak ({date} dagi chek). «Yuborishni tasdiqlash…»ni bosib, egasi yoki administrator PIN kodini kiriting. Chek va pul saqlandi.");
+        return Tr.T($"Старше 7 суток — нужно подтверждение (чек от {date}). Нажмите «Подтвердить отправку…» (если PIN владельца задан, касса попросит его). Чек и деньги сохранены.",
+            $"7 суткадан эски — ырастоо керек ({date} чеги). «Жөнөтүүнү ырастоо…» басыңыз (ээсинин PIN коду коюлган болсо, касса аны сурайт). Чек жана акча сакталды.",
+            $"Older than 7 days — confirmation needed (receipt from {date}). Press “Confirm sending…” (if the owner PIN is set, the till will ask for it). The receipt and the money are kept.",
+            $"7 günden eski — onay gerekli ({date} tarihli fiş). «Göndermeyi onayla…»ya basın (sahip PIN'i belirlenmişse kasa onu sorar). Fiş ve para saklandı.",
+            $"7 kundan eski — tasdiqlash kerak ({date} dagi chek). «Yuborishni tasdiqlash…»ni bosing (egasining PIN kodi o'rnatilgan bo'lsa, kassa uni so'raydi). Chek va pul saqlandi.");
     }
 
     /// <summary>2026-11-19: старше 90 суток — отправить нельзя ни с каким PIN.</summary>
