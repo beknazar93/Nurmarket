@@ -143,6 +143,7 @@ public sealed class DebtShareWindow : Window
             ToolTip.SetTip(_whatsApp, reason);
         }
 
+        _hintBase = _hint.Text ?? ""; // 2026-12-29 (живая проверка): «Скопировано» не должно оставаться после смены выбора чеков
         Content = new ModalShell
         {
             Margin = new Thickness(16), Title = Title, Footer = buttons, Hint = _hint, ScreenHeightShare = 1.0,
@@ -346,8 +347,11 @@ public sealed class DebtShareWindow : Window
         return receipts.Count == 0 ? null : new DebtShareText.Request(_name, shop, false, Receipts: receipts);
     }
 
+    private string _hintBase = "";
+
     private void UpdatePreview()
     {
+        _hint.Text = _hintBase;
         var text = FullText;
         var ready = text.Length > 0;
         if (ready)

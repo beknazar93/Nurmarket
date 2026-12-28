@@ -390,7 +390,8 @@ internal static class ReceiptPrintPipeline
     internal static string Prepare(string text, int width, int rightMarginChars = 1)
     {
         var prepared = ReceiptLineStyle.IsLaidOut(text) ? text : ReceiptSanitizer.StripShiftCashboxAndEnsureWelcome(text);
-        var formatted = ReceiptTextFormatter.FormatForPrinter(prepared, width, rightMarginChars).Trim();
+        // 2026-12-29 (живая проверка 1.18.15): Trim() срезал отступ центровки первой строки («ДОБРО ПОЖАЛОВАТЬ» уходило влево) — убираем только пустые строки по краям
+        var formatted = ReceiptTextFormatter.FormatForPrinter(prepared, width, rightMarginChars).TrimEnd().TrimStart('\r', '\n');
         return CompactReceipt.IsCompact(text) ? formatted : formatted.ToUpperInvariant(); // 2026-12-04: компактный чек — обычными буквами, как свёрстан
     }
 }
