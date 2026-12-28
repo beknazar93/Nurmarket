@@ -937,7 +937,7 @@ public partial class App : Application
         // Ни CompanyInfoService.RefreshAsync, ни AccountCatalogIsolation.PrepareForAuthenticatedUser,
         // ни SyncService.Start() — все три про NurCRM, которого у автономного аккаунта нет (см. тот
         // же комментарий в LoginWindow.axaml.cs.OnLoginSuccess).
-        var mainWindow = AppHost.Services.GetRequiredService<MainWindow>();
+        var mainWindow = CreateMainWindow();
         var canOpen = await mainWindow.InitializeApplicationAsync(null, ShutdownCts.Token).ConfigureAwait(true);
         if (!canOpen)
         {
@@ -980,7 +980,17 @@ public partial class App : Application
     internal static Window ResolveMainShell() =>
         NurMarketKassa.Services.AppMode.IsOwner
             ? GetRequiredService<OwnerShellWindow>()
-            : GetRequiredService<MainWindow>();
+            : CreateMainWindow();
+
+    // 2026-12-28 (память): окно кассы — в своей области служб. Его модели (MainWindowViewModel, MainStatusViewModel) — transient IDisposable: корневой контейнер держал
+    // каждую до выхода из программы, а с ними и закрытое окно кассы — после каждого «Выйти» и нового входа (новое окно в том же хосте) прежнее оставалось в памяти.
+    internal static MainWindow CreateMainWindow()
+    {
+        var scope = AppHost!.Services.CreateScope();
+        var window = scope.ServiceProvider.GetRequiredService<MainWindow>();
+        window.Closed += (_, _) => scope.Dispose();
+        return window;
+    }
 
     private static void ShowLoginWindow(
         IClassicDesktopStyleApplicationLifetime desktop,

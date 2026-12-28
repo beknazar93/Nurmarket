@@ -199,6 +199,8 @@ public sealed class Audit3Screens600UiTests
             dialog.Show(owner);
             UiShot.Settle(6, 30);
             FitToScreen(dialog);
+            // 2026-12-28: рамка и фон поля меняются 0,55 с — снимок ловил середину перехода и зависел от загрузки ПК; в снимке переходы выключены.
+            foreach (var frame in dialog.GetVisualDescendants().OfType<Border>().Where(x => x.Name == "PART_BorderElement")) frame.Transitions = null;
             UiShot.Settle(4, 30);
 
             // пустой ввод — подсказка, сервер не спрашиваем

@@ -877,7 +877,8 @@ public sealed partial class MarketplaceStoreView
         var check = line.StartsWith('✓');
         var isPrice = item.Price is not null && string.IsNullOrEmpty(item.StatusText) && !item.IsComingSoon;
         // 2026-12-28: «+300 сом/мес · Оплат…», «Бесплатно на всех…» — длинная строка переносится (до трёх строк), а не обрезается
-        var oneLine = line.Length <= LongStatusLength && (check || !isPrice);
+        // 2026-12-28: длину считаем без галочки (она рисуется значком) — «Входит в ваш тариф» (18 букв) снова в одну строку, а не переносится.
+        var oneLine = line.TrimStart('✓', ' ').Length <= LongStatusLength && (check || !isPrice);
         var text = new TextBlock
         {
             Text = line.TrimStart('✓', ' '),

@@ -89,6 +89,27 @@ public static class TestHost
         }
     }
 
+    /// <summary>2026-12-28 (полный прогон: 12 снимков scale-shtrikh* с кнопкой «Отправить товары…»): тариф — статика и настройки в памяти одного прогона. Сценарий со «Стартом»
+    /// или «Стандартом» оставлял сохранённый тариф компании, купленный ключ весов или загруженную компанию, и следующие тесты шли на чужом тарифе. Вызывается после КАЖДОГО теста
+    /// (CloseTestWindows.cs) — тесты начинают без тарифа, как при запуске по отдельности; тест, которому тариф нужен, ставит его сам.</summary>
+    internal static void ForgetPlanState()
+    {
+        if (_host is null)
+            return; // чистые тесты без кассы — сбрасывать нечего
+        var prefs = UserPreferences.Instance;
+        prefs.LastKnownPlanName = null;
+        prefs.LastKnownPlanCode = null;
+        prefs.LastKnownPlanCompanyKey = null;
+        prefs.StandardPlanCompanyKey = null;
+        prefs.ScalesUnlocked = false;
+        prefs.ScalesGraceUntil = null;
+        const BindingFlags hidden = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        typeof(CompanyInfoService).GetProperty(nameof(CompanyInfoService.LastCompany), hidden)!.GetSetMethod(nonPublic: true)!.Invoke(null, [null]);
+        typeof(ServerCapabilities).GetField("_plan", hidden)!.SetValue(null, null);
+        typeof(AppMode).GetProperty(nameof(AppMode.IsOwner), hidden)!.GetSetMethod(nonPublic: true)!.Invoke(null, [false]);
+        AppMode.OwnerSectionsInKassa = false;
+    }
+
     private static Task? _warm;
 
     /// <summary>Одинаковое исходное состояние для всех тестов: кассир вошёл, каталог (2 товара поддельного сервера) загружен — иначе вид окон зависел бы от того,

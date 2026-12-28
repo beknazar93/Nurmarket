@@ -36,6 +36,8 @@ public sealed class CloseWindowsAfterTestAttribute : BeforeAfterTestAttribute
     {
         // Робот окон после сценария, не сбросившего Main, складывал в свой статический список КАЖДОЕ окно всех следующих тестов — они не собирались до конца прогона.
         UiRobot.Forget();
+        // 2026-12-28: тариф и режим программы от этого теста не переходят в следующий.
+        TestHost.ForgetPlanState();
         // Обычные [Fact] идут вне потока интерфейса и окон не открывают.
         if (!Dispatcher.UIThread.CheckAccess())
             return;

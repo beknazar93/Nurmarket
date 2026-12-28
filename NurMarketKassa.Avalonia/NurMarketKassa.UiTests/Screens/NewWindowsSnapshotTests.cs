@@ -146,6 +146,10 @@ public sealed class NewWindowsSnapshotTests
             UiShot.Settle(10, 40);
             TouchFit.Walk(dialog);
             // Фокус снимаем: с фокусом в поле «Получено» то есть, то нет рамка, выделение суммы и каретка (зависит от порядка тестов) — снимок расходился на 0,4–0,5 %.
+            // 2026-12-28: цвет рамки поля ввода переходит плавно (BrushTransition 0,55 с, AppControlStyles), а в Headless переход идёт по кадрам и к снимку не всегда успевает:
+            // рамка выходила то темнее, то светлее (0,4–0,75 % расхождения только в полном прогоне). Переходы у рамок выключаем — снимается конечный вид.
+            foreach (var frame in dialog.GetVisualDescendants().OfType<Border>().Where(x => x.Name == "PART_BorderElement"))
+                frame.Transitions = null;
             dialog.FocusManager?.ClearFocus();
             dialog.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.Name == "CashReceivedBox")?.ClearSelection();
             UiShot.Settle(6, 40);
