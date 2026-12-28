@@ -19,6 +19,26 @@ internal static class PlatformLauncher
     /// <summary>Android: открыть файл Intent'ом через FileProvider. Подставляет AndroidLauncher.Install.</summary>
     public static Func<string, bool>? AndroidOpenFile { get; set; }
 
+    /// <summary>2026-12-28: Android — системное окно «Поделиться» (ACTION_SEND, text/plain). Подставляет AndroidLauncher.Install.</summary>
+    public static Func<string, bool>? AndroidShareText { get; set; }
+
+    /// <summary>Есть ли системное окно «Поделиться» (только Android).</summary>
+    public static bool CanShareText => AndroidShareText is not null;
+
+    /// <summary>Отдать текст в системное «Поделиться».</summary>
+    public static bool ShareText(string? text)
+    {
+        try
+        {
+            return !string.IsNullOrWhiteSpace(text) && (AndroidShareText?.Invoke(text) ?? false);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"«Поделиться» не открылось ({ex.Message}).", "WARNING");
+            return false;
+        }
+    }
+
     /// <summary>Ссылку можно отдавать системе: непустая, без переводов строк, абсолютная (http, https, tg, tel, mailto, whatsapp …).
     /// Относительные пути и «file:» не принимаются — файлы открывает <see cref="OpenFile"/>.</summary>
     public static bool IsLaunchableUrl(string? url)

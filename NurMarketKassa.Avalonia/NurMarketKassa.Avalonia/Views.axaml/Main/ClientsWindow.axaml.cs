@@ -958,6 +958,8 @@ public sealed class ClientRow : INotifyPropertyChanged
     /// <summary>2026-12-26 (Б8): колонка «Долг» видна только с пакетом долгов; без него телефон занимает две колонки.</summary>
     public bool ShowDebt => TariffGate.CanUseDebts;
     public int PhoneSpan => ShowDebt ? 1 : 2;
+    /// <summary>2026-12-28: значок «Поделиться долгом» рядом с именем — только при долге и пакете долгов.</summary>
+    public bool CanShareDebt => ShowDebt && HasDebt;
     public string DebtText => DebtUnknown ? "" : HasDebt ? Debt.ToString("N2", CultureInfo.GetCultureInfo("ru-RU")) : "—";
     public string BonusText => LoyaltyBalance > 0.005 ? LoyaltyBalance.ToString("#,0.##", CultureInfo.GetCultureInfo("ru-RU")) : "—";
     public string BonusCardText => LoyaltyBalance.ToString("#,0.##", CultureInfo.GetCultureInfo("ru-RU")) + " " + Tr.T("сом", "сом", "som", "som", "so'm");
@@ -971,7 +973,7 @@ public sealed class ClientRow : INotifyPropertyChanged
     /// пересобирается и не прыгает к началу.</summary>
     public void NotifyDebt()
     {
-        foreach (var name in new[] { nameof(Debt), nameof(HasDebt), nameof(DebtText), nameof(AutomationName) })
+        foreach (var name in new[] { nameof(Debt), nameof(HasDebt), nameof(CanShareDebt), nameof(DebtText), nameof(AutomationName) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 

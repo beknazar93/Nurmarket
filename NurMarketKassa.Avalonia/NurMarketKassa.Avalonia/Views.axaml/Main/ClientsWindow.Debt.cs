@@ -322,6 +322,7 @@ public partial class ClientsWindow
         PayDebtButton.IsVisible = false;
         if (_cardWa != null)
             _cardWa.IsVisible = false;
+        CardShareButton.IsVisible = false; // 2026-12-28: значок «Поделиться долгом» рядом с именем в шапке карточки
         if (_cardReturn != null)
             _cardReturn.IsVisible = false;
         if (client == null)
@@ -369,6 +370,8 @@ public partial class ClientsWindow
             _cardWa.Update(client.Id, client.FullName, client.Phone, client.Debt, client.DebtSince);
             _cardWa.IsVisible = true;
         }
+        CardShareButton.Update(client.Id, client.FullName, client.Phone);
+        CardShareButton.IsVisible = true;
     }
 
     /// <summary>«Принять оплату» — то же окно, что в «Долгах клиентов» (AcceptDebtPaymentWindow); деньги проводит оно.

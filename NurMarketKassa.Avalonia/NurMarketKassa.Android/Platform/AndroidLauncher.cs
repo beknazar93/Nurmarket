@@ -16,6 +16,7 @@ internal static class AndroidLauncher
     {
         PlatformLauncher.AndroidOpenUrl = OpenUrl;
         PlatformLauncher.AndroidOpenFile = OpenFile;
+        PlatformLauncher.AndroidShareText = ShareText; // 2026-12-28: «Поделиться долгом»
         SaleDocumentHtmlBuilder.PlatformOpenFile = OpenFile;
     }
 
@@ -42,6 +43,15 @@ internal static class AndroidLauncher
             PosLogger.Log($"Android: запуск программы не удался — {ex.Message}", "WARNING");
             return false;
         }
+    }
+
+    /// <summary>2026-12-28: системное окно «Поделиться» — выбор приложения человеком, отправку нажимает он сам.</summary>
+    private static bool ShareText(string text)
+    {
+        var send = new Intent(Intent.ActionSend);
+        send.SetType("text/plain");
+        send.PutExtra(Intent.ExtraText, text);
+        return Start(Intent.CreateChooser(send, (string?)null)!);
     }
 
     private static bool OpenUrl(string url)

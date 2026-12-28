@@ -95,6 +95,46 @@ internal sealed class DebtWhatsAppButton : Button
                 "Müşterinin numarası telefon numarasına benzemiyor (+996 700 123 456 veya 0700 123 456 biçiminde olmalı). Müşteri kartında düzeltin.",
                 "Mijoz raqami telefon raqamiga o'xshamaydi (+996 700 123 456 yoki 0700 123 456 ko'rinishida bo'lsin). Uni mijoz kartasida tuzating.");
 
+    /// <summary>2026-12-28: язык сообщений клиента и его отказ от них — общее для «WA» и «Поделиться».</summary>
+    internal static async Task<(string Language, bool Refused)> LoadMessagePrefsAsync(string clientId)
+    {
+        var lang = DebtWhatsAppLink.AppLanguageCode();
+        var refusal = false;
+        try
+        {
+            refusal = DebtReminderPlanner.IsExcluded(clientId); // владелец сам исключил клиента из напоминаний («отписка»)
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Долги, WA: список исключённых не прочитан ({ex.GetType().Name}).", "WARNING");
+        }
+        // Карточка клиента на сервере: язык сообщений и согласия. Нет связи / нет права / сервер без метода — без них (язык кассы, без предупреждения).
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var consents = await App.GetRequiredService<ClientMessagingApi>().GetConsentsAsync(clientId, cts.Token).ConfigureAwait(true);
+            lang = DebtWhatsAppLink.NormalizeLanguage(consents.Language, lang);
+            refusal |= DebtWhatsAppLink.IsExplicitRefusal(consents.Service, consents.Marketing, consents.UpdatedAt is not null);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Долги, WA: согласия клиента не получены ({ex.GetType().Name}) — язык кассы.", "INFO");
+        }
+        return (lang, refusal);
+    }
+
+    /// <summary>Предупреждение при отказе клиента от сообщений; true — всё равно открыть <paramref name="channel"/>.</summary>
+    internal static Task<bool> ConfirmRefusalAsync(Window? owner, string name, string channel) =>
+        PosDialogs.ConfirmYesNoModalAsync(owner,
+            Tr.T($"Клиент «{name}» отказался от сообщений (или вы исключили его из напоминаний). Всё равно открыть чат {channel} с напоминанием о долге?\n\nСообщение уйдёт, только если вы сами нажмёте «Отправить» в {channel}.",
+                $"«{name}» кардары билдирүүлөрдөн баш тарткан (же сиз аны эскертүүлөрдөн чыгаргансыз). Баары бир карыз тууралуу {channel} чатын ачасызбы?\n\nБилдирүү сиз {channel}'та өзүңүз «Жөнөтүү» басканда гана кетет.",
+                $"Customer “{name}” declined messages (or you excluded them from reminders). Open the {channel} chat with the debt reminder anyway?\n\nNothing is sent unless you press Send in {channel} yourself.",
+                $"«{name}» mesajları reddetti (veya hatırlatmalardan çıkardınız). Borç hatırlatmasıyla {channel} sohbeti yine de açılsın mı?\n\nSiz {channel}'ta Gönder'e basmadıkça hiçbir şey gönderilmez.",
+                $"«{name}» xabarlardan voz kechgan (yoki siz uni eslatmalardan chiqargansiz). Baribir qarz eslatmasi bilan {channel} chatini ochamizmi?\n\nSiz {channel}da «Yuborish»ni o'zingiz bosmaguningizcha hech narsa yuborilmaydi."),
+            Tr.T("Клиент просил не беспокоить", "Кардар тынчсыздандырбоону суранган", "Customer asked not to be contacted", "Müşteri rahatsız edilmek istemiyor", "Mijoz bezovta qilmaslikni so'ragan"),
+            Tr.T("Открыть чат", "Чатты ачуу", "Open chat", "Sohbeti aç", "Chatni ochish"),
+            Tr.T("Не писать", "Жазбоо", "Don't write", "Yazma", "Yozmaslik"), enterCancels: true);
+
     private async Task OpenChatAsync()
     {
         if (_busy || !_canOpen)
@@ -103,44 +143,11 @@ internal sealed class DebtWhatsAppButton : Button
         IsEnabled = false;
         try
         {
-            var lang = DebtWhatsAppLink.AppLanguageCode();
-            var refusal = false;
-            try
-            {
-                refusal = DebtReminderPlanner.IsExcluded(_clientId); // владелец сам исключил клиента из напоминаний («отписка»)
-            }
-            catch (Exception ex)
-            {
-                PosLogger.Log($"Долги, WA: список исключённых не прочитан ({ex.GetType().Name}).", "WARNING");
-            }
-            // Карточка клиента на сервере: язык сообщений и согласия. Нет связи / нет права / сервер без метода — без них (язык кассы, без предупреждения).
-            try
-            {
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                var consents = await App.GetRequiredService<ClientMessagingApi>().GetConsentsAsync(_clientId, cts.Token).ConfigureAwait(true);
-                lang = DebtWhatsAppLink.NormalizeLanguage(consents.Language, lang);
-                refusal |= DebtWhatsAppLink.IsExplicitRefusal(consents.Service, consents.Marketing, consents.UpdatedAt is not null);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                PosLogger.Log($"Долги, WA: согласия клиента не получены ({ex.GetType().Name}) — язык кассы.", "INFO");
-            }
+            var (lang, refusal) = await LoadMessagePrefsAsync(_clientId).ConfigureAwait(true);
 
             var owner = TopLevel.GetTopLevel(this) as Window;
-            if (refusal)
-            {
-                var go = await PosDialogs.ConfirmYesNoModalAsync(owner,
-                    Tr.T($"Клиент «{_name}» отказался от сообщений (или вы исключили его из напоминаний). Всё равно открыть чат WhatsApp с напоминанием о долге?\n\nСообщение уйдёт, только если вы сами нажмёте «Отправить» в WhatsApp.",
-                        $"«{_name}» кардары билдирүүлөрдөн баш тарткан (же сиз аны эскертүүлөрдөн чыгаргансыз). Баары бир карыз тууралуу WhatsApp чатын ачасызбы?\n\nБилдирүү сиз WhatsApp'та өзүңүз «Жөнөтүү» басканда гана кетет.",
-                        $"Customer “{_name}” declined messages (or you excluded them from reminders). Open the WhatsApp chat with the debt reminder anyway?\n\nNothing is sent unless you press Send in WhatsApp yourself.",
-                        $"«{_name}» mesajları reddetti (veya hatırlatmalardan çıkardınız). Borç hatırlatmasıyla WhatsApp sohbeti yine de açılsın mı?\n\nSiz WhatsApp'ta Gönder'e basmadıkça hiçbir şey gönderilmez.",
-                        $"«{_name}» xabarlardan voz kechgan (yoki siz uni eslatmalardan chiqargansiz). Baribir qarz eslatmasi bilan WhatsApp chatini ochamizmi?\n\nSiz WhatsApp'da «Yuborish»ni o'zingiz bosmaguningizcha hech narsa yuborilmaydi."),
-                    Tr.T("Клиент просил не беспокоить", "Кардар тынчсыздандырбоону суранган", "Customer asked not to be contacted", "Müşteri rahatsız edilmek istemiyor", "Mijoz bezovta qilmaslikni so'ragan"),
-                    Tr.T("Открыть чат", "Чатты ачуу", "Open chat", "Sohbeti aç", "Chatni ochish"),
-                    Tr.T("Не писать", "Жазбоо", "Don't write", "Yazma", "Yozmaslik"), enterCancels: true).ConfigureAwait(true);
-                if (!go)
-                    return;
-            }
+            if (refusal && !await ConfirmRefusalAsync(owner, _name, "WhatsApp").ConfigureAwait(true))
+                return;
 
             var text = DebtWhatsAppLink.BuildText(new DebtWhatsAppLink.Info(_name, _amount, CompanyInfoService.ShopDisplayName(), _since), lang);
             var url = DebtWhatsAppLink.BuildUrl(_phone, text);
