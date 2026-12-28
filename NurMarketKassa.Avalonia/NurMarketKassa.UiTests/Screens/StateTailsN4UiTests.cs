@@ -53,6 +53,14 @@ public sealed class StateTailsN4UiTests
     {
         await TestHost.WarmAsync();
         UiFake.Reset(); // заглушки продаж от соседних тестов сняты: сервер на списки отвечает сбоем
+        // 2026-12-28: соседние тесты пишут в общую тестовую базу продажи «сейчас» — с ними «Продажи» и «Финансы» без связи честно показывают данные кассы,
+        // и блока «Сервер недоступен» нет (как в WaveB1207UiTests). Историю продаж тестовой базы убираем (и строки без номера чека).
+        DatabaseService.Instance.WithConnection(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM SoldLineItems";
+            command.ExecuteNonQuery();
+        });
         UiShot.Setup(theme, lang);
         var screen = ScreenCatalog.Get(screenName);
         var window = screen.Create();

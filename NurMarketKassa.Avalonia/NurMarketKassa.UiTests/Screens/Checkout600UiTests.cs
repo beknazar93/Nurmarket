@@ -65,6 +65,10 @@ public sealed class Checkout600UiTests
             typeof(NurMarketKassa.AvaloniaHost.App).Assembly.GetType("NurMarketKassa.AvaloniaHost.Views.Dialogs.DialogScreenFit")!
                 .GetMethod("OnWindowOpened", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, [dialog]);
             UiShot.Settle(10, 40);
+            // 2026-12-28: цвет рамки поля ввода переходит плавно (BrushTransition 0,55 с, AppControlStyles), а в Headless переход идёт по кадрам и к снимку не всегда успевает:
+            // рамка выходила то темнее, то светлее (0,4–0,75 % расхождения только в полном прогоне). Переходы у рамок выключаем — снимается конечный вид.
+            foreach (var frame in dialog.GetVisualDescendants().OfType<Border>().Where(x => x.Name == "PART_BorderElement"))
+                frame.Transitions = null;
             dialog.FocusManager?.ClearFocus(); // каретка и выделение суммы «Получено» не должны попадать в снимок
             dialog.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.Name == "CashReceivedBox")?.ClearSelection();
             UiShot.Settle(6, 40);
