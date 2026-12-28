@@ -105,6 +105,15 @@ public partial class PrintSettingsView : UserControl
             "Which blocks to print and in what order, font and size of each block, your own header and footer text. The preview shows what the printer will print (58 and 80 mm).",
             "Hangi bloklar hangi sırayla basılır, her bloğun yazısı ve boyutu, kendi üst ve alt metniniz. Önizleme yazıcının basacağı gibidir (58 ve 80 mm).",
             "Qaysi bloklar qanday tartibda chop etiladi, har bir blokning shrifti va o‘lchami, o‘z sarlavha va quyi matningiz. Oldindan ko‘rish — printer qanday chop etadi (58 va 80 mm).");
+        // 2026-12-28 (XP-N160II): при печати через WinUSB советуем обычный драйвер принтера.
+        WinUsbHintText.Text = NurMarketKassa.Services.Tr.T(
+            "Если чек печатается с ошибками — поставьте обычный драйвер принтера вместо WinUSB.",
+            "Эгер чек ката менен басылса — WinUSB ордуна принтердин кадимки драйверин орнотуңуз.",
+            "If receipts print with errors, install the printer's regular driver instead of WinUSB.",
+            "Fiş hatalı basılıyorsa WinUSB yerine yazıcının normal sürücüsünü kurun.",
+            "Agar chek xato bilan chiqsa — WinUSB o'rniga printerning oddiy drayverini o'rnating.");
+        ReceiptLptBox.TextChanged += (_, _) =>
+            WinUsbHintText.IsVisible = NurMarketKassa.Services.WinUsbPrinterPort.IsWinUsbDevicePath(ReceiptLptBox.Text?.Trim());
         OpenReceiptEditorButton.Content = NurMarketKassa.Services.Tr.T("Открыть редактор", "Редакторду ачуу", "Open editor", "Düzenleyiciyi aç", "Muharrirni ochish");
         OpenReceiptEditorButton.Click += async (_, _) =>
         {

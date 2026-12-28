@@ -1,6 +1,15 @@
 #nullable enable
 namespace NurMarketKassa.Services;
 
+/// <summary>2026-12-28: что печатать в шапке чека продажи.</summary>
+public sealed record ReceiptHeader(
+    bool ShowStoreName, string? StoreName, bool ShowInn, string? StoreInn,
+    bool ShowAddress, string? StoreAddress, bool ShowReceiptNumber, bool ShowDate)
+{
+    public static ReceiptHeader From(UserPreferences p) =>
+        new(p.ShowStoreName, p.StoreName, p.ShowInn, p.StoreInn, p.ShowAddress, p.StoreAddress, p.ShowReceiptNumber, p.ShowDate);
+}
+
 /// <summary>Строка готового чека: текст без служебных знаков и её стиль.</summary>
 public readonly record struct RenderedReceiptLine(string Text, bool Bold, int Size);
 
@@ -12,6 +21,9 @@ public sealed record RenderedReceipt(int Width, IReadOnlyList<RenderedReceiptLin
 /// Название магазина, ИНН, адрес, кассир и включённые пункты берутся из настоящих настроек; товары — образец.</summary>
 public static class ReceiptSample
 {
+    /// <summary>2026-12-28: шапка чека из ещё не сохранённых полей настроек (пробная печать и предпросмотр) — настоящие настройки не трогаются; null — из настроек.</summary>
+    [ThreadStatic] internal static ReceiptHeader? HeaderOverride;
+
     /// <summary>Образец корзины: длинное название (переносится), весовой товар, скидка на позицию. 2026-11-27: у двух товаров есть штрихкод (виден при включённой опции «Печатать штрихкод товара в чеке»), у «Хлеба» нет — скобки не печатаются.
     /// 2026-12-04: line_total — как у настоящей корзины кассы: уже со скидкой (0,356 × 520 − 5,12 = 180,00).</summary>
     public const string SampleCartJson = """
@@ -27,12 +39,12 @@ public static class ReceiptSample
 
     /// <summary>Текст образца чека для принтера (с метками шаблона), по шаблону <paramref name="template"/> и ширине ленты <paramref name="paperWidthMm"/>.
     /// 2026-12-04: <paramref name="compact"/> — вид чека черновика редактора; null — как в настройках.</summary>
-    public static string BuildText(ReceiptTemplate template, int paperWidthMm, bool? compact = null)
+    public static string BuildText(ReceiptTemplate template, int paperWidthMm, bool? compact = null, int? charWidth = null)
     {
         using var draft = ReceiptTemplateEngine.UseDraft(template);
         var previous = ReceiptLayout.WidthOverride;
         var previousStyle = ReceiptStyle.Override;
-        ReceiptLayout.WidthOverride = ReceiptPaperProfile.GetCharWidth(paperWidthMm);
+        ReceiptLayout.WidthOverride = charWidth ?? ReceiptPaperProfile.GetCharWidth(paperWidthMm);
         ReceiptStyle.Override = compact ?? previousStyle;
         try
         {
@@ -42,6 +54,38 @@ public static class ReceiptSample
         {
             ReceiptLayout.WidthOverride = previous;
             ReceiptStyle.Override = previousStyle;
+        }
+    }
+
+    /// <summary>2026-12-28: пробный чек «Настройки → Печать» — настоящий чек продажи (тот же построитель и «Блоки чека»), а не отдельный
+    /// макет, у которого название было по центру, а на настоящем чеке — слева. В конце — строки для проверки кодировки.</summary>
+    public static string BuildTestPrint(ReceiptHeader header, int paperWidthMm, int charWidth, bool compact)
+    {
+        var previous = HeaderOverride;
+        HeaderOverride = header;
+        try
+        {
+            return BuildText(ReceiptTemplateEngine.Load(), paperWidthMm, compact, charWidth).TrimEnd('\n')
+                + "\n\nКириллица:\nАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ\nКыргызча: Салам дүйнө!\n";
+        }
+        finally
+        {
+            HeaderOverride = previous;
+        }
+    }
+
+    /// <summary>2026-12-28: текст для окна предпросмотра — тот же конвейер, что перед отправкой на принтер.</summary>
+    public static string PreviewText(string text, int charWidth)
+    {
+        var previous = ReceiptLayout.WidthOverride;
+        ReceiptLayout.WidthOverride = charWidth;
+        try
+        {
+            return ReceiptLineStyle.Strip(ReceiptPrintPipeline.Prepare(text, charWidth));
+        }
+        finally
+        {
+            ReceiptLayout.WidthOverride = previous;
         }
     }
 

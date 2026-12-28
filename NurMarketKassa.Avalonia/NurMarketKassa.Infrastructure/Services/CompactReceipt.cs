@@ -51,7 +51,7 @@ public static class CompactReceipt
 
     // ─── Шапка ────────────────────────────────────────────────
 
-    internal static void StoreHeader(StringBuilder sb, UserPreferences prefs, int width)
+    internal static void StoreHeader(StringBuilder sb, ReceiptHeader prefs, int width)
     {
         if (prefs.ShowStoreName)
         {

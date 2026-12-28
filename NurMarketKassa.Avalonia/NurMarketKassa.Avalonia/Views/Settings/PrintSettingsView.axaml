@@ -166,6 +166,9 @@
                 </Grid>
                 <TextBlock x:Name="StatusPortText" x:FieldModifier="public"
                            Text="{DynamicResource printSettings.lptNotFound}" FontSize="12" Foreground="{DynamicResource BrushDanger}"/>
+                <!-- 2026-12-28: принтер через WinUSB (Zadig) — подсказка про обычный драйвер; текст и видимость — в коде. -->
+                <TextBlock x:Name="WinUsbHintText" x:FieldModifier="public" IsVisible="False" FontSize="12"
+                           Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                 <!-- 2026-11-01: принтер чеков по сети (LAN, TCP 9100) — блок создаётся в коде (NetworkPrinterPanel). -->
                 <ContentControl x:Name="ReceiptNetHost" x:FieldModifier="public" Margin="0,8,0,0"/>
               </StackPanel>
@@ -285,6 +288,8 @@
                 <ComboBox x:Name="ReceiptTableCombo" x:FieldModifier="public" Classes="TouchComboBox" HorizontalAlignment="Stretch" Height="44">
                   <ComboBoxItem Content="{DynamicResource posSettings.print.auto}" Tag=""/>
                   <ComboBoxItem Content="17 — CP866" Tag="17"/>
+                  <!-- 2026-12-28: у части принтеров (Xprinter XP-N160II) CP1251 — таблица 23, а не 46. «Авто» не меняется. -->
+                  <ComboBoxItem Content="23 — CP1251" Tag="23"/>
                   <ComboBoxItem Content="46 — CP1251" Tag="46"/>
                   <ComboBoxItem Content="73" Tag="73"/>
                   <ComboBoxItem Content="26 — ISO" Tag="26"/>

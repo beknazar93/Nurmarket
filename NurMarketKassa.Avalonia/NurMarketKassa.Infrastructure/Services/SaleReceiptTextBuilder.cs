@@ -66,11 +66,12 @@ public static class SaleReceiptTextBuilder
 
         Mark(ReceiptTemplate.Store);
         if (compact)
-            CompactReceipt.StoreHeader(sb, prefs, w);
+            CompactReceipt.StoreHeader(sb, ReceiptHeader.From(prefs), w);
         else
         {
             if (prefs.ShowStoreName)
-                Line($"Маркет - {prefs.StoreName ?? "MARKET PLUS"}");
+                foreach (var nameLine in ReceiptLineLayout.WrapCenter($"Маркет - {prefs.StoreName ?? "MARKET PLUS"}", w))
+                    Line(nameLine); // 2026-12-28: название по центру (как в предпросмотре), а не слева
 
             if (prefs.ShowInn && !string.IsNullOrWhiteSpace(prefs.StoreInn))
                 Line($"ИНН: {prefs.StoreInn.Trim()}");
