@@ -880,37 +880,33 @@ public sealed class OutboxWindow : Window
                 $"Fişler: {ordered.Count}, toplam {MoneyText.Som(total)}, en eskisi {oldest} tarihli.\n\nPara kasada alındı, satışlar henüz sunucuda yok. Fişler gerçek satış tarihiyle gider. Veriler doğruysa gönderin.",
                 $"Cheklar: {ordered.Count} ta, {MoneyText.Som(total)}, eng eskisi — {oldest}.\n\nPul kassada olingan, sotuvlar hali serverda yo'q. Cheklar sotuvning haqiqiy sanasi bilan ketadi. Ma'lumotlar to'g'ri bo'lsa yuboring.");
             var admin = _access.IsAdmin;
+            var sync = App.GetRequiredService<SyncService>();
+            // 2026-12-28 (владелец: «PIN не задан, а всё равно просит отправку с PIN»): has_pin=false — окна PIN нет, чеки уходят без него после этого подтверждения.
+            var pinMissing = await sync.OwnerPinIsSetAsync().ConfigureAwait(true) == false;
+            Task<LatePinResult?> AskPin() => LateAcceptPrompt.AskConfirmTokenAsync(sync, m => ShowNotice(m, OutboxSendKind.Rejected), passPinNotSet: true);
             if (!await PosConfirmDialog.ShowModalAsync(this,
                     T("Подтвердить отправку", "Жөнөтүүнү ырастоо", "Confirm sending", "Göndermeyi onayla", "Yuborishni tasdiqlash"),
                     summary,
-                    admin ? T("Отправить", "Жөнөтүү", "Send", "Gönder", "Yuborish") : T("Ввести PIN", "PIN киргизүү", "Enter PIN", "PIN gir", "PIN kiritish"),
+                    admin || pinMissing ? T("Отправить", "Жөнөтүү", "Send", "Gönder", "Yuborish") : T("Ввести PIN", "PIN киргизүү", "Enter PIN", "PIN gir", "PIN kiritish"),
                     T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish"),
                     PosConfirmAccent.Primary).ConfigureAwait(true))
                 return;
 
-            var sync = App.GetRequiredService<SyncService>();
             var ids = ordered.Select(i => i.Id).ToList();
-            string? token = null;
-            int? ttl = null;
-            if (!admin)
-            {
-                var pin = await LateAcceptPrompt.AskConfirmTokenAsync(sync, m => ShowNotice(m, OutboxSendKind.Rejected)).ConfigureAwait(true);
-                if (pin is null)
-                    return;
-                token = pin.Token;
-                ttl = pin.ExpiresInSeconds;
-            }
+            var approval = admin && !pinMissing ? new LateApproval(null, null, false) : await SyncService.ApproveLateAsync(pinMissing, AskPin).ConfigureAwait(true);
+            if (approval is null)
+                return;
 
-            var result = await sync.SendLateAcceptedBatchAsync(ids, token, ttl, PosApp.CurrentUserDisplayName).ConfigureAwait(true);
+            var result = await sync.SendLateAcceptedBatchAsync(ids, approval.Token, approval.ExpiresInSeconds, PosApp.CurrentUserDisplayName, pinNotSet: approval.PinNotSet).ConfigureAwait(true);
             // Владелец/админ вошёл без PIN, а сервер подтверждение не принял — спросить PIN и дослать оставшиеся.
             if (admin && result.TokenExpired)
             {
                 var left = ids.Where(id => OfflinePendingSalesStore.TryGetById(id) is { CheckoutCompleted: false }).ToList();
                 if (left.Count > 0)
                 {
-                    var pin = await LateAcceptPrompt.AskConfirmTokenAsync(sync, m => ShowNotice(m, OutboxSendKind.Rejected)).ConfigureAwait(true);
-                    if (pin is not null)
-                        result = await sync.SendLateAcceptedBatchAsync(left, pin.Token, pin.ExpiresInSeconds, PosApp.CurrentUserDisplayName).ConfigureAwait(true);
+                    var retry = await SyncService.ApproveLateAsync(false, AskPin).ConfigureAwait(true);
+                    if (retry is not null)
+                        result = await sync.SendLateAcceptedBatchAsync(left, retry.Token, retry.ExpiresInSeconds, PosApp.CurrentUserDisplayName, pinNotSet: retry.PinNotSet).ConfigureAwait(true);
                 }
             }
             ShowNotice(result.Message, result.Failed == 0 && result.Remaining == 0 ? OutboxSendKind.Sent : OutboxSendKind.Rejected);
