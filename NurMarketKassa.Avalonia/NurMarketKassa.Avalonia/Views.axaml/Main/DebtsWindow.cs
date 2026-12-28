@@ -1159,7 +1159,15 @@ public sealed class DebtsView : UserControl
         var who = new StackPanel { Spacing = 2 };
         var name = Font(new TextBlock { Text = d.Name, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }, "NurFontLine");
         Use(name, TextBlock.ForegroundProperty, "BrushText");
-        who.Children.Add(name);
+        // 2026-12-28, владелец: «поделиться долгом нужно рядом с клиентом» — значок сразу справа от имени; номер не обязателен.
+        if (FullDebts && d.ClientId.Length > 0 && d.Total > 0.005)
+        {
+            var share = new NurMarketKassa.AvaloniaHost.Services.DebtShareButton();
+            share.Update(d.ClientId, d.Name, d.Phone);
+            who.Children.Add(new NurMarketKassa.AvaloniaHost.Services.NameWithIconPanel { Children = { name, share } });
+        }
+        else
+            who.Children.Add(name);
         var meta = new ThemedText("NurFontCaption")
         {
             Text = string.Join(" · ", new[]

@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:NurMarketKassa.AvaloniaHost.Views"
         xmlns:ctl="using:NurMarketKassa.AvaloniaHost.Views.Controls"
+        xmlns:svc="using:NurMarketKassa.AvaloniaHost.Services"
         x:Class="NurMarketKassa.AvaloniaHost.Views.ClientsWindow"
         Title="{DynamicResource clients.title}"
         Height="720" Width="1040" MinHeight="480" MinWidth="720"
@@ -263,8 +264,12 @@
                                         <!-- Клиент: имя (до двух строк, дальше «…») и второй строкой метка «новый», адрес / почта.
                                              Ширина — по колонке (DockPanel), иначе длинное имя не переносится. -->
                                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{Binding FullName}" Classes="td" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
-                                                       MaxLines="2" TextTrimming="CharacterEllipsis" Margin="0"/>
+                                            <!-- 2026-12-28, владелец: «поделиться долгом рядом с клиентом» — значок сразу справа от имени -->
+                                            <svc:NameWithIconPanel HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding FullName}" Classes="td" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
+                                                           MaxLines="2" TextTrimming="CharacterEllipsis" Margin="0"/>
+                                                <svc:DebtShareButton IsVisible="{Binding CanShareDebt}"/>
+                                            </svc:NameWithIconPanel>
                                             <DockPanel IsVisible="{Binding HasSecondLine}" Margin="0,2,0,0">
                                                 <Border DockPanel.Dock="Left" IsVisible="{Binding IsNew}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="7,1" Margin="0,0,8,0"
                                                         VerticalAlignment="Center" Background="{DynamicResource BrushText}">
@@ -326,8 +331,11 @@
                     <!-- Шапка: имя клиента и с какого числа он в базе -->
                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="22,16,14,12">
                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding CardTitle}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource BrushText}"/>
+                            <svc:NameWithIconPanel HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding CardTitle}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource BrushText}"/>
+                                <svc:DebtShareButton x:Name="CardShareButton" IsVisible="False"/>
+                            </svc:NameWithIconPanel>
                             <TextBlock Text="{Binding CardSubtitle}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                        Foreground="{DynamicResource BrushTextSoft}"/>
                         </StackPanel>
