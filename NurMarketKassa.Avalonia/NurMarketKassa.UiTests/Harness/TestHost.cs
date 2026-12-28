@@ -68,6 +68,27 @@ public static class TestHost
         }
     }
 
+    /// <summary>2026-12-28: модели окна кассы (MainWindowViewModel и MainStatusViewModel) — transient IDisposable, корневой контейнер держит каждую до конца прогона,
+    /// а они подписками и делегатом RefreshShiftAsync — всё окно кассы (цепочка LeakProbe: корень DI → MainStatusViewModel.PropertyChanged → MainWindowViewModel
+    /// → MainWindow). После теста освобождаем и убираем из контейнера.</summary>
+    internal static void ReleaseWindowViewModels()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var services = _host?.Services;
+        var root = services?.GetType().GetProperty("Root", any)?.GetValue(services);
+        if (root?.GetType().GetField("_disposables", any)?.GetValue(root) is not List<object> disposables)
+            return;
+        var models = disposables.Where(d => d is NurMarketKassa.ViewModels.Main.MainWindowViewModel or NurMarketKassa.ViewModels.Main.MainStatusViewModel).ToList();
+        foreach (var model in models)
+        {
+            disposables.Remove(model);
+            if (model is NurMarketKassa.ViewModels.Main.MainWindowViewModel window)
+                window.RefreshShiftAsync = null;
+            try { (model as IDisposable)?.Dispose(); }
+            catch (Exception ex) { Console.WriteLine($"TestHost: модель окна не освободилась: {ex.Message}"); }
+        }
+    }
+
     private static Task? _warm;
 
     /// <summary>Одинаковое исходное состояние для всех тестов: кассир вошёл, каталог (2 товара поддельного сервера) загружен — иначе вид окон зависел бы от того,

@@ -32,6 +32,15 @@ public static class UiRobot
         Window.WindowOpenedEvent.AddClassHandler<Window>((w, _) => OnOpened(w));
     }
 
+    /// <summary>2026-12-28: конец теста (CloseWindowsAfterTest) — робот забывает окна и перестаёт их копить.</summary>
+    internal static void Forget()
+    {
+        Main = null;
+        Drivers.Clear();
+        Opened.Clear();
+        Problems.Clear();
+    }
+
     public static void WhenOpened<T>(Action<T> drive) where T : Window => Drivers[typeof(T)] = w => drive((T)w);
 
     public static T? Last<T>() where T : Window => Opened.OfType<T>().LastOrDefault();
